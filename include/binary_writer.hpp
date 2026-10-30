@@ -1,0 +1,226 @@
+#ifndef BINOT_BINARY_WRITER_HPP
+#define BINOT_BINARY_WRITER_HPP
+
+#include <vector>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <type_traits>
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/ref.hpp>
+#include <godot_cpp/core/binder_common.hpp>
+
+#include "endian.hpp"
+#include "length_kind.hpp"
+#include "sinks/sinks.hpp"
+
+namespace binot {
+  class BinaryWriter : public godot::RefCounted {
+    GDCLASS(BinaryWriter, RefCounted)
+
+  public:
+    // try to add class again
+    enum Error : unsigned char {
+      None              =  0,
+      OutOfRangeI8      =  1,
+      OutOfRangeU8      =  2,
+      OutOfRangeI16     =  3,
+      OutOfRangeU16     =  4,
+      OutOfRangeI32     =  5,
+      OutOfRangeU32     =  6,
+      OutOfRange        =  7,
+      F32NaN            =  8,
+      F32Inf            =  9,
+      F64NaN            = 10,
+      F64Inf            = 11,
+      UnknownLengthKind = 12,
+      SinkInvalid       = 13,
+      SinkWriteFailed   = 14,
+      Unknown    = std::numeric_limits<unsigned char>::max(),
+    };
+
+    // do I really need this?
+    // enum class Kind : unsigned char {
+    //    I8 = 0,  U8 = 1,
+    //   I16 = 2, U16 = 3,
+    //   I32 = 4, U32 = 5,
+    //   I64 = 6, U64 = 7,
+    //   F32 = 8, F64 = 9,
+    //   String = 10,
+    // };
+
+    private:
+      std::vector<uint8_t> buffer;
+      Error error = Error::None;
+
+      size_t written = 0;
+      size_t pending = 0;
+
+      // settings
+      const size_t buffer_size;
+      const Endian endian;
+      const bool swap_bytes;
+
+      godot::Ref<Sink> sink;
+
+      void append(const void* data, const size_t size);
+
+      // builds a failed writer so callers get usable object to query errors from
+      static godot::Ref<BinaryWriter> make_failed(const Error _error);
+
+      template <typename T>
+      inline void raw(T value) {
+        static_assert(std::is_arithmetic<T>::value, "arithmetic only");
+
+        using U = typename binot::wire_uint<T>::type;
+        U bits;
+        std::memcpy(&bits, &value, sizeof(T));
+
+        if (this->swap_bytes == true)
+          bits = binot::bswap(bits);
+        this->append(&bits, sizeof(bits));
+      }
+
+      // checks value against the range of T and records the error that
+      // belongs to T (OutOfRangeI8, OutOfRangeU8, ...), so the bounds and the
+      // error can never be paired with the wrong type
+      template <typename T>
+      inline bool check_i(const int64_t value) noexcept {
+        if (value < std::numeric_limits<T>::min() ||
+            value > std::numeric_limits<T>::max()) {
+          if constexpr (std::is_same<T, int8_t>::value)
+            this->error = Error::OutOfRangeI8;
+          else if constexpr (std::is_same<T, uint8_t>::value)
+            this->error = Error::OutOfRangeU8;
+          else if constexpr (std::is_same<T, int16_t>::value)
+            this->error = Error::OutOfRangeI16;
+          else if constexpr (std::is_same<T, uint16_t>::value)
+            this->error = Error::OutOfRangeU16;
+          else if constexpr (std::is_same<T, int32_t>::value)
+            this->error = Error::OutOfRangeI32;
+          else if constexpr (std::is_same<T, uint32_t>::value)
+            this->error = Error::OutOfRangeU32;
+          else
+            this->error = Error::OutOfRange;
+
+          return false;
+        }
+        return true;
+      }
+
+      template <typename T>
+      inline void write_int(const int64_t value, const bool truncate) {
+        if (truncate == false && this->check_i<T>(value) == false)
+          return;
+
+        this->raw(static_cast<T>(value));
+      }
+
+      inline void write_byte_length(const size_t byte_length, const LengthKind length_kind);
+
+    protected:
+      static void _bind_methods();
+
+    public:
+      BinaryWriter(
+        const size_t _buffer_size = 8 * 1024 * 1024,
+        const Endian _endian = Endian::Little,
+        const godot::Ref<Sink> _sink = godot::Ref<Sink>()
+      );
+
+      // factories
+      static godot::Ref<BinaryWriter> create(
+        const size_t _buffer_size = 8 * 1024 * 1024,
+        const Endian _endian = Endian::Little,
+        const godot::Ref<Sink> _sink = godot::Ref<Sink>()
+      );
+
+      // TODO: rename this maybe?
+      static godot::Ref<BinaryWriter> create(
+        const size_t _buffer_size,
+        const Endian _endian,
+        const godot::Ref<godot::FileAccess> file
+      );
+
+      static godot::Ref<BinaryWriter> create_to_access(
+        const godot::Ref<godot::FileAccess> file,
+        const size_t _buffer_size = 8 * 1024 * 1024,
+        const Endian _endian = Endian::Little
+      );
+
+      static godot::Ref<BinaryWriter> create_to_memory(
+        const size_t _buffer_size = 0,
+        const Endian _endian = Endian::Little
+      );
+
+      static godot::Ref<BinaryWriter> create_to_file(
+        const godot::String& path,
+        const size_t _buffer_size = 8 * 1024 * 1024,
+        const Endian _endian = Endian::Little,
+        const bool append = false
+      );
+
+      inline godot::Ref<Sink> get_sink() const noexcept { return this->sink; }
+      void set_sink(const godot::Ref<Sink> sink);
+
+      void flush();
+      void close();
+
+      inline Endian get_endian() const noexcept { return this->endian; }
+      inline bool has_error() const noexcept { return this->error != Error::None; }
+      inline Error get_error() const noexcept { return this->error; }
+      inline size_t get_bytes_written() const noexcept { return this->written; }
+      inline size_t get_bytes_pending() const noexcept { return this->pending; }
+      inline size_t get_total_bytes() const noexcept { return this->written + this->pending; }
+
+      // truncate = false (default): out of range values raise Error::OutOfRange
+      // truncate = true: the value is cast and truncated, no error is raised
+      inline void write_i8(const int64_t value, const bool truncate = false) {
+        this->write_int<int8_t>(value, truncate);
+      }
+      inline void write_u8(const int64_t value, const bool truncate = false) {
+        this->write_int<uint8_t>(value, truncate);
+      }
+      inline void write_i16(const int64_t value, const bool truncate = false) {
+        this->write_int<int16_t>(value, truncate);
+      }
+      inline void write_u16(const int64_t value, const bool truncate = false) {
+        this->write_int<uint16_t>(value, truncate);
+      }
+      inline void write_i32(const int64_t value, const bool truncate = false) {
+        this->write_int<int32_t>(value, truncate);
+      }
+      inline void write_u32(const int64_t value, const bool truncate = false) {
+        this->write_int<uint32_t>(value, truncate);
+      }
+      inline void write_i64(const int64_t value, const bool truncate = false) {
+        this->write_int<int64_t>(value, truncate);
+      }
+      inline void write_u64(const uint64_t value, const bool truncate = false) {
+        // every uint64_t value is representable so no range check
+        (void)truncate;
+        this->raw(value);
+      }
+
+      // normal variant fails on infity and nan values
+      // inf variant explicitly allows infite values
+      // inf_nan variant explicitly allows infinite and nan values
+      inline void write_f32_inf_nan(const double value);
+      inline void write_f32_inf(const double value);
+      inline void write_f32(const double value);
+      inline void write_f64_inf_nan(const double value);
+      inline void write_f64_inf(const double value);
+      inline void write_f64(const double value);
+
+      inline void write_string_utf8(const godot::String& value, const LengthKind length_kind);
+      // do not use if the source string contains NUL as a character!
+      inline void write_string_utf8_null(const godot::String& value);
+  };
+}
+
+VARIANT_ENUM_CAST(binot::Endian);
+VARIANT_ENUM_CAST(binot::LengthKind);
+VARIANT_ENUM_CAST(binot::BinaryWriter::Error);
+
+#endif // BINOT_BINARY_WRITER_HPP

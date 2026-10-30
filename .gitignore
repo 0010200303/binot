@@ -1,0 +1,11 @@
+.vscode/
+
+.godot/
+.editorconfig
+*.cfg
+icon.svg*
+
+*.dblite
+*.os
+bin/
+build/

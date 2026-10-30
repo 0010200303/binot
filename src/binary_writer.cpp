@@ -1,0 +1,403 @@
+#include "binary_writer.hpp"
+
+#include <cmath>
+
+#include <godot_cpp/core/class_db.hpp>
+
+#include "enum_bindings.hpp"
+
+using namespace binot;
+
+BinaryWriter::BinaryWriter(
+  const size_t _buffer_size,
+  const Endian _endian,
+  const godot::Ref<Sink> _sink
+)
+  : buffer_size(_buffer_size),
+    endian(_endian),
+    sink(_sink.is_valid() ? _sink : godot::Ref<Sink>(MemorySink::create())),
+    swap_bytes(
+      ((_endian == Endian::Little) ||
+       (_endian == Endian::Native && binot::host_is_little())) !=
+        binot::host_is_little()
+    ) {
+  this->buffer.resize(this->buffer_size);
+
+  // explicitly unuseable sink marks the writer as failed
+  if (_sink.is_valid() && _sink->is_valid() == false)
+    this->error = Error::SinkInvalid;
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::make_failed(const Error _error) {
+  godot::Ref<BinaryWriter> writer(memnew(BinaryWriter(0)));
+  writer->error = _error;
+  return writer;
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::create(
+  const size_t buffer_size,
+  const Endian endian,
+  const godot::Ref<Sink> sink
+) {
+  return godot::Ref<BinaryWriter>(
+    memnew(BinaryWriter(buffer_size, endian, sink))
+  );
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::create(
+  const size_t buffer_size,
+  const Endian endian,
+  const godot::Ref<godot::FileAccess> file
+) {
+  return create(
+    buffer_size,
+    endian,
+    godot::Ref<Sink>(FileAccessSink::create(file))
+  );
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::create_to_access(
+  const godot::Ref<godot::FileAccess> file,
+  const size_t buffer_size,
+  const Endian endian
+) {
+  return create(buffer_size, endian, file);
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::create_to_memory(
+  const size_t buffer_size,
+  const Endian endian
+) {
+  return create(buffer_size, endian, godot::Ref<Sink>(MemorySink::create()));
+}
+
+godot::Ref<BinaryWriter> BinaryWriter::create_to_file(
+  const godot::String& path,
+  const size_t buffer_size,
+  const Endian endian,
+  const bool append
+) {
+  godot::Ref<godot::FileAccess> file;
+
+  if (append == true) {
+    file = godot::FileAccess::open(path, godot::FileAccess::READ_WRITE);
+    if (file.is_valid())
+      file->seek_end();
+    else
+      file = godot::FileAccess::open(path, godot::FileAccess::WRITE);
+  }
+  else {
+    file = godot::FileAccess::open(path, godot::FileAccess::WRITE);
+  }
+
+  if (file.is_null())
+    return make_failed(Error::SinkInvalid);
+
+  return create(buffer_size, endian, file);
+}
+
+void BinaryWriter::set_sink(const godot::Ref<Sink> sink) {
+  if (sink == this->sink)
+    return;
+
+  this->flush();
+  this->sink = sink.is_valid() ? sink : godot::Ref<Sink>(MemorySink::create());
+
+  if (this->sink->is_valid() == false)
+    this->error = Error::SinkInvalid;
+}
+
+void BinaryWriter::flush() {
+  if (this->pending == 0)
+    return;
+
+  if (this->sink.is_null()) {
+    this->error = Error::SinkWriteFailed;
+    return;
+  }
+
+  if (this->sink->write(this->buffer.data(), this->pending) == false) {
+    this->error = Error::SinkWriteFailed;
+    return;
+  }
+
+  this->written += this->pending;
+  this->pending = 0;
+}
+
+void BinaryWriter::close() {
+  this->flush();
+  if (this->sink.is_valid())
+    this->sink->close();
+}
+
+void BinaryWriter::append(const void* data, const size_t size) {
+  if (this->has_error() == true)
+    return;
+
+  // larger than whole -> flush and write data immediately
+  if (size > this->buffer_size) {
+    this->flush();
+    if (this->has_error() == true)
+      return;
+
+    if (this->sink.is_null() ||
+        this->sink->write(static_cast<const uint8_t*>(data), size) == false) {
+      this->error = Error::SinkWriteFailed;
+      return;
+    }
+
+    this->written += size;
+    return;
+  }
+
+  if (this->pending + size > this->buffer_size) {
+    this->flush();
+    if (this->has_error() == true)
+      return;
+  }
+
+  std::memcpy(buffer.data() + this->pending, data, size);
+  this->pending += size;
+}
+
+inline void BinaryWriter::write_byte_length(const size_t byte_length, const LengthKind length_kind) {
+  if (length_kind == LengthKind::U64) {
+    this->write_u64(static_cast<uint64_t>(byte_length));
+  }
+  else {
+    const int64_t length = static_cast<int64_t>(byte_length);
+    switch (length_kind) {
+      case LengthKind::U8:
+        this->write_u8(length);
+        break;
+      case LengthKind::U16:
+        this->write_u16(length);
+        break;
+      case LengthKind::U32:
+        this->write_u32(length);
+        break;
+      case LengthKind::U64:
+        // handled above
+        break;
+      default:
+        this->error = Error::UnknownLengthKind;
+        break;
+    }
+  }
+}
+
+inline void BinaryWriter::write_f32_inf_nan(const double value) {
+  this->raw(static_cast<float>(value));
+}
+
+inline void BinaryWriter::write_f32_inf(const double value) {
+  const float f = static_cast<float>(value);
+  if (std::isnan(f) == true) {
+    this->error = Error::F32NaN;
+    return;
+  }
+  this->raw(f);
+}
+
+inline void BinaryWriter::write_f32(const double value) {
+  const float f = static_cast<float>(value);
+  if (std::isnan(f) == true) {
+    this->error = Error::F32NaN;
+    return;
+  }
+  if (std::isinf(f) == true) {
+    this->error = Error::F32Inf;
+    return;
+  }
+  this->raw(f);
+}
+
+inline void BinaryWriter::write_f64_inf_nan(const double value) {
+  this->raw(value);
+}
+
+inline void BinaryWriter::write_f64_inf(const double value) {
+  if (std::isnan(value) == true) {
+    this->error = Error::F64NaN;
+    return;
+  }
+  this->raw(value);
+}
+
+inline void BinaryWriter::write_f64(const double value) {
+  if (std::isnan(value) == true) {
+    this->error = Error::F64NaN;
+    return;
+  }
+  if (std::isinf(value) == true) {
+    this->error = Error::F64Inf;
+    return;
+  }
+  this->raw(value);
+}
+
+inline void BinaryWriter::write_string_utf8(const godot::String& value, const LengthKind length_kind) {
+  const godot::CharString utf8 = value.utf8();
+  const size_t byte_length = static_cast<size_t>(utf8.length());
+
+  this->write_byte_length(byte_length, length_kind);
+  if (this->has_error() == true)
+    return;
+  
+  this->append(utf8.get_data(), byte_length);
+}
+
+inline void BinaryWriter::write_string_utf8_null(const godot::String& value) {
+  const godot::CharString utf8 = value.utf8();
+  const size_t byte_length = static_cast<size_t>(utf8.length());
+  
+  this->append(utf8.get_data(), byte_length);
+  this->write_u8(0x00);
+}
+
+void BinaryWriter::_bind_methods() {
+  using godot::ClassDB;
+  using godot::D_METHOD;
+  using godot::Ref;
+
+  const godot::StringName _class = get_class_static();
+
+  // enums
+  binot::bind_endian_enum(_class);
+  binot::bind_length_kind_enum(_class);
+
+  ClassDB::bind_integer_constant(
+    _class, "Error", "NONE", static_cast<int64_t>(Error::None)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_I8",
+    static_cast<int64_t>(Error::OutOfRangeI8)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_U8",
+    static_cast<int64_t>(Error::OutOfRangeU8)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_I16",
+    static_cast<int64_t>(Error::OutOfRangeI16)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_U16",
+    static_cast<int64_t>(Error::OutOfRangeU16)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_I32",
+    static_cast<int64_t>(Error::OutOfRangeI32)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE_U32",
+    static_cast<int64_t>(Error::OutOfRangeU32)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OUT_OF_RANGE", static_cast<int64_t>(Error::OutOfRange)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "F32_NAN", static_cast<int64_t>(Error::F32NaN)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "F32_INF", static_cast<int64_t>(Error::F32Inf)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "F64_NAN", static_cast<int64_t>(Error::F64NaN)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "F64_INF", static_cast<int64_t>(Error::F64Inf)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "UNKNOWN_LENGTH_KIND",
+    static_cast<int64_t>(Error::UnknownLengthKind)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SINK_WRITE_FAILED",
+    static_cast<int64_t>(Error::SinkWriteFailed)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SINK_INVALID",
+    static_cast<int64_t>(Error::SinkInvalid)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
+  );
+
+  // factories
+  ClassDB::bind_static_method(
+    _class,
+    D_METHOD("create", "file_access", "buffer_size", "endian"),
+    &BinaryWriter::create_to_access,
+    static_cast<int64_t>(8 * 1024 * 1024),
+    static_cast<int64_t>(Endian::Little)
+  );
+
+  ClassDB::bind_static_method(
+    _class,
+    D_METHOD("create_with_sink", "buffer_size", "endian", "sink"),
+    static_cast<Ref<BinaryWriter> (*)(
+      const size_t, const Endian, const Ref<Sink>
+    )>(&BinaryWriter::create)
+  );
+
+  ClassDB::bind_static_method(
+    _class,
+    D_METHOD("create_to_file", "path", "buffer_size", "endian", "append"),
+    &BinaryWriter::create_to_file,
+    static_cast<int64_t>(8 * 1024 * 1024),
+    static_cast<int64_t>(Endian::Little),
+    false
+  );
+
+  ClassDB::bind_static_method(
+    _class,
+    D_METHOD("create_to_memory", "buffer_size", "endian"),
+    &BinaryWriter::create_to_memory,
+    static_cast<int64_t>(0),
+    static_cast<int64_t>(Endian::Little)
+  );
+
+  // state getters and setters
+  ClassDB::bind_method(D_METHOD("flush"), &BinaryWriter::flush);
+  ClassDB::bind_method(D_METHOD("close"), &BinaryWriter::close);
+
+  ClassDB::bind_method(D_METHOD("get_sink"), &BinaryWriter::get_sink);
+  ClassDB::bind_method(D_METHOD("set_sink", "sink"), &BinaryWriter::set_sink);
+
+  ClassDB::bind_method(D_METHOD("has_error"), &BinaryWriter::has_error);
+  ClassDB::bind_method(D_METHOD("get_error"), &BinaryWriter::get_error);
+  ClassDB::bind_method(D_METHOD("get_endian"), &BinaryWriter::get_endian);
+  ClassDB::bind_method(D_METHOD("get_bytes_written"), &BinaryWriter::get_bytes_written);
+  ClassDB::bind_method(D_METHOD("get_bytes_pending"), &BinaryWriter::get_bytes_pending);
+  ClassDB::bind_method(D_METHOD("get_total_bytes"), &BinaryWriter::get_total_bytes);
+
+  // writing
+  ClassDB::bind_method(D_METHOD("write_i8", "value", "truncate"), &BinaryWriter::write_i8, false);
+  ClassDB::bind_method(D_METHOD("write_u8", "value", "truncate"), &BinaryWriter::write_u8, false);
+  ClassDB::bind_method(D_METHOD("write_i16", "value", "truncate"), &BinaryWriter::write_i16, false);
+  ClassDB::bind_method(D_METHOD("write_u16", "value", "truncate"), &BinaryWriter::write_u16, false);
+  ClassDB::bind_method(D_METHOD("write_i32", "value", "truncate"), &BinaryWriter::write_i32, false);
+  ClassDB::bind_method(D_METHOD("write_u32", "value", "truncate"), &BinaryWriter::write_u32, false);
+  ClassDB::bind_method(D_METHOD("write_i64", "value", "truncate"), &BinaryWriter::write_i64, false);
+  ClassDB::bind_method(D_METHOD("write_u64", "value", "truncate"), &BinaryWriter::write_u64, false);
+
+  ClassDB::bind_method(D_METHOD("write_f32_inf_nan", "value"), &BinaryWriter::write_f32_inf_nan);
+  ClassDB::bind_method(D_METHOD("write_f32_inf", "value"), &BinaryWriter::write_f32_inf);
+  ClassDB::bind_method(D_METHOD("write_f32", "value"), &BinaryWriter::write_f32);
+
+  ClassDB::bind_method(D_METHOD("write_f64_inf_nan", "value"), &BinaryWriter::write_f64_inf_nan);
+  ClassDB::bind_method(D_METHOD("write_f64_inf", "value"), &BinaryWriter::write_f64_inf);
+  ClassDB::bind_method(D_METHOD("write_f64", "value"), &BinaryWriter::write_f64);
+
+  ClassDB::bind_method(
+    D_METHOD("write_string_utf8", "value", "length_kind"),
+    &BinaryWriter::write_string_utf8,
+    static_cast<int64_t>(LengthKind::U32)
+  );
+  ClassDB::bind_method(
+    D_METHOD("write_string_utf8_null", "value"),
+    &BinaryWriter::write_string_utf8_null
+  );
+}
