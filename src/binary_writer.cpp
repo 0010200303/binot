@@ -470,6 +470,8 @@ inline void BinaryWriter::write_variant(
   }
 }
 
+// TODO: optimize for typed array:
+// only write type tag once not per element and accelerate writing
 inline void BinaryWriter::write_array(
   const godot::Array& arr,
   const LengthKind length_kind,
@@ -492,8 +494,15 @@ inline void BinaryWriter::write_array(
 
   for (int i = 0; i < count && this->has_error() == false; ++i)
     this->write_variant(arr[i], length_kind, truncate, int_format, float_format);
+  
+  if (arr.is_typed() == true) {
+    godot::UtilityFunctions::printerr("Array is typed and should be optimized!");
+  }
 }
 
+
+
+// bridges
 bool BinaryWriter::validate_formats(
   const int64_t length_kind,
   const int64_t int_format,

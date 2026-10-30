@@ -141,9 +141,12 @@ func _error_name(code: int) -> String:
 		BinaryWriter.F64_NAN: return "F64_NAN"
 		BinaryWriter.F64_INF: return "F64_INF"
 		BinaryWriter.UNKNOWN_LENGTH_KIND: return "UNKNOWN_LENGTH_KIND"
+		BinaryWriter.UNKNOWN_INT_FORMAT: return "UNKNOWN_INT_FORMAT"
+		BinaryWriter.UNKNOWN_FLOAT_FORMAT: return "UNKNOWN_FLOAT_FORMAT"
 		BinaryWriter.SINK_WRITE_FAILED: return "SINK_WRITE_FAILED"
 		BinaryWriter.SINK_INVALID: return "SINK_INVALID"
 		BinaryWriter.INVALID_ENDIAN: return "INVALID_ENDIAN"
 		BinaryWriter.INVALID_BUFFER_SIZE: return "INVALID_BUFFER_SIZE"
+		BinaryWriter.UNSUPPORTED_VARIANT_TYPE: return "UNSUPPORTED_VARIANT_TYPE"
 		BinaryWriter.UNKNOWN: return "UNKNOWN"
 	return str(code)

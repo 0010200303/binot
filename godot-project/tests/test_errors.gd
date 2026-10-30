@@ -35,6 +35,8 @@ func test_error_constant_values() -> void:
 	assert_eq(BinaryWriter.SINK_WRITE_FAILED, 16)
 	assert_eq(BinaryWriter.INVALID_ENDIAN, 17)
 	assert_eq(BinaryWriter.INVALID_BUFFER_SIZE, 18)
+	assert_eq(BinaryWriter.UNSUPPORTED_VARIANT_TYPE, 19)
+	assert_eq(BinaryWriter.UNKNOWN, 255)
 
 func test_error_constant_values_are_unique() -> void:
 	var values := [
@@ -57,6 +59,7 @@ func test_error_constant_values_are_unique() -> void:
 		BinaryWriter.SINK_WRITE_FAILED,
 		BinaryWriter.INVALID_ENDIAN,
 		BinaryWriter.INVALID_BUFFER_SIZE,
+		BinaryWriter.UNSUPPORTED_VARIANT_TYPE,
 	]
 	var seen := {}
 	for value in values:
@@ -74,6 +77,24 @@ func test_length_kind_constant_values() -> void:
 	assert_eq(BinaryWriter.U16, 1)
 	assert_eq(BinaryWriter.U32, 2)
 	assert_eq(BinaryWriter.U64, 3)
+
+func test_int_format_constant_values() -> void:
+	assert_eq(BinaryWriter.INT_I8, 0)
+	assert_eq(BinaryWriter.INT_U8, 1)
+	assert_eq(BinaryWriter.INT_I16, 2)
+	assert_eq(BinaryWriter.INT_U16, 3)
+	assert_eq(BinaryWriter.INT_I32, 4)
+	assert_eq(BinaryWriter.INT_U32, 5)
+	assert_eq(BinaryWriter.INT_I64, 6)
+	assert_eq(BinaryWriter.INT_U64, 7)
+
+func test_float_format_constant_values() -> void:
+	assert_eq(BinaryWriter.FLOAT_F32_INF_NAN, 0)
+	assert_eq(BinaryWriter.FLOAT_F32_INF, 1)
+	assert_eq(BinaryWriter.FLOAT_F32, 2)
+	assert_eq(BinaryWriter.FLOAT_F64_INF_NAN, 3)
+	assert_eq(BinaryWriter.FLOAT_F64_INF, 4)
+	assert_eq(BinaryWriter.FLOAT_F64, 5)
 
 
 
@@ -359,6 +380,9 @@ func _cause_error(writer, case_name: String) -> void:
 		"f64_nan": writer.write_f64(NAN)
 		"f64_inf": writer.write_f64(INF)
 		"length": writer.write_string_utf8("x", 9)
+		"int_format": writer.write_int(1, false, 9)
+		"float_format": writer.write_float(1.5, 9)
+		"variant_type": writer.write_variant(Vector2(1, 2))
 		_:
 			fail("unknown error case %s" % case_name)
 
@@ -376,12 +400,39 @@ func test_error_codes_match_reported_error() -> void:
 		"f64_nan": BinaryWriter.F64_NAN,
 		"f64_inf": BinaryWriter.F64_INF,
 		"length": BinaryWriter.UNKNOWN_LENGTH_KIND,
+		"int_format": BinaryWriter.UNKNOWN_INT_FORMAT,
+		"float_format": BinaryWriter.UNKNOWN_FLOAT_FORMAT,
+		"variant_type": BinaryWriter.UNSUPPORTED_VARIANT_TYPE,
 	}
 	for case_name in cases:
 		var writer = memory_writer()
 		_cause_error(writer, case_name)
 		assert_eq(writer.get_error(), cases[case_name], "case %s" % case_name)
 		assert_true(writer.has_error(), "case %s" % case_name)
+
+func test_new_format_and_variant_errors() -> void:
+	# unknown format arguments are validated before anything is written
+	for bad_format in [8, 255, -1]:
+		var int_writer = memory_writer()
+		int_writer.write_int(1, false, bad_format)
+		assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
+		assert_eq(int_writer.get_total_bytes(), 0)
+
+		var float_writer = memory_writer()
+		float_writer.write_float(1.5, bad_format)
+		assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
+		assert_eq(float_writer.get_total_bytes(), 0)
+
+	# unsupported variant types are rejected before the type tag is written
+	var variant_writer = memory_writer()
+	variant_writer.write_variant(Vector2(1, 2))
+	assert_error(variant_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(variant_writer.get_total_bytes(), 0)
+
+	var array_writer = memory_writer()
+	array_writer.write_array([1, Vector2(1, 2)], BinaryWriter.U8)
+	assert_error(array_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(array_writer.get_total_bytes(), 0)
 
 func test_generic_out_of_range_error_is_never_emitted() -> void:
 	# OUT_OF_RANGE and UNKNOWN exist but are never emitted
