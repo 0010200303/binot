@@ -29,6 +29,8 @@
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/projection.hpp>
 
+#include <godot_cpp/variant/color.hpp>
+
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
@@ -108,6 +110,16 @@ namespace binot {
 
       // special added for arrays
       ARRAY_UNKNOWN_TYPE   = 39,
+      PACKED_BYTE          = 40,
+      PACKED_INT32         = 41,
+      PACKED_INT64         = 42,
+      PACKED_FLOAT32       = 43,
+      PACKED_FLOAT64       = 44,
+      PACKED_STRING        = 45,
+      PACKED_VECTOR2       = 46,
+      PACKED_VECTOR3       = 47,
+      PACKED_COLOR         = 48,
+      PACKED_VECTOR4       = 49,
     };
 
     enum Error : unsigned char {
@@ -136,7 +148,7 @@ namespace binot {
 
     private:
       static bool is_supported_variant_type(const Type type) {
-        if (type >= Type::COLOR && type <= Type::ARRAY)
+        if (type >= Type::STRING_NAME && type <= Type::ARRAY)
           return false;
         return type != Type::ARRAY_UNKNOWN_TYPE;
       }
@@ -457,6 +469,61 @@ namespace binot {
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
+      void write_color(const godot::Color& value);
+
+      void write_packed_byte_array(
+        const godot::PackedByteArray& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_int32_array(
+        const godot::PackedInt32Array& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_int64_array(
+        const godot::PackedInt64Array& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_float32_array(
+        const godot::PackedFloat32Array& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_float64_array(
+        const godot::PackedFloat64Array& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_string_utf8_array(
+        const godot::PackedStringArray& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
+      void write_packed_vector2_array(
+        const godot::PackedVector2Array& arr,
+        const LengthKind length_kind = LengthKind::U64,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_packed_vector3_array(
+        const godot::PackedVector3Array& arr,
+        const LengthKind length_kind = LengthKind::U64,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_packed_vector4_array(
+        const godot::PackedVector4Array& arr,
+        const LengthKind length_kind = LengthKind::U64,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_packed_color_array(
+        const godot::PackedColorArray& arr,
+        const LengthKind length_kind = LengthKind::U64
+      );
+
       // write generic variant without tag, mainly used internally
       void write_variant_untagged(
         const godot::Variant& value,
@@ -592,6 +659,63 @@ namespace binot {
         const bool truncate,
         const int64_t int_format,
         const int64_t float_format
+      );
+
+      void write_packed_byte_array_bound(
+        const godot::PackedByteArray& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_int32_array_bound(
+        const godot::PackedInt32Array& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_int64_array_bound(
+        const godot::PackedInt64Array& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_float32_array_bound(
+        const godot::PackedFloat32Array& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_float64_array_bound(
+        const godot::PackedFloat64Array& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_string_utf8_array_bound(
+        const godot::PackedStringArray& value,
+        const int64_t length_kind
+      );
+
+      void write_packed_vector2_array_bound(
+        const godot::PackedVector2Array& value,
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+
+      void write_packed_vector3_array_bound(
+        const godot::PackedVector3Array& value,
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+
+      void write_packed_vector4_array_bound(
+        const godot::PackedVector4Array& value,
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+
+      void write_packed_color_array_bound(
+        const godot::PackedColorArray& value,
+        const int64_t length_kind
+      );
+
+      void write_color_bound(
+        const godot::Color& value
       );
 
       void write_variant_untagged_bound(

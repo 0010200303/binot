@@ -504,7 +504,138 @@ void BinaryWriter::write_projection(
   this->write_vector4(value.columns[3], float_format);
 }
 
-void BinaryWriter::write_variant_untagged (
+void BinaryWriter::write_color(const godot::Color& value) {
+  this->write_f32(value.r);
+  this->write_f32(value.g);
+  this->write_f32(value.b);
+  this->write_f32(value.a);
+}
+
+void BinaryWriter::write_packed_byte_array(
+  const godot::PackedByteArray& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_BYTE));
+
+  this->append(arr.ptr(), count);
+}
+
+void BinaryWriter::write_packed_int32_array(
+  const godot::PackedInt32Array& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_INT32));
+
+  this->append(arr.ptr(), count * sizeof(int32_t));
+}
+
+void BinaryWriter::write_packed_int64_array(
+  const godot::PackedInt64Array& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_INT64));
+
+  this->append(arr.ptr(), count * sizeof(int64_t));
+}
+
+void BinaryWriter::write_packed_float32_array(
+  const godot::PackedFloat32Array& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_FLOAT32));
+
+  this->append(arr.ptr(), count * sizeof(float));
+}
+
+void BinaryWriter::write_packed_float64_array(
+  const godot::PackedFloat64Array& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_FLOAT64));
+
+  this->append(arr.ptr(), count * sizeof(double));
+}
+
+void BinaryWriter::write_packed_string_utf8_array(
+  const godot::PackedStringArray& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_STRING));
+
+  for (size_t i = 0; i < count && this->has_error() == false; ++i)
+    this->write_string_utf8(arr[i], length_kind);
+}
+
+void BinaryWriter::write_packed_vector2_array(
+  const godot::PackedVector2Array& arr,
+  const LengthKind length_kind,
+  const FloatFormat float_format
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR2));
+
+  this->append(arr.ptr(), count * sizeof(real_t) * 2);
+}
+
+void BinaryWriter::write_packed_vector3_array(
+  const godot::PackedVector3Array& arr,
+  const LengthKind length_kind,
+  const FloatFormat float_format
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR3));
+
+  this->append(arr.ptr(), count * sizeof(real_t) * 3);
+}
+
+void BinaryWriter::write_packed_vector4_array(
+  const godot::PackedVector4Array& arr,
+  const LengthKind length_kind,
+  const FloatFormat float_format
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR4));
+
+  this->append(arr.ptr(), count * sizeof(real_t) * 4);
+}
+
+void BinaryWriter::write_packed_color_array(
+  const godot::PackedColorArray& arr,
+  const LengthKind length_kind
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+  this->write_length_prefix(count, length_kind);
+
+  this->write_u8(static_cast<int64_t>(Type::PACKED_COLOR));
+
+  this->append(arr.ptr(), count * sizeof(float) * 4);
+}
+
+void BinaryWriter::write_variant_untagged(
   const godot::Variant& value,
   const LengthKind length_kind,
   const bool truncate,
@@ -570,6 +701,39 @@ void BinaryWriter::write_variant_untagged (
       break;
     case godot::Variant::Type::PROJECTION:
       this->write_projection(value, float_format);
+      break;
+    case godot::Variant::Type::COLOR:
+      this->write_color(value);
+      break;
+    case godot::Variant::Type::PACKED_BYTE_ARRAY:
+      this->write_packed_byte_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_INT32_ARRAY:
+      this->write_packed_int32_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_INT64_ARRAY:
+      this->write_packed_int64_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_FLOAT32_ARRAY:
+      this->write_packed_float32_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_FLOAT64_ARRAY:
+      this->write_packed_float64_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_STRING_ARRAY:
+      this->write_packed_string_utf8_array(value, length_kind);
+      break;
+    case godot::Variant::Type::PACKED_VECTOR2_ARRAY:
+      this->write_packed_vector2_array(value, length_kind, float_format);
+      break;
+    case godot::Variant::Type::PACKED_VECTOR3_ARRAY:
+      this->write_packed_vector3_array(value, length_kind, float_format);
+      break;
+    case godot::Variant::Type::PACKED_VECTOR4_ARRAY:
+      this->write_packed_vector4_array(value, length_kind, float_format);
+      break;
+    case godot::Variant::Type::PACKED_COLOR_ARRAY:
+      this->write_packed_color_array(value, length_kind);
       break;
     default:
       this->set_error(Error::UnsupportedVariantType);
@@ -942,6 +1106,74 @@ void BinaryWriter::_bind_methods() {
     &BinaryWriter::write_rect2i_bound,
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_byte_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_byte_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_int32_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_int32_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_int64_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_int64_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_float32_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_float32_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_float64_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_float64_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_string_utf8_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_string_utf8_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_vector2_array", "value", "length_kind", "float_format"),
+    &BinaryWriter::write_packed_vector2_array_bound,
+    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_vector3_array", "value", "length_kind", "float_format"),
+    &BinaryWriter::write_packed_vector3_array_bound,
+    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_vector4_array", "value", "length_kind", "float_format"),
+    &BinaryWriter::write_packed_vector4_array_bound,
+    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_packed_color_array", "value", "length_kind"),
+    &BinaryWriter::write_packed_color_array_bound,
+    static_cast<int64_t>(LengthKind::U64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_color", "value"),
+    &BinaryWriter::write_color_bound
   );
 
   ClassDB::bind_method(

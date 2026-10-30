@@ -301,6 +301,139 @@ void BinaryWriter::write_variant_bound(
   );
 }
 
+void BinaryWriter::write_packed_byte_array_bound(
+  const godot::PackedByteArray& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_byte_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_int32_array_bound(
+  const godot::PackedInt32Array& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_int32_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_int64_array_bound(
+  const godot::PackedInt64Array& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_int64_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_float32_array_bound(
+  const godot::PackedFloat32Array& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_float32_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_float64_array_bound(
+  const godot::PackedFloat64Array& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_float64_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_string_utf8_array_bound(
+  const godot::PackedStringArray& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_string_utf8_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_packed_vector2_array_bound(
+  const godot::PackedVector2Array& value,
+  const int64_t length_kind,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, 0, float_format) == false)
+    return;
+
+  this->write_packed_vector2_array(
+    value,
+    static_cast<LengthKind>(length_kind),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
+void BinaryWriter::write_packed_vector3_array_bound(
+  const godot::PackedVector3Array& value,
+  const int64_t length_kind,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, 0, float_format) == false)
+    return;
+
+  this->write_packed_vector3_array(
+    value,
+    static_cast<LengthKind>(length_kind),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
+void BinaryWriter::write_packed_vector4_array_bound(
+  const godot::PackedVector4Array& value,
+  const int64_t length_kind,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, 0, float_format) == false)
+    return;
+
+  this->write_packed_vector4_array(
+    value,
+    static_cast<LengthKind>(length_kind),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
+void BinaryWriter::write_packed_color_array_bound(
+  const godot::PackedColorArray& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_packed_color_array(
+    value, static_cast<LengthKind>(length_kind)
+  );
+}
+
+void BinaryWriter::write_color_bound(const godot::Color& value) {
+  this->write_color(value);
+}
+
 void BinaryWriter::write_variant_untagged_bound(
   const godot::Variant& value,
   const int64_t length_kind,
