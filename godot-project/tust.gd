@@ -1,7 +1,7 @@
 extends Node
 
 func _ready() -> void:
-	var writer := BinaryWriter.create_to_file("tust", 1024, 0, false)
+	var writer := BinaryWriter.create_to_file("tust", 1024, BinaryWriter.LITTLE, false)
 	writer.write_u8(17)
 	writer.write_u8(17)
 	writer.write_u8(11)

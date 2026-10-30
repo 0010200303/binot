@@ -20,4 +20,11 @@ bool Sink::is_valid() const {
   return true;
 }
 
-void Sink::_bind_methods() { /* emtpy */ }
+void Sink::_bind_methods() {
+  using godot::ClassDB;
+  using godot::D_METHOD;
+
+  ClassDB::bind_method(D_METHOD("is_valid"), &Sink::is_valid);
+  ClassDB::bind_method(D_METHOD("flush"), &Sink::flush);
+  ClassDB::bind_method(D_METHOD("close"), &Sink::close);
+}

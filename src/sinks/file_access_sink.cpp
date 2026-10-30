@@ -20,8 +20,11 @@ bool FileAccessSink::write(const uint8_t* _data, const size_t _size) {
 }
 
 bool FileAccessSink::flush() {
-  if (this->file.is_null() || this->file->is_open() == false)
+  if (this->file.is_null())
     return false;
+
+  if (this->file->is_open() == false)
+    return true;
 
   this->file->flush();
   return this->file->get_error() == godot::OK;
@@ -72,10 +75,17 @@ void FileAccessSink::_bind_methods() {
   ClassDB::bind_method(D_METHOD("is_open"), &FileAccessSink::is_open);
   ClassDB::bind_method(D_METHOD("get_file"), &FileAccessSink::get_file);
   ClassDB::bind_method(D_METHOD("set_file", "file"), &FileAccessSink::set_file);
-  
+
+  ClassDB::bind_static_method(
+    FileAccessSink::get_class_static(),
+    D_METHOD("create", "file"),
+    &FileAccessSink::create
+  );
+
   ClassDB::bind_static_method(
     FileAccessSink::get_class_static(),
     D_METHOD("open", "path", "mode"),
-    &FileAccessSink::open
+    &FileAccessSink::open,
+    static_cast<int64_t>(godot::FileAccess::WRITE)
   );
 }

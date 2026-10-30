@@ -9,3 +9,5 @@ icon.svg*
 *.os
 bin/
 build/
+
+notes/

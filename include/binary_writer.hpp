@@ -37,6 +37,8 @@ namespace binot {
       UnknownLengthKind = 12,
       SinkInvalid       = 13,
       SinkWriteFailed   = 14,
+      InvalidEndian     = 15,
+      InvalidBufferSize = 16,
       Unknown    = std::numeric_limits<unsigned char>::max(),
     };
 
@@ -66,8 +68,33 @@ namespace binot {
 
       void append(const void* data, const size_t size);
 
+      // buffer is allocated lazily and grown as needed
+      void ensure_buffer_capacity(const size_t required);
+
+      // later errors should not mask first error
+      inline void set_error(const Error _error) noexcept {
+        if (this->error == Error::None)
+          this->error = _error;
+      }
+
+      bool flush_internal();
+
       // builds a failed writer so callers get usable object to query errors from
-      static godot::Ref<BinaryWriter> make_failed(const Error _error);
+      static godot::Ref<BinaryWriter> make_failed(
+        const Error _error,
+        const Endian _endian = Endian::Little
+      );
+
+      static bool is_valid_endian(const int64_t _endian) noexcept {
+        return _endian >= static_cast<int64_t>(Endian::Little) &&
+               _endian <= static_cast<int64_t>(Endian::Native);
+      }
+
+      static bool is_valid_buffer_size(const int64_t _buffer_size) noexcept {
+        return _buffer_size >= 0 &&
+               static_cast<uint64_t>(_buffer_size) <=
+                 static_cast<uint64_t>(std::numeric_limits<size_t>::max());
+      }
 
       template <typename T>
       inline void raw(T value) {
@@ -90,19 +117,19 @@ namespace binot {
         if (value < std::numeric_limits<T>::min() ||
             value > std::numeric_limits<T>::max()) {
           if constexpr (std::is_same<T, int8_t>::value)
-            this->error = Error::OutOfRangeI8;
+            this->set_error(Error::OutOfRangeI8);
           else if constexpr (std::is_same<T, uint8_t>::value)
-            this->error = Error::OutOfRangeU8;
+            this->set_error(Error::OutOfRangeU8);
           else if constexpr (std::is_same<T, int16_t>::value)
-            this->error = Error::OutOfRangeI16;
+            this->set_error(Error::OutOfRangeI16);
           else if constexpr (std::is_same<T, uint16_t>::value)
-            this->error = Error::OutOfRangeU16;
+            this->set_error(Error::OutOfRangeU16);
           else if constexpr (std::is_same<T, int32_t>::value)
-            this->error = Error::OutOfRangeI32;
+            this->set_error(Error::OutOfRangeI32);
           else if constexpr (std::is_same<T, uint32_t>::value)
-            this->error = Error::OutOfRangeU32;
+            this->set_error(Error::OutOfRangeU32);
           else
-            this->error = Error::OutOfRange;
+            this->set_error(Error::OutOfRange);
 
           return false;
         }
@@ -161,6 +188,32 @@ namespace binot {
         const bool append = false
       );
 
+      // godot bridge so enums work as arguments
+      // also validates values before converting to C++ types
+      static godot::Ref<BinaryWriter> create_from_access_bound(
+        const godot::Ref<godot::FileAccess> file,
+        const int64_t _buffer_size,
+        const int64_t _endian
+      );
+
+      static godot::Ref<BinaryWriter> create_with_sink_bound(
+        const int64_t _buffer_size,
+        const int64_t _endian,
+        const godot::Ref<Sink> sink
+      );
+
+      static godot::Ref<BinaryWriter> create_to_memory_bound(
+        const int64_t _buffer_size,
+        const int64_t _endian
+      );
+
+      static godot::Ref<BinaryWriter> create_to_file_bound(
+        const godot::String& path,
+        const int64_t _buffer_size,
+        const int64_t _endian,
+        const bool append
+      );
+
       inline godot::Ref<Sink> get_sink() const noexcept { return this->sink; }
       void set_sink(const godot::Ref<Sink> sink);
 
@@ -168,6 +221,7 @@ namespace binot {
       void close();
 
       inline Endian get_endian() const noexcept { return this->endian; }
+      inline size_t get_buffer_size() const noexcept { return this->buffer_size; }
       inline bool has_error() const noexcept { return this->error != Error::None; }
       inline Error get_error() const noexcept { return this->error; }
       inline size_t get_bytes_written() const noexcept { return this->written; }
