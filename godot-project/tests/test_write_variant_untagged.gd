@@ -12,6 +12,11 @@ const PACKED_VECTOR3_TAG := 47
 const PACKED_COLOR_TAG := 48
 const PACKED_VECTOR4_TAG := 49
 
+# array type tags written inside an untagged array
+# ARRAY_TYPED_MASK/ARRAY_HOMOGENEOUS_MASK are inherited from framework.gd
+const ARRAY_UNKNOWN_TAG := 39
+const ARRAY_TYPE_TAG := 28
+
 
 
 # helpers
@@ -43,6 +48,9 @@ func _default_floats_be(values: Array) -> Array:
 
 func _i64(value: int) -> Array:
 	return Array(PackedInt64Array([value]).to_byte_array())
+
+func _utf8(text: String) -> Array:
+	return Array(text.to_utf8_buffer())
 
 func _le(value: int, width: int) -> Array:
 	var out: Array = []
@@ -98,6 +106,122 @@ func _packed_expected(value, tag: int, kind: int = BinaryWriter.U64, endian: int
 		out.append_array(Array(value.to_byte_array()))
 	return out
 
+func _f64_be(value: float) -> Array:
+	var bytes := _f64(value)
+	bytes.reverse()
+	return bytes
+
+# default (u64 prefixes, little endian, i64/f32 formats) untagged payloads for
+# every geometry type: [value, payload]
+func _geometry_cases() -> Array:
+	return [
+		[Vector2(1.5, -2.5), _default_floats([1.5, -2.5])],
+		[Vector2i(1, -2), _i64(1) + _i64(-2)],
+		[Rect2(1.5, 2.5, 3.5, 4.5), _default_floats([1.5, 2.5, 3.5, 4.5])],
+		[Rect2i(1, -2, 3, -4), _i64(1) + _i64(-2) + _i64(3) + _i64(-4)],
+		[Vector3(1.5, -2.5, 3.5), _default_floats([1.5, -2.5, 3.5])],
+		[Vector3i(1, -2, 3), _i64(1) + _i64(-2) + _i64(3)],
+		[
+			Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5)),
+			_default_floats([1.5, 2.5, 3.5, 4.5, 5.5, 6.5]),
+		],
+		[Vector4(1.5, 2.5, 3.5, 4.5), _default_floats([1.5, 2.5, 3.5, 4.5])],
+		[Vector4i(1, -2, 3, -4), _i64(1) + _i64(-2) + _i64(3) + _i64(-4)],
+		[Plane(Vector3(1.5, 2.5, 3.5), 4.5), _default_floats([1.5, 2.5, 3.5, 4.5])],
+		[Quaternion(1.5, 2.5, 3.5, 4.5), _default_floats([1.5, 2.5, 3.5, 4.5])],
+		[
+			AABB(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5)),
+			_default_floats([1.5, 2.5, 3.5, 4.5, 5.5, 6.5]),
+		],
+		[
+			Basis(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5), Vector3(7.5, 8.5, 9.5)),
+			_default_floats([1.5, 4.5, 7.5, 2.5, 5.5, 8.5, 3.5, 6.5, 9.5]),
+		],
+		[
+			Transform3D(
+				Basis(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5), Vector3(7.5, 8.5, 9.5)),
+				Vector3(10.5, 11.5, 12.5)
+			),
+			_default_floats(
+				[1.5, 4.5, 7.5, 2.5, 5.5, 8.5, 3.5, 6.5, 9.5, 10.5, 11.5, 12.5]
+			),
+		],
+		[
+			Projection(
+				Vector4(1.5, 2.5, 3.5, 4.5), Vector4(5.5, 6.5, 7.5, 8.5),
+				Vector4(9.5, 10.5, 11.5, 12.5), Vector4(13.5, 14.5, 15.5, 16.5)
+			),
+			_default_floats([
+				1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5,
+				9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5,
+			]),
+		],
+	]
+
+# packed profiles: [value, special tag]
+func _packed_cases() -> Array:
+	return [
+		[PackedByteArray([0, 255]), PACKED_BYTE_TAG],
+		[PackedInt32Array([1, -2]), PACKED_INT32_TAG],
+		[PackedInt64Array([1, -1]), PACKED_INT64_TAG],
+		[PackedFloat32Array([1.5, -2.5]), PACKED_FLOAT32_TAG],
+		[PackedFloat64Array([1.5, -2.5]), PACKED_FLOAT64_TAG],
+		[PackedStringArray(["a", "é"]), PACKED_STRING_TAG],
+		[PackedVector2Array([Vector2(1.5, -2.5)]), PACKED_VECTOR2_TAG],
+		[PackedVector3Array([Vector3(1, 2, 3)]), PACKED_VECTOR3_TAG],
+		[PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]), PACKED_COLOR_TAG],
+		[PackedVector4Array([Vector4(1, 2, 3, 4)]), PACKED_VECTOR4_TAG],
+	]
+
+# one-element typed array for every supported builtin: [value, builtin, payload]
+func _typed_array_cases() -> Array:
+	var cases: Array = []
+	cases.append([Array([true], TYPE_BOOL, &"", null), TYPE_BOOL, [0x01]])
+	cases.append([Array([1], TYPE_INT, &"", null), TYPE_INT, _i64(1)])
+	cases.append([Array([1.5], TYPE_FLOAT, &"", null), TYPE_FLOAT, _default_float(1.5)])
+	cases.append([
+		Array(["a"], TYPE_STRING, &"", null), TYPE_STRING,
+		_prefix(1, BinaryWriter.U64) + _utf8("a"),
+	])
+	cases.append([
+		Array([Color(1.0, 0.5, 0.25, 1.0)], TYPE_COLOR, &"", null), TYPE_COLOR,
+		_f32_values([1.0, 0.5, 0.25, 1.0]),
+	])
+	for case in _geometry_cases():
+		cases.append([Array([case[0]], typeof(case[0]), &"", null), typeof(case[0]), case[1]])
+	for case in _packed_cases():
+		cases.append([
+			Array([case[0]], typeof(case[0]), &"", null), typeof(case[0]),
+			_packed_expected(case[0], case[1]),
+		])
+	var arrays_value = Array([[1, 2], [1, "a"]], TYPE_ARRAY, &"", null)
+	var arrays_payload: Array = _prefix(2, BinaryWriter.U64)
+	arrays_payload.append(ARRAY_HOMOGENEOUS_MASK | TYPE_INT)
+	arrays_payload.append_array(_i64(1))
+	arrays_payload.append_array(_i64(2))
+	arrays_payload.append_array(_prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG])
+	arrays_payload.append(TYPE_INT)
+	arrays_payload.append_array(_i64(1))
+	arrays_payload.append(TYPE_STRING)
+	arrays_payload.append_array(_prefix(1, BinaryWriter.U64))
+	arrays_payload.append_array(_utf8("a"))
+	cases.append([arrays_value, TYPE_ARRAY, arrays_payload])
+	return cases
+
+func _deep_nested_value(depth: int):
+	var value = 1
+	for i in depth:
+		value = [value]
+	return value
+
+func _deep_nested_expected(depth: int) -> Array:
+	var out: Array = _prefix(1, BinaryWriter.U64)
+	out.append(ARRAY_HOMOGENEOUS_MASK | TYPE_INT)
+	out.append_array(_i64(1))
+	for i in range(depth - 1):
+		out = _prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY] + out
+	return out
+
 func _untagged_bytes(value, endian: int = 0) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
 	writer.write_variant_untagged(value)
@@ -106,10 +230,13 @@ func _untagged_bytes(value, endian: int = 0) -> PackedByteArray:
 	return writer.get_sink().get_data()
 
 func _untagged_bytes_custom(
-	value, length_kind: int, truncate: bool, int_format: int, float_format: int, endian: int = 0
+	value, length_kind: int, truncate: bool, int_format: int, float_format: int,
+	endian: int = 0, allow_homogeneous: bool = true
 ) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
-	writer.write_variant_untagged(value, length_kind, truncate, int_format, float_format)
+	writer.write_variant_untagged(
+		value, length_kind, truncate, int_format, float_format, allow_homogeneous
+	)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -122,19 +249,27 @@ func _tagged_bytes(value, endian: int = 0) -> PackedByteArray:
 	return writer.get_sink().get_data()
 
 func _tagged_bytes_custom(
-	value, length_kind: int, truncate: bool, int_format: int, float_format: int, endian: int = 0
+	value, length_kind: int, truncate: bool, int_format: int, float_format: int,
+	endian: int = 0, allow_homogeneous: bool = true
 ) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
-	writer.write_variant(value, length_kind, truncate, int_format, float_format)
+	writer.write_variant(
+		value, length_kind, truncate, int_format, float_format, allow_homogeneous
+	)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
 
 func _assert_tag_plus_untagged(
-	value, length_kind: int, truncate: bool, int_format: int, float_format: int, endian: int = 0
+	value, length_kind: int, truncate: bool, int_format: int, float_format: int,
+	endian: int = 0, allow_homogeneous: bool = true
 ) -> void:
-	var tagged := _tagged_bytes_custom(value, length_kind, truncate, int_format, float_format, endian)
-	var untagged := _untagged_bytes_custom(value, length_kind, truncate, int_format, float_format, endian)
+	var tagged := _tagged_bytes_custom(
+		value, length_kind, truncate, int_format, float_format, endian, allow_homogeneous
+	)
+	var untagged := _untagged_bytes_custom(
+		value, length_kind, truncate, int_format, float_format, endian, allow_homogeneous
+	)
 	assert_eq(tagged.size(), untagged.size() + 1)
 	assert_eq(tagged[0], typeof(value))
 	assert_bytes_eq(tagged.slice(1), untagged, "type id %d" % typeof(value))
@@ -886,6 +1021,647 @@ func test_packed_array_prefix_overflow_errors() -> void:
 
 
 
+# array payloads
+func test_array_default_prefix_nuance() -> void:
+	# untagged writers default to a u64 length prefix while write_array defaults to u32
+	var value := [1, 2]
+	var direct = _variant_writer()
+	direct.write_array(value)
+	assert_no_error(direct)
+	var untagged = _variant_writer()
+	untagged.write_variant_untagged(value)
+	assert_no_error(untagged)
+	var direct_bytes := finalize(direct)
+	var untagged_bytes := finalize(untagged)
+	assert_eq(untagged_bytes.size(), direct_bytes.size() + 4, "u64 vs u32 prefix")
+
+	var matched = _variant_writer()
+	matched.write_variant_untagged(value, BinaryWriter.U32)
+	assert_no_error(matched)
+	assert_eq(finalize(matched), direct_bytes)
+
+func test_array_empty_untagged_bytes() -> void:
+	assert_bytes_eq(
+		_untagged_bytes([]),
+		_prefix(0, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	)
+	var typed_empty: Array[int] = []
+	assert_bytes_eq(
+		_untagged_bytes(typed_empty),
+		_prefix(0, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_INT]
+	)
+	var typed_empty_strings: Array[String] = []
+	assert_bytes_eq(
+		_untagged_bytes(typed_empty_strings),
+		_prefix(0, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_STRING]
+	)
+
+func test_array_homogeneous_untagged_bytes() -> void:
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+	expected.append_array(_i64(1))
+	expected.append_array(_i64(2))
+	assert_eq(expected.size(), 25)
+	assert_bytes_eq(_untagged_bytes([1, 2]), expected)
+
+	var colors := [Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)]
+	var color_expected: Array = _prefix(2, BinaryWriter.U64)
+	color_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_COLOR)
+	color_expected.append_array(_f32_values([1.0, 0.5, 0.25, 1.0]))
+	color_expected.append_array(_f32_values([0.0, 1.0, 0.0, 1.0]))
+	assert_bytes_eq(_untagged_bytes(colors), color_expected)
+	assert_eq(color_expected.size(), 41)
+
+func test_array_mixed_untagged_bytes() -> void:
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	expected.append(TYPE_INT)
+	expected.append_array(_i64(1))
+	expected.append(TYPE_STRING)
+	expected.append_array(_prefix(1, BinaryWriter.U64))
+	expected.append_array(_utf8("a"))
+	assert_eq(expected.size(), 28)
+	assert_bytes_eq(_untagged_bytes([1, "a"]), expected)
+
+func test_array_typed_untagged_bytes() -> void:
+	var typed: Array[int] = [1, 2]
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_INT]
+	expected.append_array(_i64(1))
+	expected.append_array(_i64(2))
+	assert_bytes_eq(_untagged_bytes(typed), expected)
+
+	var typed_strings: Array[String] = ["a", "bc"]
+	var string_expected: Array = _prefix(2, BinaryWriter.U64)
+	string_expected.append(ARRAY_TYPED_MASK | TYPE_STRING)
+	string_expected.append_array(_prefix(1, BinaryWriter.U64))
+	string_expected.append_array(_utf8("a"))
+	string_expected.append_array(_prefix(2, BinaryWriter.U64))
+	string_expected.append_array(_utf8("bc"))
+	assert_bytes_eq(_untagged_bytes(typed_strings), string_expected)
+
+func test_array_length_kind_propagation() -> void:
+	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
+		var expected: Array = _prefix(2, kind) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+		expected.append_array(_i64(1))
+		expected.append_array(_i64(2))
+		assert_bytes_eq(
+			_untagged_bytes_custom(
+				[1, 2], kind, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT
+			),
+			expected,
+			"array length kind %d" % kind
+		)
+
+	# string payloads inside the array also use the array length kind
+	for kind in [BinaryWriter.U8, BinaryWriter.U16]:
+		var expected: Array = _prefix(1, kind)
+		expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_STRING)
+		expected.append_array(_prefix(2, kind))
+		expected.append_array(_utf8("ab"))
+		assert_bytes_eq(
+			_untagged_bytes_custom(
+				["ab"], kind, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT
+			),
+			expected,
+			"string inner prefix kind %d" % kind
+		)
+
+	var typed: Array[int] = [7]
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			typed, BinaryWriter.U16, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		_prefix(1, BinaryWriter.U16) + [ARRAY_TYPED_MASK | TYPE_INT] + _i64(7)
+	)
+
+func test_array_allow_homogeneous_false() -> void:
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	expected.append(TYPE_INT)
+	expected.append_array(_i64(1))
+	expected.append(TYPE_INT)
+	expected.append_array(_i64(2))
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			[1, 2], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+		),
+		expected
+	)
+
+	# typed arrays keep the typed layout regardless of allow_homogeneous
+	var typed: Array[int] = [1, 2]
+	var typed_expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_INT]
+	typed_expected.append_array(_i64(1))
+	typed_expected.append_array(_i64(2))
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			typed, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+		),
+		typed_expected
+	)
+
+	# mixed arrays are unaffected by the flag
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			[1, "a"], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+		),
+		_untagged_bytes([1, "a"])
+	)
+	# omitted flag defaults to true
+	assert_bytes_eq(
+		_untagged_bytes([1, 2]),
+		_untagged_bytes_custom(
+			[1, 2], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, true
+		)
+	)
+	assert_bytes_ne(
+		_untagged_bytes([1, 2]),
+		_untagged_bytes_custom(
+			[1, 2], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+		)
+	)
+
+func test_array_nested_homogeneous() -> void:
+	var inner_1: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+	inner_1.append_array(_i64(1))
+	inner_1.append_array(_i64(2))
+	var inner_2: Array = _prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+	inner_2.append_array(_i64(3))
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY]
+	expected.append_array(inner_1)
+	expected.append_array(inner_2)
+	assert_eq(expected.size(), 51)
+	assert_bytes_eq(_untagged_bytes([[1, 2], [3]]), expected)
+
+func test_array_mixed_nested() -> void:
+	var inner: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+	inner.append_array(_i64(2))
+	inner.append_array(_i64(3))
+	var expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	expected.append(TYPE_INT)
+	expected.append_array(_i64(1))
+	expected.append(ARRAY_TYPE_TAG)
+	expected.append_array(inner)
+	assert_eq(expected.size(), 44)
+	assert_bytes_eq(_untagged_bytes([1, [2, 3]]), expected)
+
+func test_array_nested_three_levels() -> void:
+	var expected: Array = _prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY]
+	expected.append_array(_prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY])
+	var inner: Array = _prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT]
+	inner.append_array(_i64(1))
+	expected.append_array(inner)
+	assert_eq(expected.size(), 35)
+	assert_bytes_eq(_untagged_bytes([[[1]]]), expected)
+
+func test_array_packed_and_color_elements() -> void:
+	var packed_values := [PackedByteArray([1, 2]), PackedByteArray([3])]
+	var packed_expected: Array = _prefix(2, BinaryWriter.U64)
+	packed_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_PACKED_BYTE_ARRAY)
+	packed_expected.append_array(_prefix(2, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [1, 2])
+	packed_expected.append_array(_prefix(1, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [3])
+	assert_eq(packed_expected.size(), 30)
+	assert_bytes_eq(_untagged_bytes(packed_values), packed_expected)
+
+	var mixed_expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	mixed_expected.append(TYPE_INT)
+	mixed_expected.append_array(_i64(1))
+	mixed_expected.append(TYPE_PACKED_BYTE_ARRAY)
+	mixed_expected.append_array(_prefix(2, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [1, 2])
+	assert_bytes_eq(_untagged_bytes([1, PackedByteArray([1, 2])]), mixed_expected)
+
+	var color_expected: Array = _prefix(2, BinaryWriter.U64)
+	color_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_COLOR)
+	color_expected.append_array(_f32_values([1.0, 0.5, 0.25, 1.0]))
+	color_expected.append_array(_f32_values([0.0, 1.0, 0.0, 1.0]))
+	assert_bytes_eq(
+		_untagged_bytes([Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)]),
+		color_expected
+	)
+
+func test_array_geometry_elements() -> void:
+	var values := [Vector2(1.5, -2.5), Vector2(3.5, 4.5)]
+	var expected: Array = _prefix(2, BinaryWriter.U64)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_VECTOR2)
+	expected.append_array(_f32_values([1.5, -2.5]))
+	expected.append_array(_f32_values([3.5, 4.5]))
+	assert_eq(expected.size(), 25)
+	assert_bytes_eq(_untagged_bytes(values), expected)
+
+	var mixed: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	mixed.append(TYPE_INT)
+	mixed.append_array(_i64(1))
+	mixed.append(TYPE_VECTOR2)
+	mixed.append_array(_f32_values([1.5, -2.5]))
+	assert_bytes_eq(_untagged_bytes([1, Vector2(1.5, -2.5)]), mixed)
+
+func test_array_big_endian() -> void:
+	var expected: Array = _prefix(2, BinaryWriter.U64, BinaryWriter.BIG)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_INT)
+	expected.append_array(_be(1, 8))
+	expected.append_array(_be(2, 8))
+	assert_bytes_eq(_untagged_bytes([1, 2], BinaryWriter.BIG), expected)
+
+	var string_expected: Array = _prefix(1, BinaryWriter.U64, BinaryWriter.BIG)
+	string_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_STRING)
+	string_expected.append_array(_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
+	string_expected.append_array(_utf8("ab"))
+	assert_bytes_eq(_untagged_bytes(["ab"], BinaryWriter.BIG), string_expected)
+
+	# packed payload stays host order, only the array and packed count prefixes swap
+	var packed_expected: Array = _prefix(1, BinaryWriter.U64, BinaryWriter.BIG)
+	packed_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_PACKED_BYTE_ARRAY)
+	packed_expected.append_array(_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
+	packed_expected.append(PACKED_BYTE_TAG)
+	packed_expected.append_array([1, 2])
+	assert_bytes_eq(_untagged_bytes([PackedByteArray([1, 2])], BinaryWriter.BIG), packed_expected)
+
+	var color_expected: Array = _prefix(1, BinaryWriter.U64, BinaryWriter.BIG)
+	color_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_COLOR)
+	color_expected.append_array(_f32_values_be([1.0, 0.5, 0.25, 1.0]))
+	assert_bytes_eq(
+		_untagged_bytes([Color(1.0, 0.5, 0.25, 1.0)], BinaryWriter.BIG), color_expected
+	)
+
+	var nested_expected: Array = _prefix(2, BinaryWriter.U64, BinaryWriter.BIG)
+	nested_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	nested_expected.append_array(_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
+	nested_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_INT)
+	nested_expected.append_array(_be(1, 8))
+	nested_expected.append_array(_be(2, 8))
+	nested_expected.append_array(_prefix(1, BinaryWriter.U64, BinaryWriter.BIG))
+	nested_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_INT)
+	nested_expected.append_array(_be(3, 8))
+	assert_eq(nested_expected.size(), 51)
+	assert_bytes_eq(_untagged_bytes([[1, 2], [3]], BinaryWriter.BIG), nested_expected)
+
+func test_array_errors_inside_elements() -> void:
+	var writer = _variant_writer()
+	writer.write_variant_untagged([1, StringName("x")])
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(writer.get_total_bytes(), 0)
+	writer.close()
+	assert_bytes_eq(writer.get_sink().get_data(), [])
+
+	# deep nested unsupported leaves the prior tags and elements written
+	var deep_writer = _variant_writer()
+	deep_writer.write_variant_untagged([[1], [2, StringName("x")]])
+	assert_error(deep_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	var deep_expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY]
+	deep_expected.append_array(_prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT])
+	deep_expected.append_array(_i64(1))
+	assert_eq(deep_writer.get_total_bytes(), deep_expected.size())
+	deep_writer.close()
+	assert_bytes_eq(deep_writer.get_sink().get_data(), deep_expected)
+
+	# mixed nested only writes the nested array tag before its prescan fails
+	var mixed_writer = _variant_writer()
+	mixed_writer.write_variant_untagged([1, [2, StringName("x")]])
+	assert_error(mixed_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	var mixed_expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	mixed_expected.append(TYPE_INT)
+	mixed_expected.append_array(_i64(1))
+	mixed_expected.append(ARRAY_TYPE_TAG)
+	assert_eq(mixed_writer.get_total_bytes(), mixed_expected.size())
+	mixed_writer.close()
+	assert_bytes_eq(mixed_writer.get_sink().get_data(), mixed_expected)
+
+	# the first error is sticky
+	var sticky_writer = _variant_writer()
+	sticky_writer.write_variant_untagged([1, StringName("x")])
+	assert_error(sticky_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	sticky_writer.write_variant_untagged([1, 2])
+	assert_error(sticky_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(sticky_writer.get_total_bytes(), 0)
+
+func test_array_invalid_formats_rejected() -> void:
+	for bad in [4, -1]:
+		var writer = _variant_writer()
+		writer.write_variant_untagged([1], bad)
+		assert_error(writer, BinaryWriter.UNKNOWN_LENGTH_KIND, "length kind %d" % bad)
+		assert_eq(writer.get_total_bytes(), 0)
+
+	var int_writer = _variant_writer()
+	int_writer.write_variant_untagged([1], BinaryWriter.U64, false, 8)
+	assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
+	assert_eq(int_writer.get_total_bytes(), 0)
+
+	var float_writer = _variant_writer()
+	float_writer.write_variant_untagged(
+		[1.5], BinaryWriter.U64, false, BinaryWriter.INT_I64, 6
+	)
+	assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
+	assert_eq(float_writer.get_total_bytes(), 0)
+
+func test_array_tagged_equals_tag_plus_untagged() -> void:
+	var values := [
+		[],
+		[1, 2],
+		[1, "a"],
+		[[1, 2], [3]],
+		[Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)],
+		[PackedByteArray([1, 2])],
+	]
+	assert_eq(values.size(), 6)
+	for value in values:
+		_assert_tag_plus_untagged(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		)
+		_assert_tag_plus_untagged(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+		)
+
+	var typed: Array[int] = [1, 2]
+	_assert_tag_plus_untagged(
+		typed, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+	_assert_tag_plus_untagged(
+		typed, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+	)
+	_assert_tag_plus_untagged(
+		[1, 2], BinaryWriter.U8, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+	_assert_tag_plus_untagged(
+		[1, 2], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+
+
+
+# typed and nested arrays
+func test_typed_arrays_all_supported_builtins() -> void:
+	var cases := _typed_array_cases()
+	assert_eq(cases.size(), 31)
+	for case in cases:
+		assert_true(case[0].is_typed(), "builtin %d must be typed" % case[1])
+		assert_eq(case[0].get_typed_builtin(), case[1])
+		var expected: Array = _prefix(case[0].size(), BinaryWriter.U64)
+		expected.append(case[1] | ARRAY_TYPED_MASK)
+		expected.append_array(case[2])
+		assert_bytes_eq(_untagged_bytes(case[0]), expected, "typed builtin %d" % case[1])
+		_assert_tag_plus_untagged(
+			case[0], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		)
+
+func test_typed_array_length_kind_propagation() -> void:
+	var typed: Array[int] = [1]
+	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
+		var expected: Array = _prefix(1, kind) + [TYPE_INT | ARRAY_TYPED_MASK]
+		expected.append_array(_i64(1))
+		assert_bytes_eq(
+			_untagged_bytes_custom(
+				typed, kind, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT
+			),
+			expected,
+			"typed array length kind %d" % kind
+		)
+
+func test_all_types_mixed_array() -> void:
+	var values: Array = [null, true, 42, 1.5, "hi", Color(1.0, 0.5, 0.25, 1.0)]
+	var payloads: Array = [
+		[],
+		[0x01],
+		_i64(42),
+		_default_float(1.5),
+		_prefix(2, BinaryWriter.U64) + _utf8("hi"),
+		_f32_values([1.0, 0.5, 0.25, 1.0]),
+	]
+	for case in _geometry_cases():
+		values.append(case[0])
+		payloads.append(case[1])
+	for case in _packed_cases():
+		values.append(case[0])
+		payloads.append(_packed_expected(case[0], case[1]))
+
+	values.append([1, 2])
+	payloads.append(
+		_prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT] +
+		_i64(1) + _i64(2)
+	)
+	var mixed_payload: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	mixed_payload.append(TYPE_INT)
+	mixed_payload.append_array(_i64(1))
+	mixed_payload.append(TYPE_STRING)
+	mixed_payload.append_array(_prefix(1, BinaryWriter.U64))
+	mixed_payload.append_array(_utf8("a"))
+	values.append([1, "a"])
+	payloads.append(mixed_payload)
+
+	assert_eq(values.size(), 33)
+	var expected: Array = _prefix(33, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	for i in values.size():
+		expected.append(typeof(values[i]))
+		expected.append_array(payloads[i])
+	assert_bytes_eq(_untagged_bytes(values), expected)
+	assert_bytes_eq(_tagged_bytes(values), [ARRAY_TYPE_TAG] + expected)
+
+func test_deep_nesting_5_10_20_levels() -> void:
+	for depth in [5, 10, 20]:
+		var value = _deep_nested_value(depth)
+		var expected := _deep_nested_expected(depth)
+		assert_eq(expected.size(), 17 + 9 * (depth - 1), "depth %d size" % depth)
+		var actual := _untagged_bytes(value)
+		assert_eq(actual.size(), expected.size(), "depth %d written size" % depth)
+		assert_bytes_eq(actual, expected, "depth %d bytes" % depth)
+		for level in depth:
+			var tag_index: int = level * 9 + 8
+			var wanted_tag: int = (
+				(ARRAY_HOMOGENEOUS_MASK | TYPE_INT) if level == depth - 1
+				else (ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+			)
+			assert_eq(actual[tag_index], wanted_tag, "depth %d level %d tag" % [depth, level])
+		_assert_tag_plus_untagged(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		)
+
+func test_typed_array_of_arrays() -> void:
+	var typed_arrays: Array[Array] = []
+	typed_arrays.append([1, 2])
+	typed_arrays.append([1, "a"])
+	var inner_typed: Array[int] = [3, 4]
+	typed_arrays.append(inner_typed)
+	assert_true(typed_arrays.is_typed())
+	assert_eq(typed_arrays.get_typed_builtin(), TYPE_ARRAY)
+
+	var expected: Array = _prefix(3, BinaryWriter.U64)
+	expected.append(ARRAY_TYPED_MASK | TYPE_ARRAY)
+	expected.append_array(
+		_prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT] +
+		_i64(1) + _i64(2)
+	)
+	var mixed_inner: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
+	mixed_inner.append(TYPE_INT)
+	mixed_inner.append_array(_i64(1))
+	mixed_inner.append(TYPE_STRING)
+	mixed_inner.append_array(_prefix(1, BinaryWriter.U64))
+	mixed_inner.append_array(_utf8("a"))
+	expected.append_array(mixed_inner)
+	expected.append_array(
+		_prefix(2, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_INT] +
+		_i64(3) + _i64(4)
+	)
+	assert_bytes_eq(_untagged_bytes(typed_arrays), expected)
+	_assert_tag_plus_untagged(
+		typed_arrays, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+
+	# an untyped array containing typed arrays uses the homogeneous array path
+	var typed_int = Array([1], TYPE_INT, &"", null)
+	var typed_string = Array(["a"], TYPE_STRING, &"", null)
+	var outer: Array = [typed_int, typed_string]
+	var outer_expected: Array = _prefix(2, BinaryWriter.U64)
+	outer_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	outer_expected.append_array(
+		_prefix(1, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_INT] + _i64(1)
+	)
+	outer_expected.append_array(
+		_prefix(1, BinaryWriter.U64) + [ARRAY_TYPED_MASK | TYPE_STRING] +
+		_prefix(1, BinaryWriter.U64) + _utf8("a")
+	)
+	assert_bytes_eq(_untagged_bytes(outer), outer_expected)
+
+func test_arrays_of_empty_typed_arrays_all_builtins() -> void:
+	var specs := _typed_array_cases()
+	var empties: Array = []
+	var expected: Array = _prefix(31, BinaryWriter.U64)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	for case in specs:
+		empties.append(Array([], case[1], &"", null))
+		expected.append_array(_prefix(0, BinaryWriter.U64) + [case[1] | ARRAY_TYPED_MASK])
+	assert_eq(empties.size(), 31)
+	assert_bytes_eq(_untagged_bytes(empties), expected)
+	for i in empties.size():
+		assert_true(empties[i].is_typed() and empties[i].is_empty())
+		assert_bytes_eq(
+			_untagged_bytes(empties[i]),
+			_prefix(0, BinaryWriter.U64) + [specs[i][1] | ARRAY_TYPED_MASK],
+			"empty typed builtin %d" % specs[i][1]
+		)
+
+func test_nested_length_kind_and_endian_propagation() -> void:
+	var value: Array = [[1, "ab"], [2.5]]
+	var expected: Array = _prefix(2, BinaryWriter.U16, BinaryWriter.BIG)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	expected.append_array(_prefix(2, BinaryWriter.U16, BinaryWriter.BIG) + [ARRAY_UNKNOWN_TAG])
+	expected.append(TYPE_INT)
+	expected.append_array(_be(1, 1))
+	expected.append(TYPE_STRING)
+	expected.append_array(_prefix(2, BinaryWriter.U16, BinaryWriter.BIG))
+	expected.append_array(_utf8("ab"))
+	expected.append_array(_prefix(1, BinaryWriter.U16, BinaryWriter.BIG))
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_FLOAT)
+	expected.append_array(_f64_be(2.5))
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U16, false, BinaryWriter.INT_U8,
+			BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+		),
+		expected
+	)
+
+	# the same nesting with defaults uses u64 prefixes and the f32 default width
+	var default_expected: Array = _prefix(2, BinaryWriter.U64)
+	default_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	default_expected.append_array(_prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG])
+	default_expected.append(TYPE_INT)
+	default_expected.append_array(_i64(1))
+	default_expected.append(TYPE_STRING)
+	default_expected.append_array(_prefix(2, BinaryWriter.U64))
+	default_expected.append_array(_utf8("ab"))
+	default_expected.append_array(_prefix(1, BinaryWriter.U64))
+	default_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_FLOAT)
+	default_expected.append_array(_default_float(2.5))
+	assert_bytes_eq(_untagged_bytes(value), default_expected)
+
+func test_nested_default_prefix_nuance() -> void:
+	# untagged arrays default to u64 count prefixes
+	var untagged := _untagged_bytes([1])
+	assert_eq(untagged.size(), 17)
+	assert_bytes_eq(untagged.slice(0, 8), _i64(1))
+
+	# write_array defaults to u32 count prefixes
+	var array_writer = _variant_writer(64)
+	array_writer.write_array([1])
+	assert_no_error(array_writer)
+	array_writer.close()
+	var array_bytes: PackedByteArray = array_writer.get_sink().get_data()
+	assert_eq(array_bytes.size(), 13)
+	assert_bytes_eq(array_bytes.slice(0, 4), [0x01, 0x00, 0x00, 0x00])
+
+	# nested inner arrays keep the u64 prefix too
+	var nested := _untagged_bytes([[1]])
+	assert_eq(nested.size(), 26)
+	assert_bytes_eq(nested.slice(9, 17), _i64(1))
+	var same_writer = _variant_writer(64)
+	same_writer.write_array([[1]], BinaryWriter.U64)
+	assert_no_error(same_writer)
+	same_writer.close()
+	assert_bytes_eq(same_writer.get_sink().get_data(), nested)
+
+func test_nested_error_partial_bytes() -> void:
+	var value: Array = [[[1], [2, StringName("x")]]]
+	var writer = _variant_writer(256)
+	writer.write_variant_untagged(value)
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+
+	var expected: Array = _prefix(1, BinaryWriter.U64)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	expected.append_array(_prefix(2, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY])
+	expected.append_array(_prefix(1, BinaryWriter.U64) + [ARRAY_HOMOGENEOUS_MASK | TYPE_INT])
+	expected.append_array(_i64(1))
+	assert_eq(writer.get_total_bytes(), expected.size())
+
+	# the first error is sticky and later writes add nothing
+	writer.write_variant_untagged([1, 2])
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(writer.get_total_bytes(), expected.size())
+	writer.close()
+	assert_bytes_eq(writer.get_sink().get_data(), expected)
+
+func test_nested_empty_unsupported_typed_arrays() -> void:
+	var dicts = Array([], TYPE_DICTIONARY, &"", null)
+	var string_names = Array([], TYPE_STRING_NAME, &"", null)
+	assert_true(dicts.is_typed())
+	assert_eq(dicts.get_typed_builtin(), TYPE_DICTIONARY)
+
+	var nested: Array = [dicts, string_names]
+	var expected: Array = _prefix(2, BinaryWriter.U64)
+	expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_ARRAY)
+	expected.append_array(_prefix(0, BinaryWriter.U64) + [TYPE_DICTIONARY | ARRAY_TYPED_MASK])
+	expected.append_array(_prefix(0, BinaryWriter.U64) + [TYPE_STRING_NAME | ARRAY_TYPED_MASK])
+	assert_bytes_eq(_untagged_bytes(nested), expected)
+	assert_bytes_eq(
+		_untagged_bytes(dicts),
+		_prefix(0, BinaryWriter.U64) + [TYPE_DICTIONARY | ARRAY_TYPED_MASK]
+	)
+	assert_bytes_eq(
+		_untagged_bytes(string_names),
+		_prefix(0, BinaryWriter.U64) + [TYPE_STRING_NAME | ARRAY_TYPED_MASK]
+	)
+
+	# a non-empty unsupported typed array fails the prescan with zero bytes
+	var bad = Array([Dictionary()], TYPE_DICTIONARY, &"", null)
+	var writer = _variant_writer(128)
+	writer.write_variant_untagged(bad)
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(writer.get_total_bytes(), 0)
+
+
+
 # tag comparisons
 func test_write_variant_equals_tag_plus_untagged() -> void:
 	var values := [
@@ -916,8 +1692,14 @@ func test_write_variant_equals_tag_plus_untagged() -> void:
 		PackedVector3Array([Vector3(1, 2, 3)]),
 		PackedVector4Array([Vector4(1, 2, 3, 4)]),
 		PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]),
+		[],
+		[1, 2],
+		[1, "a"],
+		[[1, 2], [3]],
+		[Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)],
+		[PackedByteArray([1, 2])],
 	]
-	assert_eq(values.size(), 37)
+	assert_eq(values.size(), 43)
 	for value in values:
 		var tagged := _tagged_bytes(value)
 		var untagged := _untagged_bytes(value)
@@ -998,6 +1780,30 @@ func test_tag_plus_untagged_with_explicit_options() -> void:
 		PackedInt64Array([1, -1]), BinaryWriter.U64, false,
 		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
 	)
+	_assert_tag_plus_untagged(
+		[1, 2], BinaryWriter.U8, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+	_assert_tag_plus_untagged(
+		[1, 2], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, 0, false
+	)
+	_assert_tag_plus_untagged(
+		[1, "a"], BinaryWriter.U16, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		[[1, 2], [3]], BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+	_assert_tag_plus_untagged(
+		[Color(1.0, 0.5, 0.25, 1.0)], BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		[PackedByteArray([1, 2])], BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
 
 func test_empty_packed_arrays_tag_plus_untagged() -> void:
 	var values := [
@@ -1034,12 +1840,11 @@ func test_unsupported_variant_types_write_nothing() -> void:
 		callable,
 		signal_value,
 		Dictionary(),
-		[],
 	]
-	assert_eq(unsupported.size(), 8)
+	assert_eq(unsupported.size(), 7)
 	for value in unsupported:
 		assert_true(
-			typeof(value) >= 21 and typeof(value) <= 28,
+			typeof(value) >= 21 and typeof(value) <= 27,
 			"type id %d must be unsupported" % typeof(value)
 		)
 		var writer = _variant_writer()
@@ -1245,7 +2050,10 @@ func test_partial_argument_lists_keep_defaults() -> void:
 	assert_bytes_eq(w4.get_sink().get_data(), expected)
 
 func test_omitted_arguments_match_explicit_defaults() -> void:
-	var values := [null, true, 42, 1.5, "hi", Vector2(1, 2), Vector2i(3, 4)]
+	var values := [
+		null, true, 42, 1.5, "hi", Vector2(1, 2), Vector2i(3, 4),
+		[], [1, 2], [1, "a"], [[1, 2], [3]],
+	]
 	for value in values:
 		assert_bytes_eq(
 			_untagged_bytes(value),

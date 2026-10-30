@@ -287,7 +287,8 @@ void BinaryWriter::write_variant_bound(
   const int64_t length_kind,
   const bool truncate,
   const int64_t int_format,
-  const int64_t float_format
+  const int64_t float_format,
+  const bool allow_homogeneous
 ) {
   if (this->validate_formats(length_kind, int_format, float_format) == false)
     return;
@@ -297,7 +298,8 @@ void BinaryWriter::write_variant_bound(
     static_cast<LengthKind>(length_kind),
     truncate,
     static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format)
+    static_cast<FloatFormat>(float_format),
+    allow_homogeneous
   );
 }
 
@@ -439,7 +441,8 @@ void BinaryWriter::write_variant_untagged_bound(
   const int64_t length_kind,
   const bool truncate,
   const int64_t int_format,
-  const int64_t float_format
+  const int64_t float_format,
+  const bool allow_homogeneous
 ) {
   if (this->validate_formats(length_kind, int_format, float_format) == false)
     return;
@@ -449,7 +452,8 @@ void BinaryWriter::write_variant_untagged_bound(
     static_cast<LengthKind>(length_kind),
     truncate,
     static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format)
+    static_cast<FloatFormat>(float_format),
+    allow_homogeneous
   );
 }
 

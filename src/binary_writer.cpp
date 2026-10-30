@@ -12,8 +12,7 @@ BinaryWriter::BinaryWriter(
   const size_t _buffer_size,
   const Endian _endian,
   const godot::Ref<Sink> _sink
-)
-  : buffer_size(_buffer_size),
+) : buffer_size(_buffer_size),
     endian(_endian),
     sink(_sink.is_valid() ? _sink : godot::Ref<Sink>(MemorySink::create())),
     swap_bytes(
@@ -21,8 +20,6 @@ BinaryWriter::BinaryWriter(
        (_endian == Endian::Native && binot::host_is_little())) !=
         binot::host_is_little()
     ) {
-  // the buffer is allocated lazily by ensure_buffer_capacity()
-
   // explicitly unuseable sink marks the writer as failed
   if (_sink.is_valid() && _sink->is_valid() == false)
     this->set_error(Error::SinkInvalid);
@@ -640,7 +637,8 @@ void BinaryWriter::write_variant_untagged(
   const LengthKind length_kind,
   const bool truncate,
   const IntFormat int_format,
-  const FloatFormat float_format
+  const FloatFormat float_format,
+  const bool allow_homogeneous
 ) {
   switch (value.get_type()) {
     case godot::Variant::Type::NIL:
@@ -702,9 +700,16 @@ void BinaryWriter::write_variant_untagged(
     case godot::Variant::Type::PROJECTION:
       this->write_projection(value, float_format);
       break;
+
     case godot::Variant::Type::COLOR:
       this->write_color(value);
       break;
+    case godot::Variant::Type::ARRAY:
+      this->write_array(
+        value, length_kind, truncate, int_format, float_format, allow_homogeneous
+      );
+      break;
+
     case godot::Variant::Type::PACKED_BYTE_ARRAY:
       this->write_packed_byte_array(value, length_kind);
       break;
@@ -746,7 +751,8 @@ void BinaryWriter::write_variant(
   const LengthKind length_kind,
   const bool truncate,
   const IntFormat int_format,
-  const FloatFormat float_format
+  const FloatFormat float_format,
+  const bool allow_homogeneous
 ) {
   if (is_supported_variant_type(static_cast<Type>(value.get_type())) == false) {
     this->set_error(Error::UnsupportedVariantType);
@@ -755,7 +761,9 @@ void BinaryWriter::write_variant(
 
   this->write_u8(value.get_type());
 
-  this->write_variant_untagged(value, length_kind, truncate, int_format, float_format);
+  this->write_variant_untagged(
+    value, length_kind, truncate, int_format, float_format, allow_homogeneous
+  );
 }
 
 void BinaryWriter::write_array(
@@ -1179,25 +1187,27 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD(
       "write_variant", "value", "length_kind", "truncate",
-      "int_format", "float_format"
+      "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_bound,
     static_cast<int64_t>(LengthKind::U64),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
-    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
+    true
   );
 
   ClassDB::bind_method(
     D_METHOD(
       "write_variant_untagged", "value", "length_kind", "truncate",
-      "int_format", "float_format"
+      "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_untagged_bound,
     static_cast<int64_t>(LengthKind::U64),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
-    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
+    true
   );
 
   ClassDB::bind_method(

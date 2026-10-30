@@ -148,7 +148,7 @@ namespace binot {
 
     private:
       static bool is_supported_variant_type(const Type type) {
-        if (type >= Type::STRING_NAME && type <= Type::ARRAY)
+        if (type >= Type::STRING_NAME && type <= Type::DICTIONARY)
           return false;
         return type != Type::ARRAY_UNKNOWN_TYPE;
       }
@@ -530,7 +530,8 @@ namespace binot {
         const LengthKind length_kind = LengthKind::U64,
         const bool truncate = false,
         const IntFormat int_format = DEFAULT_INT_FORMAT,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
+        const bool allow_homogeneous = true
       );
 
       // write generic variant with tag for identification when reading
@@ -539,7 +540,8 @@ namespace binot {
         const LengthKind length_kind = LengthKind::U64,
         const bool truncate = false,
         const IntFormat int_format = DEFAULT_INT_FORMAT,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
+        const bool allow_homogeneous = true
       );
 
       // write generic array either typed or untyped
@@ -658,7 +660,8 @@ namespace binot {
         const int64_t length_kind,
         const bool truncate,
         const int64_t int_format,
-        const int64_t float_format
+        const int64_t float_format,
+        const bool allow_homogeneous
       );
 
       void write_packed_byte_array_bound(
@@ -723,7 +726,8 @@ namespace binot {
         const int64_t length_kind,
         const bool truncate,
         const int64_t int_format,
-        const int64_t float_format
+        const int64_t float_format,
+        const bool allow_homogeneous
       );
 
       void write_array_bound(

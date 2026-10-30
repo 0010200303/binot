@@ -21,6 +21,7 @@ const TAG_BASIS := 17
 const TAG_TRANSFORM3D := 18
 const TAG_PROJECTION := 19
 const TAG_COLOR := 20
+const TAG_ARRAY := 28
 const TAG_PACKED_BYTE := 29
 const TAG_PACKED_INT32 := 30
 const TAG_PACKED_INT64 := 31
@@ -198,6 +199,7 @@ func _f32s(values: Array) -> Array:
 	return out
 
 
+
 # empty arrays
 func test_empty_untyped_array_writes_unknown_type_tag() -> void:
 	var writer = memory_writer(64)
@@ -345,10 +347,9 @@ func test_empty_typed_unsupported_builtins_write_masked_tag() -> void:
 	# element types still get a typed tag and no error
 	var string_names: Array[StringName] = []
 	var dictionaries: Array[Dictionary] = []
-	var arrays: Array[Array] = []
 	var objects: Array[Object] = []
 	var cases := [
-		[string_names, 21], [dictionaries, 27], [arrays, 28], [objects, 24],
+		[string_names, 21], [dictionaries, 27], [objects, 24],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
@@ -866,17 +867,6 @@ func test_typed_color_array_writes_typed_tag() -> void:
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
 
-func test_nested_array_is_unsupported() -> void:
-	var writer = memory_writer(128)
-	writer.write_array([[1, 2]])
-	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(writer.get_total_bytes(), 0)
-
-	var in_middle = memory_writer(128)
-	in_middle.write_array([1, "a", [2]])
-	assert_error(in_middle, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(in_middle.get_total_bytes(), 0)
-
 func test_prescan_runs_before_count_overflow() -> void:
 	var arr := _nulls(256)
 	arr[255] = StringName("name")
@@ -889,7 +879,7 @@ func test_prescan_runs_before_count_overflow() -> void:
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
 
-func test_types_above_projection_are_unsupported() -> void:
+func test_unsupported_element_types_write_nothing() -> void:
 	var rid: RID
 	var signal_value: Signal
 	var callable: Callable
@@ -901,15 +891,133 @@ func test_types_above_projection_are_unsupported() -> void:
 		callable,
 		signal_value,
 		Dictionary(),
-		[],
 	]
-	assert_eq(values.size(), 8)
+	# the unsupported range is StringName 21 through Dictionary 27
+	assert_eq(values.size(), 7)
 	for value in values:
-		assert_true(typeof(value) > TAG_PROJECTION, "type id %d" % typeof(value))
+		assert_true(typeof(value) >= 21 and typeof(value) <= 27, "type id %d" % typeof(value))
 		var writer = memory_writer(128)
 		writer.write_array([value])
 		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
 		assert_eq(writer.get_total_bytes(), 0)
+
+
+
+# nested arrays
+func test_nested_homogeneous_arrays_bytes() -> void:
+	var writer = memory_writer(256)
+	writer.write_array([[1, 2], [3]])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([1, 2]),
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([3]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_nested_mixed_array_bytes() -> void:
+	var writer = memory_writer(256)
+	writer.write_array([1, [2, 3]])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _i64([1]),
+		[TAG_ARRAY], _prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)],
+		_i64([2, 3]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_nested_triple_array_bytes() -> void:
+	var writer = memory_writer(256)
+	writer.write_array([[[1]]])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([1]),
+	])
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_nested_four_level_array_bytes() -> void:
+	var writer = memory_writer(256)
+	writer.write_array([[[[1]]]])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([1]),
+	])
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_nested_empty_inner_arrays() -> void:
+	var single = memory_writer(128)
+	single.write_array([[]])
+	assert_no_error(single)
+	var single_expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(0, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+	])
+	assert_bytes_eq(finalize(single), single_expected)
+
+	var multi = memory_writer(128)
+	multi.write_array([[], []])
+	assert_no_error(multi)
+	var multi_expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(0, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		_prefix(0, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+	])
+	assert_bytes_eq(finalize(multi), multi_expected)
+
+func test_nested_outer_allow_homogeneous_false() -> void:
+	var writer = memory_writer(256)
+	writer.write_array(
+		[[1, 2], [3]], BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
+	)
+	assert_no_error(writer)
+	# opt out affects only the outer array, nested arrays keep the homogeneous path
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_ARRAY], _prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)],
+		_i64([1, 2]),
+		[TAG_ARRAY], _prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)],
+		_i64([3]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_array_of_arrays_bytes() -> void:
+	var typed: Array[Array] = [[1], [2, 3]]
+	assert_true(typed.is_typed())
+	assert_eq(typed.get_typed_builtin(), TAG_ARRAY)
+	var writer = memory_writer(256)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_typed_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([1]),
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_INT)], _i64([2, 3]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_nested_unsupported_element_is_found_at_its_level() -> void:
+	var writer = memory_writer(256)
+	writer.write_array([[1, [StringName("x")]]])
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	# prescan is per array level, so the outer heads are already written
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _i64([1]),
+		[TAG_ARRAY],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
 
 
@@ -1486,3 +1594,423 @@ func test_zero_buffer_direct_writes_for_optimized_array() -> void:
 	assert_eq(writer.get_total_bytes(), expected.size())
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), expected)
+
+
+
+# exhaustive typed arrays
+func test_typed_arrays_every_supported_builtin() -> void:
+	var cases: Array = [
+		[TAG_BOOL, [true, false], [0x01, 0x00]],
+		[TAG_INT, [1, -2], _i64([1, -2])],
+		[TAG_FLOAT, [1.5, -2.5], _default_floats([1.5, -2.5])],
+		[TAG_STRING, ["a", "bc"], _string_payload(["a", "bc"], BinaryWriter.U32)],
+	]
+	for geometry_case in _geometry_cases():
+		cases.append([
+			geometry_case[1],
+			[geometry_case[0], geometry_case[0]],
+			_geometry_default_payload(geometry_case) +
+				_geometry_default_payload(geometry_case),
+		])
+	cases.append([
+		TAG_COLOR,
+		[Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)],
+		_f32s([1.0, 0.5, 0.25, 1.0]) + _f32s([0.0, 1.0, 0.0, 1.0]),
+	])
+	cases.append([
+		TAG_PACKED_BYTE,
+		[PackedByteArray([1, 2]), PackedByteArray([3])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_BYTE_PAYLOAD] + [1, 2] +
+			_prefix(1, BinaryWriter.U32) + [PACKED_BYTE_PAYLOAD] + [3],
+	])
+	cases.append([
+		TAG_PACKED_INT32,
+		[PackedInt32Array([1, -2])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_INT32_PAYLOAD] +
+			Array(PackedInt32Array([1, -2]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_INT64,
+		[PackedInt64Array([1, -2])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_INT64_PAYLOAD] +
+			Array(PackedInt64Array([1, -2]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_FLOAT32,
+		[PackedFloat32Array([1.5, -2.5])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_FLOAT32_PAYLOAD] +
+			Array(PackedFloat32Array([1.5, -2.5]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_FLOAT64,
+		[PackedFloat64Array([1.5, -2.5])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_FLOAT64_PAYLOAD] +
+			Array(PackedFloat64Array([1.5, -2.5]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_STRING,
+		[PackedStringArray(["a", "bc"])],
+		_prefix(2, BinaryWriter.U32) + [PACKED_STRING_PAYLOAD] +
+			_string_payload(["a", "bc"], BinaryWriter.U32),
+	])
+	cases.append([
+		TAG_PACKED_VECTOR2,
+		[PackedVector2Array([Vector2(1.5, -2.5)])],
+		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR2_PAYLOAD] +
+			Array(PackedVector2Array([Vector2(1.5, -2.5)]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_VECTOR3,
+		[PackedVector3Array([Vector3(1.0, 2.0, 3.0)])],
+		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR3_PAYLOAD] +
+			Array(PackedVector3Array([Vector3(1.0, 2.0, 3.0)]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_COLOR,
+		[PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)])],
+		_prefix(1, BinaryWriter.U32) + [PACKED_COLOR_PAYLOAD] +
+			Array(PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]).to_byte_array()),
+	])
+	cases.append([
+		TAG_PACKED_VECTOR4,
+		[PackedVector4Array([Vector4(1.0, 2.0, 3.0, 4.0)])],
+		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR4_PAYLOAD] +
+			Array(PackedVector4Array([Vector4(1.0, 2.0, 3.0, 4.0)]).to_byte_array()),
+	])
+	cases.append([
+		TAG_ARRAY,
+		[[1, 2], [3]],
+		_prefix(2, BinaryWriter.U32) + [_homogeneous_tag(TAG_INT)] + _i64([1, 2]) +
+			_prefix(1, BinaryWriter.U32) + [_homogeneous_tag(TAG_INT)] + _i64([3]),
+	])
+	assert_eq(cases.size(), 31)
+	for case in cases:
+		var typed = Array(case[1], case[0], &"", null)
+		assert_true(typed.is_typed(), "builtin %d is typed" % case[0])
+		assert_eq(typed.get_typed_builtin(), case[0])
+		var expected := _bytes([_typed_head(typed.size(), case[0]), case[2]])
+		var writer = memory_writer(1024)
+		writer.write_array(typed)
+		assert_no_error(writer, "builtin %d" % case[0])
+		assert_eq(writer.get_total_bytes(), expected.size(), "builtin %d size" % case[0])
+		assert_bytes_eq(finalize(writer), expected, "builtin %d bytes" % case[0])
+
+func test_typed_array_of_typed_and_mixed_inner_arrays() -> void:
+	var inner_ints: Array[int] = [1, 2]
+	var inner_strings: Array[String] = ["a"]
+	var inner_mixed: Array = [1, "x"]
+	var outer: Array[Array] = [inner_ints, inner_strings, inner_mixed]
+	assert_true(outer.is_typed())
+	assert_eq(outer.get_typed_builtin(), TAG_ARRAY)
+	var expected := _bytes([
+		_typed_head(3, TAG_ARRAY),
+		_prefix(2, BinaryWriter.U32), [_typed_tag(TAG_INT)], _i64([1, 2]),
+		_prefix(1, BinaryWriter.U32), [_typed_tag(TAG_STRING)],
+			_string_payload(["a"], BinaryWriter.U32),
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+			[TAG_INT] + _le(1, 8),
+			[TAG_STRING] + _prefix(1, BinaryWriter.U32) + _utf8("x"),
+	])
+	var writer = memory_writer(1024)
+	writer.write_array(outer)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+	var typed_only: Array[Array] = [inner_ints, inner_ints]
+	var typed_expected := _bytes([
+		_typed_head(2, TAG_ARRAY),
+		_prefix(2, BinaryWriter.U32), [_typed_tag(TAG_INT)], _i64([1, 2]),
+		_prefix(2, BinaryWriter.U32), [_typed_tag(TAG_INT)], _i64([1, 2]),
+	])
+	var typed_writer = memory_writer(1024)
+	typed_writer.write_array(typed_only)
+	assert_no_error(typed_writer)
+	assert_bytes_eq(finalize(typed_writer), typed_expected)
+
+
+
+# deep and empty typed nesting
+func test_nesting_depth_five_and_twenty() -> void:
+	for depth in [5, 20]:
+		var value: Variant = 1
+		for level in depth:
+			value = [value]
+		var parts: Array = []
+		for level in depth - 1:
+			parts.append(_prefix(1, BinaryWriter.U32))
+			parts.append([_homogeneous_tag(TAG_ARRAY)])
+		parts.append(_prefix(1, BinaryWriter.U32))
+		parts.append([_homogeneous_tag(TAG_INT)])
+		parts.append(_i64([1]))
+		var expected := _bytes(parts)
+		var writer = memory_writer(4096)
+		writer.write_array(value)
+		assert_no_error(writer, "depth %d" % depth)
+		var data := finalize(writer)
+		assert_eq(data.size(), depth * 5 + 8, "depth %d size" % depth)
+		assert_eq(data.size(), expected.size())
+		assert_bytes_eq(data, expected, "depth %d bytes" % depth)
+
+	# the variant form adds the array tag and uses the U64 count prefix
+	var deep: Variant = 1
+	for level in 20:
+		deep = [deep]
+	var variant_expected: Array = [TAG_ARRAY]
+	for level in 19:
+		variant_expected.append_array(_prefix(1, BinaryWriter.U64))
+		variant_expected.append(_homogeneous_tag(TAG_ARRAY))
+	variant_expected.append_array(_prefix(1, BinaryWriter.U64))
+	variant_expected.append(_homogeneous_tag(TAG_INT))
+	variant_expected.append_array(_i64([1]))
+	var variant_writer = memory_writer(4096)
+	variant_writer.write_variant(deep)
+	assert_no_error(variant_writer)
+	var variant_data := finalize(variant_writer)
+	assert_eq(variant_data.size(), 189)
+	assert_bytes_eq(variant_data, variant_expected)
+
+func test_array_of_31_empty_typed_arrays() -> void:
+	var builtins := [
+		TAG_BOOL, TAG_INT, TAG_FLOAT, TAG_STRING,
+		TAG_VECTOR2, TAG_VECTOR2I, TAG_RECT2, TAG_RECT2I,
+		TAG_VECTOR3, TAG_VECTOR3I, TAG_TRANSFORM2D, TAG_VECTOR4,
+		TAG_VECTOR4I, TAG_PLANE, TAG_QUATERNION, TAG_AABB,
+		TAG_BASIS, TAG_TRANSFORM3D, TAG_PROJECTION, TAG_COLOR,
+		TAG_PACKED_BYTE, TAG_PACKED_INT32, TAG_PACKED_INT64,
+		TAG_PACKED_FLOAT32, TAG_PACKED_FLOAT64, TAG_PACKED_STRING,
+		TAG_PACKED_VECTOR2, TAG_PACKED_VECTOR3, TAG_PACKED_COLOR,
+		TAG_PACKED_VECTOR4, TAG_ARRAY,
+	]
+	assert_eq(builtins.size(), 31)
+	var values: Array = []
+	var payload: Array = []
+	for builtin in builtins:
+		var empty = Array([], builtin, &"", null)
+		assert_true(empty.is_typed(), "builtin %d is typed" % builtin)
+		assert_eq(empty.get_typed_builtin(), builtin)
+		values.append(empty)
+		payload.append_array(_prefix(0, BinaryWriter.U32))
+		payload.append(_typed_tag(builtin))
+	var expected := _bytes([
+		_prefix(31, BinaryWriter.U32),
+		[_homogeneous_tag(TAG_ARRAY)],
+		payload,
+	])
+	var writer = memory_writer(4096)
+	writer.write_array(values)
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data.size(), 160)
+	assert_eq(data.size(), expected.size())
+	assert_eq(data[4], _homogeneous_tag(TAG_ARRAY))
+	assert_bytes_eq(data, expected)
+
+
+
+# nested propagation
+func test_nested_three_level_format_and_length_propagation() -> void:
+	# truncation applies to int geometry components at every level
+	var int_value: Variant = Vector2i(300, -2)
+	for level in 3:
+		int_value = [int_value]
+	var int_expected := _bytes([
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_VECTOR2I)],
+		[0x2C, 0xFE],
+	])
+	var int_writer = memory_writer(1024)
+	int_writer.write_array(int_value, BinaryWriter.U16, true, BinaryWriter.INT_U8)
+	assert_no_error(int_writer)
+	assert_bytes_eq(finalize(int_writer), int_expected)
+
+	# explicit f64 changes float component widths inside nested arrays
+	var float_value: Variant = Vector2(1.5, -2.5)
+	for level in 3:
+		float_value = [float_value]
+	var float_expected := _bytes([
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_VECTOR2)],
+		_f64(1.5), _f64(-2.5),
+	])
+	var float_writer = memory_writer(1024)
+	float_writer.write_array(
+		float_value, BinaryWriter.U8, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+	)
+	assert_no_error(float_writer)
+	assert_bytes_eq(finalize(float_writer), float_expected)
+
+	# string inner prefixes use the propagated length kind at depth 3
+	var string_value: Variant = "é"
+	for level in 3:
+		string_value = [string_value]
+	var string_expected := _bytes([
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16), [_homogeneous_tag(TAG_STRING)],
+		_prefix(2, BinaryWriter.U16), _utf8("é"),
+	])
+	var string_writer = memory_writer(1024)
+	string_writer.write_array(string_value, BinaryWriter.U16)
+	assert_no_error(string_writer)
+	assert_bytes_eq(finalize(string_writer), string_expected)
+
+	# packed inner count prefixes use the propagated length kind too
+	var packed_value: Variant = PackedInt64Array([1, -2])
+	for level in 3:
+		packed_value = [packed_value]
+	var packed_expected := _bytes([
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_PACKED_INT64)],
+		_prefix(2, BinaryWriter.U8), [PACKED_INT64_PAYLOAD],
+		Array(PackedInt64Array([1, -2]).to_byte_array()),
+	])
+	var packed_writer = memory_writer(1024)
+	packed_writer.write_array(packed_value, BinaryWriter.U8)
+	assert_no_error(packed_writer)
+	assert_bytes_eq(finalize(packed_writer), packed_expected)
+
+func test_nested_three_level_big_endian_propagation() -> void:
+	var value: Variant = Vector2(1.5, -2.5)
+	for level in 3:
+		value = [value]
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_VECTOR2)],
+		_be_float(1.5), _be_float(-2.5),
+	])
+	var writer = BinaryWriter.create_to_memory(1024, BinaryWriter.BIG)
+	writer.write_array(value, BinaryWriter.U16)
+	assert_no_error(writer)
+	assert_bytes_eq(finalize(writer), expected)
+
+	var string_value: Variant = "ab"
+	for level in 3:
+		string_value = [string_value]
+	var string_expected := _bytes([
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_STRING)],
+		_prefix(2, BinaryWriter.U16, true), _utf8("ab"),
+	])
+	var string_writer = BinaryWriter.create_to_memory(1024, BinaryWriter.BIG)
+	string_writer.write_array(string_value, BinaryWriter.U16)
+	assert_no_error(string_writer)
+	assert_bytes_eq(finalize(string_writer), string_expected)
+
+	# packed payloads stay raw host order, only prefixes swap
+	var packed_value: Variant = PackedByteArray([1, 2])
+	for level in 3:
+		packed_value = [packed_value]
+	var packed_expected := _bytes([
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_PACKED_BYTE)],
+		_prefix(2, BinaryWriter.U16, true), [PACKED_BYTE_PAYLOAD], [1, 2],
+	])
+	var packed_writer = BinaryWriter.create_to_memory(1024, BinaryWriter.BIG)
+	packed_writer.write_array(packed_value, BinaryWriter.U16)
+	assert_no_error(packed_writer)
+	assert_bytes_eq(finalize(packed_writer), packed_expected)
+
+
+
+# nested errors
+func test_nested_error_partial_bytes_at_depth_three() -> void:
+	var value: Variant = [[[StringName("x")]]]
+	var writer = memory_writer(1024)
+	writer.write_array(value)
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+	var deeper: Variant = [[[[StringName("x")]]]]
+	var deeper_writer = memory_writer(1024)
+	deeper_writer.write_array(deeper)
+	assert_error(deeper_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	var deeper_expected := _bytes([
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+	])
+	assert_eq(deeper_writer.get_total_bytes(), deeper_expected.size())
+	assert_bytes_eq(finalize(deeper_writer), deeper_expected)
+
+	var mixed: Variant = [1, [2, [StringName("x")]]]
+	var mixed_writer = memory_writer(1024)
+	mixed_writer.write_array(mixed)
+	assert_error(mixed_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	var mixed_expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _le(1, 8),
+		[TAG_ARRAY],
+		_prefix(2, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _le(2, 8),
+		[TAG_ARRAY],
+	])
+	assert_eq(mixed_writer.get_total_bytes(), mixed_expected.size())
+	assert_bytes_eq(finalize(mixed_writer), mixed_expected)
+
+	var total := mixed_writer.get_total_bytes()
+	mixed_writer.write_array([1])
+	mixed_writer.write_u8(0xFF)
+	assert_error(mixed_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(mixed_writer.get_total_bytes(), total)
+
+
+
+# nested packed, color and geometry elements
+func test_nested_arrays_with_packed_color_geometry() -> void:
+	var value: Array = [
+		[PackedByteArray([1, 2])],
+		[Color(1.0, 0.5, 0.25, 1.0)],
+		[Vector2(1.5, -2.5)],
+		[Vector3i(1, -2, 3)],
+	]
+	var expected := _bytes([
+		_prefix(4, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_PACKED_BYTE)],
+			_prefix(2, BinaryWriter.U32), [PACKED_BYTE_PAYLOAD], [1, 2],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_COLOR)],
+			_f32s([1.0, 0.5, 0.25, 1.0]),
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_VECTOR2)],
+			_default_floats([1.5, -2.5]),
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_VECTOR3I)],
+			_le(1, 8), _le(-2, 8), _le(3, 8),
+	])
+	var writer = memory_writer(4096)
+	writer.write_array(value)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+	var deep: Array = [
+		[[PackedInt64Array([-2])]],
+		[[Color(0.0, 1.0, 0.0, 1.0)]],
+	]
+	var deep_expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+			_prefix(1, BinaryWriter.U32),
+				[_homogeneous_tag(TAG_PACKED_INT64)],
+				_prefix(1, BinaryWriter.U32), [PACKED_INT64_PAYLOAD],
+				Array(PackedInt64Array([-2]).to_byte_array()),
+		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
+			_prefix(1, BinaryWriter.U32),
+				[_homogeneous_tag(TAG_COLOR)],
+				_f32s([0.0, 1.0, 0.0, 1.0]),
+	])
+	var deep_writer = memory_writer(4096)
+	deep_writer.write_array(deep)
+	assert_no_error(deep_writer)
+	assert_eq(deep_writer.get_total_bytes(), deep_expected.size())
+	assert_bytes_eq(finalize(deep_writer), deep_expected)
