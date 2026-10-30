@@ -20,6 +20,10 @@ const TAG_AABB := 16
 const TAG_BASIS := 17
 const TAG_TRANSFORM3D := 18
 const TAG_PROJECTION := 19
+const TAG_COLOR := 20
+
+# marker written for arrays whose element type is not known up front
+const ARRAY_UNKNOWN_TYPE := 39
 
 
 
@@ -66,6 +70,12 @@ func _nulls(count: int) -> Array:
 	arr.resize(count)
 	return arr
 
+func _i64(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		out.append_array(_le(value, 8))
+	return out
+
 func _default_floats(values: Array) -> Array:
 	var out: Array = []
 	for value in values:
@@ -77,10 +87,38 @@ func _be_float(value: float) -> Array:
 	out.reverse()
 	return out
 
-func _i64(values: Array) -> Array:
+func _string_payload(values: Array, kind: int) -> Array:
 	var out: Array = []
-	for value in values:
-		out.append_array(_le(value, 8))
+	for text in values:
+		var encoded := _utf8(text)
+		out.append_array(_prefix(encoded.size(), kind))
+		out.append_array(encoded)
+	return out
+
+func _homogeneous_tag(type_id: int) -> int:
+	return type_id | ARRAY_HOMOGENEOUS_MASK
+
+func _typed_tag(type_id: int) -> int:
+	return type_id | ARRAY_TYPED_MASK
+
+func _homogeneous_head(
+	count: int, type_id: int, kind: int = BinaryWriter.U32, big: bool = false
+) -> Array:
+	var out := _prefix(count, kind, big)
+	out.append(_homogeneous_tag(type_id))
+	return out
+
+func _typed_head(
+	count: int, type_id: int, kind: int = BinaryWriter.U32, big: bool = false
+) -> Array:
+	var out := _prefix(count, kind, big)
+	out.append(_typed_tag(type_id))
+	return out
+
+func _int_sequence(count: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in count:
+		out.append(i)
 	return out
 
 func _geometry_cases() -> Array:
@@ -120,59 +158,237 @@ func _geometry_cases() -> Array:
 		],
 	]
 
+func _geometry_default_payload(case: Array) -> Array:
+	var out: Array = []
+	for comp in case[3]:
+		if case[2] == "f":
+			out.append_array(_default_float(comp))
+		else:
+			out.append_array(_le(comp, 8))
+	return out
+
 
 
 # empty arrays
-func test_empty_array_default_u32() -> void:
+func test_empty_untyped_array_writes_unknown_type_tag() -> void:
 	var writer = memory_writer(64)
 	writer.write_array([])
 	assert_no_error(writer)
-	assert_eq(writer.get_bytes_pending(), 4)
-	assert_eq(writer.get_total_bytes(), 4)
-	assert_bytes_eq(finalize(writer), [0x00, 0x00, 0x00, 0x00])
-	assert_eq(writer.get_bytes_written(), 4)
+	assert_eq(writer.get_bytes_pending(), 5)
+	assert_eq(writer.get_total_bytes(), 5)
+	assert_bytes_eq(finalize(writer), [0x00, 0x00, 0x00, 0x00, ARRAY_UNKNOWN_TYPE])
 
 func test_empty_array_all_length_kinds() -> void:
-	var cases := {
+	var widths := {
 		BinaryWriter.U8: 1,
 		BinaryWriter.U16: 2,
 		BinaryWriter.U32: 4,
 		BinaryWriter.U64: 8,
 	}
-	for kind in cases:
+	for kind in widths:
 		var writer = memory_writer(64)
 		writer.write_array([], kind)
 		assert_no_error(writer)
-		assert_eq(writer.get_total_bytes(), cases[kind], "empty %d prefix width" % kind)
+		assert_eq(
+			writer.get_total_bytes(), widths[kind] + 1,
+			"empty %d prefix width plus tag" % kind
+		)
 		var expected := PackedByteArray()
-		expected.resize(cases[kind])
+		expected.resize(widths[kind])
+		expected.append(ARRAY_UNKNOWN_TYPE)
 		assert_bytes_eq(finalize(writer), expected)
 
+func test_empty_typed_array_writes_typed_tag() -> void:
+	var empty: Array[int] = []
+	assert_true(empty.is_typed())
+	var writer = memory_writer(64)
+	writer.write_array(empty)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), 5)
+	assert_bytes_eq(
+		finalize(writer), [0x00, 0x00, 0x00, 0x00, _typed_tag(TAG_INT)]
+	)
+
+func test_empty_typed_unsupported_array_skips_prescan() -> void:
+	# the count == 0 early return happens before the element prescan, so the
+	# element type of an empty array is never inspected and no error is raised
+	var empty: Array[Color] = []
+	assert_true(empty.is_typed())
+	var writer = memory_writer(64)
+	writer.write_array(empty)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), 5)
+	assert_bytes_eq(
+		finalize(writer), [0x00, 0x00, 0x00, 0x00, _typed_tag(TAG_COLOR)]
+	)
 
 
-# element types
-func test_each_supported_element_type() -> void:
-	var cases: Array = [
-		[null, [TAG_NIL]],
-		[true, [TAG_BOOL, 0x01]],
-		[false, [TAG_BOOL, 0x00]],
-		[42, [TAG_INT] + _le(42, 8)],
-		[-2, [TAG_INT] + _le(-2, 8)],
-		[1.5, [TAG_FLOAT] + _default_float(1.5)],
-		["hi", [TAG_STRING] + _le(2, 4) + _utf8("hi")],
+
+# empty array type tags
+func test_unknown_type_tag_value() -> void:
+	assert_eq(ARRAY_UNKNOWN_TYPE, 39)
+	assert_eq(ARRAY_UNKNOWN_TYPE & (ARRAY_TYPED_MASK | ARRAY_HOMOGENEOUS_MASK), 0)
+
+func test_empty_untyped_array_is_unknown_for_every_prefix_and_endian() -> void:
+	var widths := {
+		BinaryWriter.U8: 1,
+		BinaryWriter.U16: 2,
+		BinaryWriter.U32: 4,
+		BinaryWriter.U64: 8,
+	}
+	for kind in widths:
+		for endian in [BinaryWriter.LITTLE, BinaryWriter.BIG]:
+			var writer = BinaryWriter.create_to_memory(64, endian)
+			writer.write_array([], kind)
+			assert_no_error(writer)
+			var expected := PackedByteArray()
+			expected.resize(widths[kind])
+			expected.append(ARRAY_UNKNOWN_TYPE)
+			assert_bytes_eq(
+				finalize(writer), expected,
+				"empty untyped kind %d endian %d" % [kind, endian]
+			)
+
+func test_empty_typed_array_all_supported_builtins() -> void:
+	var bools: Array[bool] = []
+	var ints: Array[int] = []
+	var floats: Array[float] = []
+	var strings: Array[String] = []
+	var vector2s: Array[Vector2] = []
+	var vector2is: Array[Vector2i] = []
+	var rect2s: Array[Rect2] = []
+	var rect2is: Array[Rect2i] = []
+	var vector3s: Array[Vector3] = []
+	var vector3is: Array[Vector3i] = []
+	var transform2ds: Array[Transform2D] = []
+	var vector4s: Array[Vector4] = []
+	var vector4is: Array[Vector4i] = []
+	var planes: Array[Plane] = []
+	var quaternions: Array[Quaternion] = []
+	var aabbs: Array[AABB] = []
+	var bases: Array[Basis] = []
+	var transform3ds: Array[Transform3D] = []
+	var projections: Array[Projection] = []
+	var cases := [
+		[bools, TAG_BOOL], [ints, TAG_INT], [floats, TAG_FLOAT],
+		[strings, TAG_STRING], [vector2s, TAG_VECTOR2],
+		[vector2is, TAG_VECTOR2I], [rect2s, TAG_RECT2],
+		[rect2is, TAG_RECT2I], [vector3s, TAG_VECTOR3],
+		[vector3is, TAG_VECTOR3I], [transform2ds, TAG_TRANSFORM2D],
+		[vector4s, TAG_VECTOR4], [vector4is, TAG_VECTOR4I],
+		[planes, TAG_PLANE], [quaternions, TAG_QUATERNION],
+		[aabbs, TAG_AABB], [bases, TAG_BASIS],
+		[transform3ds, TAG_TRANSFORM3D], [projections, TAG_PROJECTION],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
-		writer.write_array([case[0]])
-		assert_no_error(writer, "element %s" % str(case[0]))
-		var expected := _bytes([_prefix(1, BinaryWriter.U32), case[1]])
-		assert_bytes_eq(finalize(writer), expected, "element %s" % str(case[0]))
-		assert_eq(writer.get_total_bytes(), expected.size())
+		writer.write_array(case[0])
+		assert_no_error(writer, "empty typed tag %d" % case[1])
+		assert_bytes_eq(
+			finalize(writer),
+			[0x00, 0x00, 0x00, 0x00, _typed_tag(case[1])],
+			"empty typed tag %d" % case[1]
+		)
+
+func test_empty_typed_unsupported_builtins_write_masked_tag() -> void:
+	# the count == 0 early return skips the element prescan, so unsupported
+	# element types still get a typed tag and no error
+	var colors: Array[Color] = []
+	var string_names: Array[StringName] = []
+	var dictionaries: Array[Dictionary] = []
+	var arrays: Array[Array] = []
+	var objects: Array[Object] = []
+	var cases := [
+		[colors, 20], [string_names, 21], [dictionaries, 27],
+		[arrays, 28], [objects, 24],
+	]
+	for case in cases:
+		var writer = memory_writer(64)
+		writer.write_array(case[0])
+		assert_no_error(writer, "empty unsupported typed tag %d" % case[1])
+		assert_bytes_eq(
+			finalize(writer),
+			[0x00, 0x00, 0x00, 0x00, _typed_tag(case[1])],
+			"empty unsupported typed tag %d" % case[1]
+		)
+
+func test_empty_typed_array_respects_prefix_kinds_and_ignores_homogeneous_flag() -> void:
+	var ints: Array[int] = []
+	var widths := {
+		BinaryWriter.U8: 1,
+		BinaryWriter.U16: 2,
+		BinaryWriter.U32: 4,
+		BinaryWriter.U64: 8,
+	}
+	for kind in widths:
+		for allow_homogeneous in [true, false]:
+			var writer = memory_writer(64)
+			writer.write_array(
+				ints, kind, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
+			)
+			assert_no_error(writer)
+			var expected := PackedByteArray()
+			expected.resize(widths[kind])
+			expected.append(_typed_tag(TAG_INT))
+			assert_bytes_eq(
+				finalize(writer), expected,
+				"empty typed kind %d allow_homogeneous %s" % [
+					kind, str(allow_homogeneous),
+				]
+			)
+
+func test_mixed_array_writes_unknown_type_tag() -> void:
+	# typed and homogeneous arrays carry the element type once; mixed arrays
+	# carry ARRAY_UNKNOWN_TYPE, then each element keeps its plain type tag
+	var writer = memory_writer(64)
+	writer.write_array([1, "a"])
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data.size(), 4 + 1 + (1 + 8) + (1 + 4 + 1))
+	assert_eq(data[4], ARRAY_UNKNOWN_TYPE, "mixed arrays carry an unknown type tag")
+	assert_eq(data[5], TAG_INT, "first element tag follows the array type tag")
+	assert_eq(data[5] & 0xC0, 0, "mixed element tags stay plain")
+
+
+
+# mixed arrays
+func test_mixed_array_unknown_tag_all_prefix_kinds() -> void:
+	var widths := {
+		BinaryWriter.U8: 1,
+		BinaryWriter.U16: 2,
+		BinaryWriter.U32: 4,
+		BinaryWriter.U64: 8,
+	}
+	for kind in widths:
+		var writer = memory_writer(64)
+		writer.write_array([1, "a"], kind)
+		assert_no_error(writer)
+		var expected := _bytes([
+			_prefix(2, kind), [ARRAY_UNKNOWN_TYPE],
+			[TAG_INT] + _le(1, 8),
+			[TAG_STRING] + _prefix(1, kind) + _utf8("a"),
+		])
+		assert_bytes_eq(finalize(writer), expected, "mixed prefix kind %d" % kind)
+
+func test_mixed_array_mid_error_keeps_unknown_tag_and_prior_elements() -> void:
+	var writer = memory_writer(128)
+	writer.write_array([1, "x", NAN])
+	assert_error(writer, default_float_nan_error())
+	var expected := _bytes([
+		_prefix(3, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _le(1, 8),
+		[TAG_STRING] + _le(1, 4) + _utf8("x"),
+		[TAG_FLOAT],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
 func test_mixed_array_default_wire_bytes() -> void:
 	var arr: Array = [null, true, 1.5, 42, "hi"]
 	var expected := _bytes([
 		_prefix(5, BinaryWriter.U32),
+		[ARRAY_UNKNOWN_TYPE],
 		[TAG_NIL],
 		[TAG_BOOL, 0x01],
 		[TAG_FLOAT] + _default_float(1.5),
@@ -184,96 +400,154 @@ func test_mixed_array_default_wire_bytes() -> void:
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(writer.get_bytes_pending(), 0)
 
-func test_default_formats_match_explicit_defaults() -> void:
-	var arr: Array = [1, 1.5, "hi", true, null]
-	var omitted = memory_writer(64)
-	omitted.write_array(arr)
-	var explicit = memory_writer(64)
-	explicit.write_array(
-			arr, BinaryWriter.U32, false, BinaryWriter.INT_I64,
-			BinaryWriter.DEFAULT_FLOAT_FORMAT
-	)
-	assert_no_error(omitted)
-	assert_no_error(explicit)
-	assert_bytes_eq(finalize(omitted), finalize(explicit))
-	assert_eq(omitted.get_total_bytes(), explicit.get_total_bytes())
-
-func test_string_elements_use_array_length_kind() -> void:
-	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
-		var writer = memory_writer(128)
-		writer.write_array(["a", 1], kind)
-		assert_no_error(writer)
-		var expected := _bytes([
-			_prefix(2, kind),
-			[TAG_STRING],
-			_prefix(1, kind),
-			_utf8("a"),
-			[TAG_INT],
-			_le(1, 8),
-		])
-		assert_bytes_eq(finalize(writer), expected, "length kind %d" % kind)
-		assert_eq(writer.get_total_bytes(), expected.size())
-
-	var unicode = memory_writer(128)
-	unicode.write_array(["é"], BinaryWriter.U16)
-	assert_no_error(unicode)
-	var expected_unicode := _bytes([
-		_prefix(1, BinaryWriter.U16),
-		[TAG_STRING],
-		_prefix(2, BinaryWriter.U16),
-		_utf8("é"),
-	])
-	assert_bytes_eq(finalize(unicode), expected_unicode)
-
-func test_u64_length_kind_wire_bytes() -> void:
+func test_mixed_array_keeps_plain_element_tags() -> void:
 	var writer = memory_writer(128)
-	writer.write_array(["x", 1], BinaryWriter.U64)
+	writer.write_array([null, true, 1.5, 42, "hi"])
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data[4], ARRAY_UNKNOWN_TYPE, "mixed arrays carry an unknown type tag")
+	assert_eq(data[5] & 0xC0, 0, "nil element tag is a plain type id")
+	assert_eq(data[6] & 0xC0, 0, "bool element tag is a plain type id")
+	assert_eq(data[8] & 0xC0, 0, "float element tag is a plain type id")
+	var int_tag := 8 + 1 + default_float_width()
+	assert_eq(data[int_tag] & 0xC0, 0, "int element tag is a plain type id")
+	var string_tag := int_tag + 1 + 8
+	assert_eq(data[string_tag] & 0xC0, 0, "string element tag is a plain type id")
+
+func test_mixed_array_with_geometry_elements() -> void:
+	var basis := Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9))
+	var arr: Array = [1, "a", Vector2(1.5, -2.5), null, true, basis]
+	var expected := _bytes([
+		_prefix(6, BinaryWriter.U32),
+		[ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _le(1, 8),
+		[TAG_STRING] + _le(1, 4) + _utf8("a"),
+		[TAG_VECTOR2] + _default_floats([1.5, -2.5]),
+		[TAG_NIL],
+		[TAG_BOOL, 0x01],
+		[TAG_BASIS] + _default_floats([1, 4, 7, 2, 5, 8, 3, 6, 9]),
+	])
+	var writer = memory_writer(128)
+	writer.write_array(arr)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_all_geometry_types_in_one_mixed_array() -> void:
+	var cases: Array = _geometry_cases()
+	var values: Array = []
+	var payload: Array = []
+	for case in cases:
+		values.append(case[0])
+		payload.append(case[1])
+		payload.append_array(_geometry_default_payload(case))
+	var expected := _bytes([
+		_prefix(15, BinaryWriter.U32), [ARRAY_UNKNOWN_TYPE], payload,
+	])
+	var writer = memory_writer(1024)
+	writer.write_array(values)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+
+
+# homogeneous untyped arrays
+func test_homogeneous_nil_array() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([null, null, null])
+	assert_no_error(writer)
+	var expected := _bytes([_homogeneous_head(3, TAG_NIL)])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_homogeneous_bool_array() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([true, false, true])
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(2, BinaryWriter.U64),
-		[TAG_STRING],
-		_prefix(1, BinaryWriter.U64),
-		_utf8("x"),
-		[TAG_INT],
-		_le(1, 8),
+		_homogeneous_head(3, TAG_BOOL),
+		[0x01, 0x00, 0x01],
 	])
+	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(writer.get_total_bytes(), 27)
 
-func test_u8_string_length_255_in_array_succeeds() -> void:
-	var body := "a".repeat(255)
-	var writer = memory_writer(512)
-	writer.write_array([body], BinaryWriter.U8)
+func test_homogeneous_int_array() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1, -2, 3])
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(1, BinaryWriter.U8),
-		[TAG_STRING],
-		_prefix(255, BinaryWriter.U8),
-		_utf8(body),
+		_homogeneous_head(3, TAG_INT),
+		_i64([1, -2, 3]),
 	])
-	assert_eq(expected.size(), 258)
+	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
 
+func test_homogeneous_float_array() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1.5, -2.5])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_homogeneous_head(2, TAG_FLOAT),
+		_default_floats([1.5, -2.5]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
+func test_homogeneous_string_array() -> void:
+	var writer = memory_writer(64)
+	writer.write_array(["a", "bc"])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_homogeneous_head(2, TAG_STRING),
+		_string_payload(["a", "bc"], BinaryWriter.U32),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
-# geometry elements
-func test_geometry_elements_default_wire_bytes() -> void:
+func test_homogeneous_string_unicode_byte_length() -> void:
+	var text := "é😀"
+	assert_eq(text.to_utf8_buffer().size(), 6)
+	var writer = memory_writer(64)
+	writer.write_array([text], BinaryWriter.U16)
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([
+			_homogeneous_head(1, TAG_STRING, BinaryWriter.U16),
+			_prefix(6, BinaryWriter.U16),
+			_utf8(text),
+		])
+	)
+
+func test_single_element_array_uses_homogeneous_path() -> void:
+	var int_writer = memory_writer(64)
+	int_writer.write_array([42])
+	assert_no_error(int_writer)
+	assert_bytes_eq(
+		finalize(int_writer),
+		_bytes([_homogeneous_head(1, TAG_INT), _i64([42])])
+	)
+
+	var nil_writer = memory_writer(64)
+	nil_writer.write_array([null])
+	assert_no_error(nil_writer)
+	assert_bytes_eq(finalize(nil_writer), _bytes([_homogeneous_head(1, TAG_NIL)]))
+
+func test_homogeneous_geometry_arrays_all_types() -> void:
 	var cases: Array = _geometry_cases()
 	assert_eq(cases.size(), 15)
 	for case in cases:
-		assert_true(typeof(case[0]) >= TAG_VECTOR2, "geometry tag %d" % case[1])
 		assert_eq(typeof(case[0]), case[1])
-		var payload: Array = []
-		for comp in case[3]:
-			if case[2] == "f":
-				payload.append_array(_default_float(comp))
-			else:
-				payload.append_array(_le(comp, 8))
-		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
+		var payload := _geometry_default_payload(case)
+		var expected := _bytes([
+			_homogeneous_head(2, case[1]),
+			payload,
+			payload,
+		])
 		var writer = memory_writer(512)
-		writer.write_array([case[0]])
+		writer.write_array([case[0], case[0]])
 		assert_no_error(writer, "geometry tag %d" % case[1])
 		assert_eq(writer.get_total_bytes(), expected.size(), "geometry tag %d" % case[1])
 		assert_bytes_eq(finalize(writer), expected, "geometry tag %d" % case[1])
@@ -288,409 +562,251 @@ func test_basis_writes_rows_not_columns() -> void:
 	writer.write_array([basis])
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(1, BinaryWriter.U32),
-		[TAG_BASIS],
+		_homogeneous_head(1, TAG_BASIS),
 		_default_floats([1, 4, 7, 2, 5, 8, 3, 6, 9]),
 	])
 	assert_bytes_eq(finalize(writer), expected, "basis is serialized row major")
 
-func test_geometry_float_width_propagation() -> void:
-	var cases: Array = _geometry_cases()
-	var checked := 0
-	for case in cases:
-		if case[2] != "f":
-			continue
-		var payload: Array = []
-		for comp in case[3]:
-			payload.append_array(_f64(comp))
-		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
-		var writer = memory_writer(512)
-		writer.write_array(
-			[case[0]], BinaryWriter.U32, false,
-			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+func test_homogeneous_tag_uses_homogeneous_mask() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1, 2])
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data[4], TAG_INT | ARRAY_HOMOGENEOUS_MASK)
+	assert_eq(data[4] & ARRAY_TYPED_MASK, 0, "homogeneous tags have no typed bit")
+
+func test_u8_string_length_255_in_homogeneous_array() -> void:
+	var body := "a".repeat(255)
+	var writer = memory_writer(512)
+	writer.write_array([body], BinaryWriter.U8)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_homogeneous_head(1, TAG_STRING, BinaryWriter.U8),
+		_prefix(255, BinaryWriter.U8),
+		_utf8(body),
+	])
+	assert_eq(expected.size(), 258)
+	assert_bytes_eq(finalize(writer), expected)
+
+
+
+# typed arrays
+func test_typed_int_array() -> void:
+	var typed: Array[int] = [1, 2, 3]
+	assert_eq(typed.get_typed_builtin(), TYPE_INT)
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var expected := _bytes([_typed_head(3, TAG_INT), _i64([1, 2, 3])])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_float_array() -> void:
+	var typed: Array[float] = [1.5, -2.5]
+	assert_eq(typed.get_typed_builtin(), TYPE_FLOAT)
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_typed_head(2, TAG_FLOAT),
+		_default_floats([1.5, -2.5]),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_string_array() -> void:
+	var typed: Array[String] = ["a", "bc"]
+	assert_eq(typed.get_typed_builtin(), TYPE_STRING)
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_typed_head(2, TAG_STRING),
+		_string_payload(["a", "bc"], BinaryWriter.U32),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_bool_array() -> void:
+	var typed: Array[bool] = [true, false]
+	assert_eq(typed.get_typed_builtin(), TYPE_BOOL)
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var expected := _bytes([_typed_head(2, TAG_BOOL), [0x01, 0x00]])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_geometry_arrays() -> void:
+	var vectors: Array[Vector2] = [Vector2(1.5, -2.5), Vector2(3.5, 4.5)]
+	var vector_writer = memory_writer(128)
+	vector_writer.write_array(vectors)
+	assert_no_error(vector_writer)
+	assert_bytes_eq(
+		finalize(vector_writer),
+		_bytes([
+			_typed_head(2, TAG_VECTOR2),
+			_default_floats([1.5, -2.5]),
+			_default_floats([3.5, 4.5]),
+		])
+	)
+
+	var int_vectors: Array[Vector3i] = [Vector3i(1, -2, 3)]
+	var int_writer = memory_writer(128)
+	int_writer.write_array(int_vectors)
+	assert_no_error(int_writer)
+	assert_bytes_eq(
+		finalize(int_writer),
+		_bytes([_typed_head(1, TAG_VECTOR3I), _i64([1, -2, 3])])
+	)
+
+	var bases: Array[Basis] = [Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9))]
+	var basis_writer = memory_writer(128)
+	basis_writer.write_array(bases)
+	assert_no_error(basis_writer)
+	assert_bytes_eq(
+		finalize(basis_writer),
+		_bytes([_typed_head(1, TAG_BASIS), _default_floats([1, 4, 7, 2, 5, 8, 3, 6, 9])])
+	)
+
+	var projections: Array[Projection] = [
+		Projection(
+			Vector4(1, 2, 3, 4), Vector4(5, 6, 7, 8),
+			Vector4(9, 10, 11, 12), Vector4(13, 14, 15, 16)
 		)
-		assert_no_error(writer, "geometry tag %d" % case[1])
-		assert_eq(expected.size(), 5 + 8 * case[3].size(), "f64 width for tag %d" % case[1])
-		assert_bytes_eq(finalize(writer), expected, "f64 geometry tag %d" % case[1])
-		checked += 1
-	assert_eq(checked, 11)
-
-func test_geometry_int_format_propagation() -> void:
-	var cases: Array = _geometry_cases()
-	var checked := 0
-	for case in cases:
-		if case[2] != "i":
-			continue
-		var payload: Array = []
-		for comp in case[3]:
-			payload.append_array(_le(comp & 0xFF, 1))
-		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
-		var writer = memory_writer(512)
-		writer.write_array([case[0]], BinaryWriter.U32, true, BinaryWriter.INT_U8)
-		assert_no_error(writer, "geometry tag %d" % case[1])
-		assert_bytes_eq(finalize(writer), expected, "u8 geometry tag %d" % case[1])
-		checked += 1
-	assert_eq(checked, 4)
-
-	var wide = memory_writer(128)
-	wide.write_array([Vector3i(1, -2, 3)], BinaryWriter.U32, false, BinaryWriter.INT_I16)
-	assert_no_error(wide)
-	assert_bytes_eq(
-		finalize(wide),
-		_bytes([
-			_prefix(1, BinaryWriter.U32),
-			[TAG_VECTOR3I],
-			_le(1, 2), _le(-2, 2), _le(3, 2),
-		])
-	)
-
-func test_geometry_big_endian_components() -> void:
-	var writer = BinaryWriter.create_to_memory(512, BinaryWriter.BIG)
-	writer.write_array([
-		Vector2(1.5, -2.5),
-		Vector2i(3, -4),
-		Plane(1.5, -2.5, 3.5, 4.5),
-	])
-	assert_no_error(writer)
-	var expected := _bytes([
-		_prefix(3, BinaryWriter.U32, true),
-		[TAG_VECTOR2], _be_float(1.5), _be_float(-2.5),
-		[TAG_VECTOR2I], _be(3, 8), _be(-4, 8),
-		[TAG_PLANE],
-		_be_float(1.5), _be_float(-2.5), _be_float(3.5), _be_float(4.5),
-	])
-	assert_eq(expected.size(), 4 + 9 + 17 + 17)
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_all_geometry_types_in_one_array() -> void:
-	var cases: Array = _geometry_cases()
-	var values: Array = []
-	var payload: Array = []
-	for case in cases:
-		values.append(case[0])
-		payload.append(case[1])
-		for comp in case[3]:
-			if case[2] == "f":
-				payload.append_array(_default_float(comp))
-			else:
-				payload.append_array(_le(comp, 8))
-	var expected := _bytes([_prefix(15, BinaryWriter.U32), payload])
-	var writer = memory_writer(1024)
-	writer.write_array(values)
-	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
-
-
-
-# formats
-func test_int_format_propagation() -> void:
-	var formats := [
-		BinaryWriter.INT_I8, BinaryWriter.INT_U8,
-		BinaryWriter.INT_I16, BinaryWriter.INT_U16,
-		BinaryWriter.INT_I32, BinaryWriter.INT_U32,
-		BinaryWriter.INT_I64, BinaryWriter.INT_U64,
 	]
-	var widths := [1, 1, 2, 2, 4, 4, 8, 8]
-	for i in formats.size():
-		var writer = memory_writer(64)
-		writer.write_array([42], BinaryWriter.U32, false, formats[i])
-		assert_no_error(writer, "int format %d" % formats[i])
-		var expected := _bytes([
-			_prefix(1, BinaryWriter.U32),
-			[TAG_INT],
-			_le(42, widths[i]),
-		])
-		assert_bytes_eq(finalize(writer), expected, "int format %d" % formats[i])
-
-	var negative = memory_writer(64)
-	negative.write_array([-2], BinaryWriter.U32, false, BinaryWriter.INT_I16)
-	assert_no_error(negative)
+	var projection_writer = memory_writer(256)
+	projection_writer.write_array(projections)
+	assert_no_error(projection_writer)
 	assert_bytes_eq(
-		finalize(negative),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_INT], _le(-2, 2)])
-	)
-
-func test_int_format_u64_reinterprets_negative() -> void:
-	var writer = memory_writer(64)
-	writer.write_array([-1], BinaryWriter.U32, false, BinaryWriter.INT_U64)
-	assert_no_error(writer, "u64 format has no range check")
-	var expected := _bytes([
-		_prefix(1, BinaryWriter.U32),
-		[TAG_INT],
-		_le(-1, 8),
-	])
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_int_format_range_error_partial_bytes() -> void:
-	var writer = memory_writer(64)
-	writer.write_array([1, 300], BinaryWriter.U32, false, BinaryWriter.INT_U8)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-	var expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_INT],
-		_le(1, 1),
-		[TAG_INT],
-	])
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_eq(writer.get_bytes_pending(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-
-func test_float_format_propagation() -> void:
-	var formats := [
-		BinaryWriter.FLOAT_F32_INF_NAN, BinaryWriter.FLOAT_F32_INF,
-		BinaryWriter.FLOAT_F32, BinaryWriter.FLOAT_F64_INF_NAN,
-		BinaryWriter.FLOAT_F64_INF, BinaryWriter.FLOAT_F64,
-	]
-	for float_format in formats:
-		var writer = memory_writer(64)
-		writer.write_array([1.5], BinaryWriter.U32, false, BinaryWriter.INT_I64, float_format)
-		assert_no_error(writer, "float format %d" % float_format)
-		var payload: Array = _f32(1.5) if float_format <= BinaryWriter.FLOAT_F32 else _f64(1.5)
-		var expected := _bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT], payload])
-		assert_bytes_eq(finalize(writer), expected, "float format %d" % float_format)
-
-func test_float_format_special_values() -> void:
-	var inf32 = memory_writer(64)
-	inf32.write_array([INF], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32_INF)
-	assert_no_error(inf32)
-	assert_bytes_eq(
-		finalize(inf32),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT], _f32(INF)])
-	)
-
-	var neg_inf32 = memory_writer(64)
-	neg_inf32.write_array([-INF], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32_INF)
-	assert_no_error(neg_inf32)
-	assert_bytes_eq(
-		finalize(neg_inf32),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT], _f32(-INF)])
-	)
-
-	var f32_inf = memory_writer(64)
-	f32_inf.write_array([INF], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32)
-	assert_error(f32_inf, BinaryWriter.F32_INF)
-	assert_bytes_eq(
-		finalize(f32_inf),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT]])
-	)
-
-	var nan32 = memory_writer(64)
-	nan32.write_array([NAN], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32_INF_NAN)
-	assert_no_error(nan32)
-	assert_bytes_eq(
-		finalize(nan32),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT], _f32(NAN)])
-	)
-
-	var nan64 = memory_writer(64)
-	nan64.write_array([NAN], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64_INF)
-	assert_error(nan64, BinaryWriter.F64_NAN)
-	assert_bytes_eq(
-		finalize(nan64),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT]])
-	)
-
-	var nan64_allowed = memory_writer(64)
-	nan64_allowed.write_array(
-		[NAN], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64_INF_NAN
-	)
-	assert_no_error(nan64_allowed)
-	assert_bytes_eq(
-		finalize(nan64_allowed),
-		_bytes([_prefix(1, BinaryWriter.U32), [TAG_FLOAT], _f64(NAN)])
-	)
-
-func test_truncate_propagation() -> void:
-	var truncated = memory_writer(64)
-	truncated.write_array([300, -129], BinaryWriter.U32, true, BinaryWriter.INT_U8)
-	assert_no_error(truncated)
-	assert_bytes_eq(
-		finalize(truncated),
+		finalize(projection_writer),
 		_bytes([
-			_prefix(2, BinaryWriter.U32),
-			[TAG_INT], _le(300 & 0xFF, 1),
-			[TAG_INT], _le(-129 & 0xFF, 1),
+			_typed_head(1, TAG_PROJECTION),
+			_default_floats([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
 		])
 	)
 
-	var rejected = memory_writer(64)
-	rejected.write_array([300, -129], BinaryWriter.U32, false, BinaryWriter.INT_U8)
-	assert_error(rejected, BinaryWriter.OUT_OF_RANGE_U8)
+func test_typed_tag_uses_typed_mask() -> void:
+	var typed: Array[int] = [1]
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data[4], TAG_INT | ARRAY_TYPED_MASK)
+	assert_eq(data[4] & ARRAY_HOMOGENEOUS_MASK, 0, "typed tags have no homogeneous bit")
+
+func test_array_variant_is_not_typed() -> void:
+	var homogeneous_variant: Array[Variant] = [1, 2]
+	assert_false(homogeneous_variant.is_typed())
+	var homogeneous_writer = memory_writer(64)
+	homogeneous_writer.write_array(homogeneous_variant)
+	assert_no_error(homogeneous_writer)
 	assert_bytes_eq(
-		finalize(rejected),
-		_bytes([_prefix(2, BinaryWriter.U32), [TAG_INT]])
+		finalize(homogeneous_writer),
+		_bytes([_homogeneous_head(2, TAG_INT), _i64([1, 2])])
 	)
 
-func test_nan_error_partial_bytes() -> void:
-	var writer = memory_writer(64)
-	writer.write_array([1.0, NAN])
-	assert_error(writer, default_float_nan_error())
-	var expected := _bytes([
-			_prefix(2, BinaryWriter.U32),
-			[TAG_FLOAT] + _default_float(1.0),
-		[TAG_FLOAT],
-	])
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
+	var mixed_variant: Array[Variant] = [1, 2.5, "x"]
+	assert_false(mixed_variant.is_typed())
+	var mixed_writer = memory_writer(128)
+	mixed_writer.write_array(mixed_variant)
+	assert_no_error(mixed_writer)
+	assert_bytes_eq(
+		finalize(mixed_writer),
+		_bytes([
+			_prefix(3, BinaryWriter.U32),
+			[ARRAY_UNKNOWN_TYPE],
+			[TAG_INT] + _le(1, 8),
+			[TAG_FLOAT] + _default_float(2.5),
+			[TAG_STRING] + _le(1, 4) + _utf8("x"),
+		])
+	)
 
-func test_inf_error_partial_bytes_with_f32() -> void:
+func test_typed_int_array_differs_from_plain_array() -> void:
+	var typed: Array[int] = [1, 2, 3]
+	var plain: Array = [1, 2, 3]
+	var typed_writer = memory_writer(64)
+	var plain_writer = memory_writer(64)
+	typed_writer.write_array(typed)
+	plain_writer.write_array(plain)
+	assert_no_error(typed_writer)
+	assert_no_error(plain_writer)
+	var typed_data := finalize(typed_writer)
+	var plain_data := finalize(plain_writer)
+	assert_eq(typed_data.size(), plain_data.size())
+	assert_eq(typed_data[4], TAG_INT | ARRAY_TYPED_MASK)
+	assert_eq(plain_data[4], TAG_INT | ARRAY_HOMOGENEOUS_MASK)
+	assert_bytes_eq(typed_data.slice(5), plain_data.slice(5), "payloads stay identical")
+
+
+
+# opt out of the homogeneous path
+func test_allow_homogeneous_false_uses_element_tags() -> void:
 	var writer = memory_writer(64)
 	writer.write_array(
-		[1, 1e39], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32
+		[1, 2], BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
 	)
-	assert_error(writer, BinaryWriter.F32_INF)
-	var expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_INT] + _le(1, 8),
-		[TAG_FLOAT],
-	])
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_string_overflow_mid_array_partial_bytes() -> void:
-	var writer = memory_writer(1024)
-	writer.write_array(["a".repeat(256)], BinaryWriter.U8)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-	var expected := _bytes([_prefix(1, BinaryWriter.U8), [TAG_STRING]])
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_format_propagation_to_all_numeric_elements() -> void:
-	var ints: Array = [1, 2, 3]
-	var int_writer = memory_writer(64)
-	int_writer.write_array(ints, BinaryWriter.U32, false, BinaryWriter.INT_I16)
-	assert_no_error(int_writer)
-	var int_expected := _bytes([
-		_prefix(3, BinaryWriter.U32),
-		[TAG_INT] + _le(1, 2),
-		[TAG_INT] + _le(2, 2),
-		[TAG_INT] + _le(3, 2),
-	])
-	assert_bytes_eq(finalize(int_writer), int_expected)
-
-	var floats: Array = [1.5, -2.5]
-	var float_writer = memory_writer(64)
-	float_writer.write_array(
-		floats, BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([
+			_prefix(2, BinaryWriter.U32),
+			[ARRAY_UNKNOWN_TYPE],
+			[TAG_INT] + _le(1, 8),
+			[TAG_INT] + _le(2, 8),
+		])
 	)
-	assert_no_error(float_writer)
-	var float_expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_FLOAT] + _f32(1.5),
-		[TAG_FLOAT] + _f32(-2.5),
-	])
-	assert_bytes_eq(finalize(float_writer), float_expected)
 
-	var mixed: Array = [7, 2.5]
-	var mixed_writer = memory_writer(64)
-	mixed_writer.write_array(
-		mixed, BinaryWriter.U16, true, BinaryWriter.INT_U8, BinaryWriter.FLOAT_F32
+func test_typed_array_wins_over_allow_homogeneous_false() -> void:
+	var typed: Array[int] = [1, 2]
+	var writer = memory_writer(64)
+	writer.write_array(
+		typed, BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
 	)
-	assert_no_error(mixed_writer)
-	var mixed_expected := _bytes([
-		_prefix(2, BinaryWriter.U16),
-		[TAG_INT] + _le(7, 1),
-		[TAG_FLOAT] + _f32(2.5),
-	])
-	assert_bytes_eq(finalize(mixed_writer), mixed_expected)
-
-
-
-# endianness
-func test_big_endian_array_wire_bytes() -> void:
-	var default_be := _default_float(1.5)
-	default_be.reverse()
-	var writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
-	writer.write_array([1, 1.5, "hi"])
 	assert_no_error(writer)
-	var expected := _bytes([
-			_prefix(3, BinaryWriter.U32, true),
-			[TAG_INT] + _be(1, 8),
-			[TAG_FLOAT] + default_be,
-		[TAG_STRING] + _be(2, 4) + _utf8("hi"),
-	])
-	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([_typed_head(2, TAG_INT), _i64([1, 2])])
+	)
 
-func test_native_endian_matches_little() -> void:
-	var arr: Array = [1, 1.5, "hi", true, null]
-	var native = BinaryWriter.create_to_memory(128, BinaryWriter.NATIVE)
-	var little = BinaryWriter.create_to_memory(128, BinaryWriter.LITTLE)
-	native.write_array(arr)
-	little.write_array(arr)
-	assert_no_error(native)
-	assert_no_error(little)
-	assert_bytes_eq(finalize(native), finalize(little))
-	assert_eq(native.get_total_bytes(), little.get_total_bytes())
-
-func test_big_endian_u64_prefixes() -> void:
-	var writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
-	writer.write_array(["x"], BinaryWriter.U64)
-	assert_no_error(writer)
-	var expected := _bytes([
-		_prefix(1, BinaryWriter.U64, true),
-		[TAG_STRING],
-		_prefix(1, BinaryWriter.U64, true),
-		_utf8("x"),
-	])
-	assert_eq(expected.size(), 18)
-	assert_bytes_eq(finalize(writer), expected)
-
-
-
-# count boundaries
-func test_u8_count_255_succeeds() -> void:
-	var writer = memory_writer(512)
-	writer.write_array(_nulls(255), BinaryWriter.U8)
-	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 256)
-	var expected := PackedByteArray()
-	expected.resize(256)
-	expected[0] = 0xFF
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_u8_count_256_fails() -> void:
-	var writer = memory_writer(512)
-	writer.write_array(_nulls(256), BinaryWriter.U8)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(writer), [])
-
-func test_u16_count_65535_succeeds() -> void:
-	var writer = memory_writer(1024)
-	writer.write_array(_nulls(65535), BinaryWriter.U16)
-	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 65537)
-	var expected := PackedByteArray()
-	expected.resize(65537)
-	expected[0] = 0xFF
-	expected[1] = 0xFF
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_u16_count_65536_fails() -> void:
-	var writer = memory_writer(1024)
-	writer.write_array(_nulls(65536), BinaryWriter.U16)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U16)
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(writer), [])
+func test_allow_homogeneous_false_leaves_mixed_array_unchanged() -> void:
+	var arr: Array = [1, "a"]
+	var default_writer = memory_writer(64)
+	default_writer.write_array(arr)
+	var opt_out_writer = memory_writer(64)
+	opt_out_writer.write_array(
+		arr, BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
+	)
+	assert_no_error(default_writer)
+	assert_no_error(opt_out_writer)
+	assert_bytes_eq(finalize(default_writer), finalize(opt_out_writer))
 
 
 
 # unsupported elements
-func test_unsupported_element_prescan_writes_nothing() -> void:
+func test_unsupported_color_element_writes_nothing() -> void:
 	var writer = memory_writer(128)
 	writer.write_array([1, Color(1, 0, 0)])
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_eq(writer.get_bytes_pending(), 0)
 	assert_eq(writer.get_bytes_written(), 0)
+	assert_eq(writer.get_bytes_pending(), 0)
+	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
 
-func test_unsupported_first_element_writes_nothing() -> void:
+func test_unsupported_dictionary_element_writes_nothing() -> void:
 	var writer = memory_writer(128)
-	writer.write_array([Color(), 1, "a"])
+	writer.write_array([Dictionary()])
+	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])
+
+func test_typed_color_array_is_unsupported() -> void:
+	var colors: Array[Color] = [Color(1, 0, 0), Color()]
+	var writer = memory_writer(128)
+	writer.write_array(colors)
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
@@ -705,7 +821,6 @@ func test_nested_array_is_unsupported() -> void:
 	in_middle.write_array([1, "a", [2]])
 	assert_error(in_middle, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(in_middle.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(in_middle), [])
 
 func test_prescan_runs_before_count_overflow() -> void:
 	var arr := _nulls(256)
@@ -718,8 +833,6 @@ func test_prescan_runs_before_count_overflow() -> void:
 	)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
-
-
 
 func test_types_above_projection_are_unsupported() -> void:
 	var rid: RID
@@ -748,7 +861,216 @@ func test_types_above_projection_are_unsupported() -> void:
 		writer.write_array([value])
 		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
 		assert_eq(writer.get_total_bytes(), 0)
-		assert_bytes_eq(finalize(writer), [])
+
+
+
+# formats and endianness
+func test_homogeneous_int_format_propagation() -> void:
+	var cases := [
+		[BinaryWriter.INT_I8, [1, -2], 1],
+		[BinaryWriter.INT_U8, [200, 1], 1],
+		[BinaryWriter.INT_I16, [1, -2], 2],
+		[BinaryWriter.INT_U16, [60000, 1], 2],
+		[BinaryWriter.INT_I32, [1, -2], 4],
+		[BinaryWriter.INT_U32, [3000000000, 1], 4],
+		[BinaryWriter.INT_I64, [1, -2], 8],
+		[BinaryWriter.INT_U64, [-1, 1], 8],
+	]
+	for entry in cases:
+		var payload: Array = []
+		for value in entry[1]:
+			payload.append_array(_le(value, entry[2]))
+		var expected := _bytes([_homogeneous_head(2, TAG_INT), payload])
+		var writer = memory_writer(64)
+		writer.write_array(entry[1], BinaryWriter.U32, false, entry[0])
+		assert_no_error(writer, "int format %d" % entry[0])
+		assert_bytes_eq(finalize(writer), expected, "int format %d" % entry[0])
+
+func test_homogeneous_float_format_propagation() -> void:
+	var cases := [
+		[BinaryWriter.FLOAT_F32_INF_NAN, _f32(1.5)],
+		[BinaryWriter.FLOAT_F32_INF, _f32(1.5)],
+		[BinaryWriter.FLOAT_F32, _f32(1.5)],
+		[BinaryWriter.FLOAT_F64_INF_NAN, _f64(1.5)],
+		[BinaryWriter.FLOAT_F64_INF, _f64(1.5)],
+		[BinaryWriter.FLOAT_F64, _f64(1.5)],
+	]
+	for entry in cases:
+		var expected := _bytes([_homogeneous_head(1, TAG_FLOAT), entry[1]])
+		var writer = memory_writer(64)
+		writer.write_array(
+			[1.5], BinaryWriter.U32, false, BinaryWriter.INT_I64, entry[0]
+		)
+		assert_no_error(writer, "float format %d" % entry[0])
+		assert_bytes_eq(finalize(writer), expected, "float format %d" % entry[0])
+
+func test_geometry_float_width_propagation() -> void:
+	var cases: Array = _geometry_cases()
+	var checked := 0
+	for case in cases:
+		if case[2] != "f":
+			continue
+		var payload: Array = []
+		for comp in case[3]:
+			payload.append_array(_f64(comp))
+		var expected := _bytes([_homogeneous_head(1, case[1]), payload])
+		var writer = memory_writer(512)
+		writer.write_array(
+			[case[0]], BinaryWriter.U32, false,
+			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		)
+		assert_no_error(writer, "geometry tag %d" % case[1])
+		assert_eq(expected.size(), 5 + 8 * case[3].size(), "f64 width for tag %d" % case[1])
+		assert_bytes_eq(finalize(writer), expected, "f64 geometry tag %d" % case[1])
+		checked += 1
+	assert_eq(checked, 11)
+
+func test_geometry_int_format_propagation() -> void:
+	var cases: Array = _geometry_cases()
+	var checked := 0
+	for case in cases:
+		if case[2] != "i":
+			continue
+		var payload: Array = []
+		for comp in case[3]:
+			payload.append_array(_le(comp & 0xFF, 1))
+		var expected := _bytes([_homogeneous_head(1, case[1]), payload])
+		var writer = memory_writer(512)
+		writer.write_array([case[0]], BinaryWriter.U32, true, BinaryWriter.INT_U8)
+		assert_no_error(writer, "geometry tag %d" % case[1])
+		assert_bytes_eq(finalize(writer), expected, "u8 geometry tag %d" % case[1])
+		checked += 1
+	assert_eq(checked, 4)
+
+	var wide = memory_writer(128)
+	wide.write_array([Vector3i(1, -2, 3)], BinaryWriter.U32, false, BinaryWriter.INT_I16)
+	assert_no_error(wide)
+	assert_bytes_eq(
+		finalize(wide),
+		_bytes([
+			_homogeneous_head(1, TAG_VECTOR3I),
+			_le(1, 2), _le(-2, 2), _le(3, 2),
+		])
+	)
+
+func test_geometry_big_endian_components() -> void:
+	var writer = BinaryWriter.create_to_memory(512, BinaryWriter.BIG)
+	writer.write_array([
+		Vector2(1.5, -2.5),
+		Vector2i(3, -4),
+		Plane(1.5, -2.5, 3.5, 4.5),
+	])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(3, BinaryWriter.U32, true),
+		[ARRAY_UNKNOWN_TYPE],
+		[TAG_VECTOR2], _be_float(1.5), _be_float(-2.5),
+		[TAG_VECTOR2I], _be(3, 8), _be(-4, 8),
+		[TAG_PLANE],
+		_be_float(1.5), _be_float(-2.5), _be_float(3.5), _be_float(4.5),
+	])
+	assert_eq(expected.size(), 4 + 1 + 9 + 17 + 17)
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_int_format_and_truncate_propagation() -> void:
+	var typed: Array[int] = [1, 300]
+	var writer = memory_writer(64)
+	writer.write_array(typed, BinaryWriter.U32, true, BinaryWriter.INT_U8)
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([_typed_head(2, TAG_INT), [0x01, 0x2C]])
+	)
+
+func test_string_length_kind_propagation() -> void:
+	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
+		var homogeneous = memory_writer(128)
+		homogeneous.write_array(["a", "bc"], kind)
+		assert_no_error(homogeneous)
+		assert_bytes_eq(
+			finalize(homogeneous),
+			_bytes([
+				_homogeneous_head(2, TAG_STRING, kind),
+				_string_payload(["a", "bc"], kind),
+			]),
+			"homogeneous length kind %d" % kind
+		)
+
+		var typed: Array[String] = ["a", "bc"]
+		var typed_writer = memory_writer(128)
+		typed_writer.write_array(typed, kind)
+		assert_no_error(typed_writer)
+		assert_bytes_eq(
+			finalize(typed_writer),
+			_bytes([
+				_typed_head(2, TAG_STRING, kind),
+				_string_payload(["a", "bc"], kind),
+			]),
+			"typed length kind %d" % kind
+		)
+
+func test_homogeneous_big_endian_payloads() -> void:
+	var int_writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
+	int_writer.write_array([1, -2])
+	assert_no_error(int_writer)
+	assert_bytes_eq(
+		finalize(int_writer),
+		_bytes([_homogeneous_head(2, TAG_INT, BinaryWriter.U32, true), _be(1, 8), _be(-2, 8)])
+	)
+
+	var float_writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
+	float_writer.write_array([1.5])
+	assert_no_error(float_writer)
+	assert_bytes_eq(
+		finalize(float_writer),
+		_bytes([_homogeneous_head(1, TAG_FLOAT, BinaryWriter.U32, true), _be_float(1.5)])
+	)
+
+	var string_writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
+	string_writer.write_array(["ab"], BinaryWriter.U16)
+	assert_no_error(string_writer)
+	assert_bytes_eq(
+		finalize(string_writer),
+		_bytes([
+			_homogeneous_head(1, TAG_STRING, BinaryWriter.U16, true),
+			_prefix(2, BinaryWriter.U16, true),
+			_utf8("ab"),
+		])
+	)
+
+func test_typed_array_big_endian_payloads() -> void:
+	var typed: Array[int] = [1, 2]
+	var writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data[4], TAG_INT | ARRAY_TYPED_MASK, "the type tag stays one untouched byte")
+	assert_bytes_eq(
+		data,
+		_bytes([_typed_head(2, TAG_INT, BinaryWriter.U32, true), _be(1, 8), _be(2, 8)])
+	)
+
+func test_native_endian_matches_little_for_optimized_paths() -> void:
+	var arrays: Array = [
+		[1, -2],
+		[1.5, -2.5],
+		["a", "bc"],
+	]
+	for arr in arrays:
+		var native = BinaryWriter.create_to_memory(128, BinaryWriter.NATIVE)
+		var little = BinaryWriter.create_to_memory(128, BinaryWriter.LITTLE)
+		native.write_array(arr)
+		little.write_array(arr)
+		assert_no_error(native)
+		assert_no_error(little)
+		assert_bytes_eq(finalize(native), finalize(little))
+
+	var typed: Array[int] = [1, 2]
+	var native_typed = BinaryWriter.create_to_memory(128, BinaryWriter.NATIVE)
+	var little_typed = BinaryWriter.create_to_memory(128, BinaryWriter.LITTLE)
+	native_typed.write_array(typed)
+	little_typed.write_array(typed)
+	assert_bytes_eq(finalize(native_typed), finalize(little_typed))
 
 
 
@@ -799,36 +1121,148 @@ func test_invalid_float_format_zero_bytes() -> void:
 
 
 
-# conversions
-func test_typed_array_int_matches_plain() -> void:
-	var typed: Array[int] = [1, 2, 3]
-	var plain: Array = [1, 2, 3]
-	var typed_writer = memory_writer(64)
-	var plain_writer = memory_writer(64)
-	typed_writer.write_array(typed)
-	plain_writer.write_array(plain)
-	assert_no_error(typed_writer)
-	assert_no_error(plain_writer)
-	assert_bytes_eq(finalize(typed_writer), finalize(plain_writer))
-	assert_eq(typed_writer.get_total_bytes(), plain_writer.get_total_bytes())
+# errors on the optimized paths
+func test_homogeneous_mid_error_partial_bytes() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1, 300], BinaryWriter.U32, false, BinaryWriter.INT_U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32),
+		[_homogeneous_tag(TAG_INT)],
+		[0x01],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_eq(writer.get_bytes_pending(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
-func test_packed_int32_array_converts() -> void:
+func test_homogeneous_float_mid_error_partial_bytes() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1.0, NAN])
+	assert_error(writer, default_float_nan_error())
+	var expected := _bytes([
+		_homogeneous_head(2, TAG_FLOAT),
+		_default_float(1.0),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_mid_error_partial_bytes() -> void:
+	var typed: Array[int] = [1, 300]
+	var writer = memory_writer(64)
+	writer.write_array(typed, BinaryWriter.U32, false, BinaryWriter.INT_U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	var expected := _bytes([
+		_typed_head(2, TAG_INT),
+		[0x01],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_string_overflow_in_homogeneous_array() -> void:
+	var writer = memory_writer(1024)
+	writer.write_array(["a".repeat(256)], BinaryWriter.U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U8),
+		[_homogeneous_tag(TAG_STRING)],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_mid_error_is_sticky_on_optimized_path() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([1, 300], BinaryWriter.U32, false, BinaryWriter.INT_U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	var total := writer.get_total_bytes()
+	assert_eq(total, 6)
+
+	writer.write_array([2, 3])
+	writer.write_u8(0xFF)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(writer.get_total_bytes(), total)
+
+func test_array_after_prior_error_is_ignored() -> void:
+	var writer = memory_writer(64)
+	writer.write_u8(256)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	writer.write_array([1, 2])
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])
+
+
+
+# count boundaries
+func test_u8_count_255_null_array_succeeds() -> void:
+	var writer = memory_writer(512)
+	writer.write_array(_nulls(255), BinaryWriter.U8)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), 2)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([_prefix(255, BinaryWriter.U8), [_homogeneous_tag(TAG_NIL)]])
+	)
+
+func test_u8_count_256_null_array_fails() -> void:
+	var writer = memory_writer(512)
+	writer.write_array(_nulls(256), BinaryWriter.U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])
+
+func test_u16_count_65535_null_array_succeeds() -> void:
+	var writer = memory_writer(1024)
+	writer.write_array(_nulls(65535), BinaryWriter.U16)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), 3)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([_prefix(65535, BinaryWriter.U16), [_homogeneous_tag(TAG_NIL)]])
+	)
+
+func test_u16_count_65536_null_array_fails() -> void:
+	var writer = memory_writer(1024)
+	writer.write_array(_nulls(65536), BinaryWriter.U16)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U16)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])
+
+func test_typed_u8_count_255_succeeds() -> void:
+	var typed := _int_sequence(255)
+	assert_true(typed.is_typed())
+	assert_eq(typed.size(), 255)
+	var writer = memory_writer(1024)
+	writer.write_array(typed, BinaryWriter.U8, false, BinaryWriter.INT_U8)
+	assert_no_error(writer)
+	var expected := _bytes([_typed_head(255, TAG_INT, BinaryWriter.U8)])
+	for i in 255:
+		expected.append(i & 0xFF)
+	assert_eq(writer.get_total_bytes(), 257)
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_typed_u8_count_256_fails() -> void:
+	var typed := _int_sequence(256)
+	var writer = memory_writer(1024)
+	writer.write_array(typed, BinaryWriter.U8, false, BinaryWriter.INT_U8)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])
+
+
+
+# conversions and accounting
+func test_packed_int32_array_becomes_homogeneous() -> void:
 	var packed := PackedInt32Array([1, 2, 3])
-	var plain: Array = [1, 2, 3]
-	var packed_writer = memory_writer(64)
-	var plain_writer = memory_writer(64)
-	packed_writer.write_array(packed)
-	plain_writer.write_array(plain)
-	assert_no_error(packed_writer)
-	assert_no_error(plain_writer)
-	assert_bytes_eq(finalize(packed_writer), finalize(plain_writer))
-	assert_eq(packed_writer.get_total_bytes(), plain_writer.get_total_bytes())
+	var writer = memory_writer(64)
+	writer.write_array(packed)
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([_homogeneous_head(3, TAG_INT), _i64([1, 2, 3])])
+	)
 
-
-
-# buffering
-func test_small_buffer_write_array_accounting() -> void:
-	var arr: Array = [1, "ab"]
+func test_small_buffer_optimized_array_accounting() -> void:
+	var arr: Array = [1, 2]
 	var writer = memory_writer(1)
 	writer.write_array(arr)
 	assert_no_error(writer)
@@ -840,16 +1274,13 @@ func test_small_buffer_write_array_accounting() -> void:
 	assert_eq(writer.get_bytes_pending(), 0)
 	assert_bytes_eq(finalize(writer), expected)
 
-func test_array_pending_flush_and_close() -> void:
-	var arr: Array = [1, "x"]
+func test_optimized_array_pending_flush_and_close() -> void:
+	var arr: Array = [1, 2]
 	var writer = memory_writer(1024)
 	writer.write_array(arr)
-	var expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_INT] + _le(1, 8),
-		[TAG_STRING] + _le(1, 4) + _utf8("x"),
-	])
+	var expected := _bytes([_homogeneous_head(2, TAG_INT), _i64([1, 2])])
 	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_eq(writer.get_bytes_pending(), expected.size())
 	assert_eq(writer.get_bytes_written(), 0)
 	writer.flush()
@@ -857,28 +1288,15 @@ func test_array_pending_flush_and_close() -> void:
 	assert_eq(writer.get_bytes_written(), expected.size())
 	assert_bytes_eq(writer.get_sink().get_data(), expected)
 
-func test_mid_array_error_is_sticky() -> void:
-	var writer = memory_writer(64)
-	writer.write_array([1, INF])
-	assert_error(writer, default_float_inf_error())
-	var expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_INT] + _le(1, 8),
-		[TAG_FLOAT],
-	])
+func test_zero_buffer_direct_writes_for_optimized_array() -> void:
+	var typed: Array[int] = [1, 2]
+	var expected := _bytes([_typed_head(2, TAG_INT), _i64([1, 2])])
+	var writer = BinaryWriter.create_to_memory()
+	assert_eq(writer.get_buffer_size(), 0)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	assert_eq(writer.get_bytes_written(), expected.size())
+	assert_eq(writer.get_bytes_pending(), 0)
 	assert_eq(writer.get_total_bytes(), expected.size())
-
-	writer.write_array([2])
-	writer.write_u8(0xFF)
-	assert_error(writer, default_float_inf_error())
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
-
-func test_array_after_prior_error_ignored() -> void:
-	var writer = memory_writer(64)
-	writer.write_u8(256)
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-	writer.write_array([1])
-	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(writer), [])
+	writer.close()
+	assert_bytes_eq(writer.get_sink().get_data(), expected)

@@ -1,5 +1,8 @@
 extends "res://tests/framework.gd"
 
+const HOMOGENEOUS_MASK := 0x40
+const ARRAY_UNKNOWN_TYPE := 39
+
 const FLOAT_METHODS := [
 	"vector2", "vector3", "vector4", "rect2", "basis",
 	"transform2d", "transform3d", "plane", "quaternion", "aabb", "projection",
@@ -527,8 +530,31 @@ func test_vector2_matches_variant_and_array() -> void:
 	var array_bytes := finalize(array)
 	assert_eq(variant_bytes[0], TYPE_VECTOR2)
 	assert_bytes_eq(variant_bytes.slice(1), direct_bytes)
-	assert_bytes_eq(array_bytes.slice(4), variant_bytes)
+
+	# homogeneous untyped array: one masked tag then untagged payload
+	assert_eq(array_bytes[4], TYPE_VECTOR2 | HOMOGENEOUS_MASK)
 	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
+
+	# opt-out keeps the per-element tag layout
+	var legacy = memory_writer(128)
+	legacy.write_array(
+		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.FLOAT_F64, false
+	)
+	assert_no_error(legacy)
+	var legacy_bytes := finalize(legacy)
+	assert_eq(legacy_bytes[4], ARRAY_UNKNOWN_TYPE)
+	assert_bytes_eq(legacy_bytes.slice(5), variant_bytes)
+	assert_bytes_eq(legacy_bytes.slice(6), direct_bytes)
+	assert_eq(legacy_bytes.size(), array_bytes.size() + 1)
+
+	var explicit_homogeneous = memory_writer(128)
+	explicit_homogeneous.write_array(
+		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		BinaryWriter.FLOAT_F64, true
+	)
+	assert_no_error(explicit_homogeneous)
+	assert_bytes_eq(finalize(explicit_homogeneous), array_bytes)
 
 func test_vector2i_matches_variant_and_array() -> void:
 	var value := Vector2i(1, 300)
@@ -552,8 +578,29 @@ func test_vector2i_matches_variant_and_array() -> void:
 	var array_bytes := finalize(array)
 	assert_eq(variant_bytes[0], TYPE_VECTOR2I)
 	assert_bytes_eq(variant_bytes.slice(1), direct_bytes)
-	assert_bytes_eq(array_bytes.slice(4), variant_bytes)
+
+	assert_eq(array_bytes[4], TYPE_VECTOR2I | HOMOGENEOUS_MASK)
 	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
+
+	var legacy = memory_writer(128)
+	legacy.write_array(
+		[value], BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
+	)
+	assert_no_error(legacy)
+	var legacy_bytes := finalize(legacy)
+	assert_eq(legacy_bytes[4], ARRAY_UNKNOWN_TYPE)
+	assert_bytes_eq(legacy_bytes.slice(5), variant_bytes)
+	assert_bytes_eq(legacy_bytes.slice(6), direct_bytes)
+	assert_eq(legacy_bytes.size(), array_bytes.size() + 1)
+
+	var explicit_homogeneous = memory_writer(128)
+	explicit_homogeneous.write_array(
+		[value], BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, true
+	)
+	assert_no_error(explicit_homogeneous)
+	assert_bytes_eq(finalize(explicit_homogeneous), array_bytes)
 
 func test_basis_matches_variant_and_array() -> void:
 	var value := _basis_from_rows(_float_components("basis"))
@@ -575,6 +622,7 @@ func test_basis_matches_variant_and_array() -> void:
 	var array_bytes := finalize(array)
 	assert_eq(variant_bytes[0], TYPE_BASIS)
 	assert_bytes_eq(variant_bytes.slice(1), direct_bytes)
+	assert_eq(array_bytes[4], TYPE_BASIS | HOMOGENEOUS_MASK)
 	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
 
 func test_supported_max_type_is_projection_and_color_is_unsupported() -> void:
@@ -590,9 +638,11 @@ func test_supported_max_type_is_projection_and_color_is_unsupported() -> void:
 	assert_no_error(array)
 	var direct_bytes := finalize(direct)
 	var variant_bytes := finalize(variant)
+	var array_bytes := finalize(array)
 	assert_eq(variant_bytes[0], TYPE_PROJECTION)
 	assert_bytes_eq(variant_bytes.slice(1), direct_bytes)
-	assert_bytes_eq(finalize(array).slice(5), direct_bytes)
+	assert_eq(array_bytes[4], TYPE_PROJECTION | HOMOGENEOUS_MASK)
+	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
 
 	var color_variant = memory_writer(128)
 	color_variant.write_variant(Color(1.0, 0.0, 0.0, 1.0))

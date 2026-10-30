@@ -1,6 +1,10 @@
 # each test suite extends this file and the runner (run_tests.gd) runs the test functions
 extends RefCounted
 
+# array type tag masks (see BinaryWriter TYPED_MASK/HOMOGENEOUS_MASK)
+const ARRAY_TYPED_MASK := 0x80
+const ARRAY_HOMOGENEOUS_MASK := 0x40
+
 var current_test: String = ""
 
 var _failures: Array[Dictionary] = []

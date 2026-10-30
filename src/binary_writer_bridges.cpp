@@ -301,12 +301,32 @@ void BinaryWriter::write_variant_bound(
   );
 }
 
+void BinaryWriter::write_variant_untagged_bound(
+  const godot::Variant& value,
+  const int64_t length_kind,
+  const bool truncate,
+  const int64_t int_format,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, int_format, float_format) == false)
+    return;
+
+  this->write_variant_untagged(
+    value,
+    static_cast<LengthKind>(length_kind),
+    truncate,
+    static_cast<IntFormat>(int_format),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
 void BinaryWriter::write_array_bound(
   const godot::Array& arr,
   const int64_t length_kind,
   const bool truncate,
   const int64_t int_format,
-  const int64_t float_format
+  const int64_t float_format,
+  const bool allow_homogeneous
 ) {
   if (this->validate_formats(length_kind, int_format, float_format) == false)
     return;
@@ -316,6 +336,7 @@ void BinaryWriter::write_array_bound(
     static_cast<LengthKind>(length_kind),
     truncate,
     static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format)
+    static_cast<FloatFormat>(float_format),
+    allow_homogeneous
   );
 }

@@ -6,8 +6,6 @@
 
 #include "enum_bindings.hpp"
 
-#define MAX_SUPPORT_VARIANT_TYPE godot::Variant::Type::PROJECTION
-
 using namespace binot;
 
 BinaryWriter::BinaryWriter(
@@ -506,20 +504,13 @@ void BinaryWriter::write_projection(
   this->write_vector4(value.columns[3], float_format);
 }
 
-void BinaryWriter::write_variant(
+void BinaryWriter::write_variant_untagged (
   const godot::Variant& value,
   const LengthKind length_kind,
   const bool truncate,
   const IntFormat int_format,
   const FloatFormat float_format
 ) {
-  if (value.get_type() > MAX_SUPPORT_VARIANT_TYPE) {
-    this->set_error(Error::UnsupportedVariantType);
-    return;
-  }
-
-  this->write_u8(value.get_type());
-
   switch (value.get_type()) {
     case godot::Variant::Type::NIL:
       break;
@@ -586,33 +577,91 @@ void BinaryWriter::write_variant(
   }
 }
 
-// TODO: optimize for typed array:
-// only write type tag once not per element and accelerate writing
-void BinaryWriter::write_array(
-  const godot::Array& arr,
+void BinaryWriter::write_variant(
+  const godot::Variant& value,
   const LengthKind length_kind,
   const bool truncate,
   const IntFormat int_format,
   const FloatFormat float_format
 ) {
+  if (is_supported_variant_type(static_cast<Type>(value.get_type())) == false) {
+    this->set_error(Error::UnsupportedVariantType);
+    return;
+  }
+
+  this->write_u8(value.get_type());
+
+  this->write_variant_untagged(value, length_kind, truncate, int_format, float_format);
+}
+
+void BinaryWriter::write_array(
+  const godot::Array& arr,
+  const LengthKind length_kind,
+  const bool truncate,
+  const IntFormat int_format,
+  const FloatFormat float_format,
+  const bool allow_homogeneous
+) {
   const size_t count = static_cast<size_t>(arr.size());
 
-  for (int i = 0; i < count; ++i) {
-    if (arr[i].get_type() > MAX_SUPPORT_VARIANT_TYPE) {
+  // because this supports typed arrays, empty arrays still need to carry
+  // a type tag or a ARRAY_UNKNOWN_TYPE tag for non-typed arrays
+  if (count == 0) {
+    this->write_length_prefix(count, length_kind);
+
+    if (arr.is_typed() == true)
+      this->write_u8(arr.get_typed_builtin() | TYPED_MASK);
+    else
+      this->write_u8(static_cast<int64_t>(Type::ARRAY_UNKNOWN_TYPE));
+
+    return;
+  }
+
+  // prescan to reject unsupported element types before writing anything
+  bool homogeneous = true;
+  const godot::Variant::Type first_type = arr[0].get_type();
+  for (size_t i = 0; i < count; ++i) {
+    const godot::Variant::Type current_type = arr[i].get_type();
+
+    if (is_supported_variant_type(static_cast<Type>(current_type)) == false) {
       this->set_error(Error::UnsupportedVariantType);
       return;
     }
+
+    if (homogeneous == true && current_type != first_type)
+      homogeneous = false;
   }
 
+  // if array is typed or homogeneous only write type once
+  const bool tag_once = arr.is_typed() == true ||
+    (allow_homogeneous == true && homogeneous == true);
+
   this->write_length_prefix(count, length_kind);
+  if (tag_once == true) {
+    const int64_t mask = arr.is_typed() == true
+      ? TYPED_MASK
+      : HOMOGENEOUS_MASK;
+
+    this->write_u8(static_cast<int64_t>(first_type) | mask);
+  }
+  else {
+    // flag so reader knows to read per element type tags
+    this->write_u8(static_cast<int64_t>(Type::ARRAY_UNKNOWN_TYPE));
+  }
   if (this->has_error() == true)
     return;
 
-  for (int i = 0; i < count && this->has_error() == false; ++i)
-    this->write_variant(arr[i], length_kind, truncate, int_format, float_format);
-  
-  if (arr.is_typed() == true) {
-    godot::UtilityFunctions::printerr("Array is typed and should be optimized!");
+  for (size_t i = 0; i < count && this->has_error() == false; ++i) {
+    if (tag_once == true) {
+      this->write_variant_untagged(
+        arr[i], length_kind, truncate, int_format, float_format
+      );
+    }
+    else {
+      this->write_variant(
+        arr[i], length_kind, truncate, int_format, float_format
+      );
+    }
   }
 }
 
@@ -909,13 +958,26 @@ void BinaryWriter::_bind_methods() {
 
   ClassDB::bind_method(
     D_METHOD(
-      "write_array", "value", "length_kind", "truncate",
+      "write_variant_untagged", "value", "length_kind", "truncate",
       "int_format", "float_format"
+    ),
+    &BinaryWriter::write_variant_untagged_bound,
+    static_cast<int64_t>(LengthKind::U64),
+    false,
+    static_cast<int64_t>(DEFAULT_INT_FORMAT),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD(
+      "write_array", "value", "length_kind", "truncate",
+      "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_array_bound,
     static_cast<int64_t>(LengthKind::U32),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
-    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
+    true
   );
 }
