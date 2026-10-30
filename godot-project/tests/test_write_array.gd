@@ -21,6 +21,28 @@ const TAG_BASIS := 17
 const TAG_TRANSFORM3D := 18
 const TAG_PROJECTION := 19
 const TAG_COLOR := 20
+const TAG_PACKED_BYTE := 29
+const TAG_PACKED_INT32 := 30
+const TAG_PACKED_INT64 := 31
+const TAG_PACKED_FLOAT32 := 32
+const TAG_PACKED_FLOAT64 := 33
+const TAG_PACKED_STRING := 34
+const TAG_PACKED_VECTOR2 := 35
+const TAG_PACKED_VECTOR3 := 36
+const TAG_PACKED_COLOR := 37
+const TAG_PACKED_VECTOR4 := 38
+
+# special tags written inside packed array payloads
+const PACKED_BYTE_PAYLOAD := 40
+const PACKED_INT32_PAYLOAD := 41
+const PACKED_INT64_PAYLOAD := 42
+const PACKED_FLOAT32_PAYLOAD := 43
+const PACKED_FLOAT64_PAYLOAD := 44
+const PACKED_STRING_PAYLOAD := 45
+const PACKED_VECTOR2_PAYLOAD := 46
+const PACKED_VECTOR3_PAYLOAD := 47
+const PACKED_COLOR_PAYLOAD := 48
+const PACKED_VECTOR4_PAYLOAD := 49
 
 # marker written for arrays whose element type is not known up front
 const ARRAY_UNKNOWN_TYPE := 39
@@ -169,6 +191,13 @@ func _geometry_default_payload(case: Array) -> Array:
 
 
 
+func _f32s(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		out.append_array(Array(PackedFloat32Array([value]).to_byte_array()))
+	return out
+
+
 # empty arrays
 func test_empty_untyped_array_writes_unknown_type_tag() -> void:
 	var writer = memory_writer(64)
@@ -212,14 +241,14 @@ func test_empty_typed_array_writes_typed_tag() -> void:
 func test_empty_typed_unsupported_array_skips_prescan() -> void:
 	# the count == 0 early return happens before the element prescan, so the
 	# element type of an empty array is never inspected and no error is raised
-	var empty: Array[Color] = []
+	var empty: Array[StringName] = []
 	assert_true(empty.is_typed())
 	var writer = memory_writer(64)
 	writer.write_array(empty)
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), 5)
 	assert_bytes_eq(
-		finalize(writer), [0x00, 0x00, 0x00, 0x00, _typed_tag(TAG_COLOR)]
+		finalize(writer), [0x00, 0x00, 0x00, 0x00, _typed_tag(21)]
 	)
 
 
@@ -269,6 +298,17 @@ func test_empty_typed_array_all_supported_builtins() -> void:
 	var bases: Array[Basis] = []
 	var transform3ds: Array[Transform3D] = []
 	var projections: Array[Projection] = []
+	var colors: Array[Color] = []
+	var packed_bytes: Array[PackedByteArray] = []
+	var packed_int32s: Array[PackedInt32Array] = []
+	var packed_int64s: Array[PackedInt64Array] = []
+	var packed_float32s: Array[PackedFloat32Array] = []
+	var packed_float64s: Array[PackedFloat64Array] = []
+	var packed_strings: Array[PackedStringArray] = []
+	var packed_vector2s: Array[PackedVector2Array] = []
+	var packed_vector3s: Array[PackedVector3Array] = []
+	var packed_vector4s: Array[PackedVector4Array] = []
+	var packed_colors: Array[PackedColorArray] = []
 	var cases := [
 		[bools, TAG_BOOL], [ints, TAG_INT], [floats, TAG_FLOAT],
 		[strings, TAG_STRING], [vector2s, TAG_VECTOR2],
@@ -279,6 +319,16 @@ func test_empty_typed_array_all_supported_builtins() -> void:
 		[planes, TAG_PLANE], [quaternions, TAG_QUATERNION],
 		[aabbs, TAG_AABB], [bases, TAG_BASIS],
 		[transform3ds, TAG_TRANSFORM3D], [projections, TAG_PROJECTION],
+		[colors, TAG_COLOR],
+		[packed_bytes, TAG_PACKED_BYTE], [packed_int32s, TAG_PACKED_INT32],
+		[packed_int64s, TAG_PACKED_INT64],
+		[packed_float32s, TAG_PACKED_FLOAT32],
+		[packed_float64s, TAG_PACKED_FLOAT64],
+		[packed_strings, TAG_PACKED_STRING],
+		[packed_vector2s, TAG_PACKED_VECTOR2],
+		[packed_vector3s, TAG_PACKED_VECTOR3],
+		[packed_vector4s, TAG_PACKED_VECTOR4],
+		[packed_colors, TAG_PACKED_COLOR],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
@@ -293,14 +343,12 @@ func test_empty_typed_array_all_supported_builtins() -> void:
 func test_empty_typed_unsupported_builtins_write_masked_tag() -> void:
 	# the count == 0 early return skips the element prescan, so unsupported
 	# element types still get a typed tag and no error
-	var colors: Array[Color] = []
 	var string_names: Array[StringName] = []
 	var dictionaries: Array[Dictionary] = []
 	var arrays: Array[Array] = []
 	var objects: Array[Object] = []
 	var cases := [
-		[colors, 20], [string_names, 21], [dictionaries, 27],
-		[arrays, 28], [objects, 24],
+		[string_names, 21], [dictionaries, 27], [arrays, 28], [objects, 24],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
@@ -787,9 +835,9 @@ func test_allow_homogeneous_false_leaves_mixed_array_unchanged() -> void:
 
 
 # unsupported elements
-func test_unsupported_color_element_writes_nothing() -> void:
+func test_unsupported_string_name_element_writes_nothing() -> void:
 	var writer = memory_writer(128)
-	writer.write_array([1, Color(1, 0, 0)])
+	writer.write_array([1, StringName("name")])
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_bytes_pending(), 0)
@@ -803,13 +851,20 @@ func test_unsupported_dictionary_element_writes_nothing() -> void:
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
 
-func test_typed_color_array_is_unsupported() -> void:
-	var colors: Array[Color] = [Color(1, 0, 0), Color()]
+func test_typed_color_array_writes_typed_tag() -> void:
+	var colors: Array[Color] = [Color(1, 0, 0, 1), Color(0, 1, 0, 1)]
 	var writer = memory_writer(128)
 	writer.write_array(colors)
-	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(writer), [])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_typed_tag(TAG_COLOR)],
+		[0x00, 0x00, 0x80, 0x3F], [0x00, 0x00, 0x00, 0x00],
+		[0x00, 0x00, 0x00, 0x00], [0x00, 0x00, 0x80, 0x3F],
+		[0x00, 0x00, 0x00, 0x00], [0x00, 0x00, 0x80, 0x3F],
+		[0x00, 0x00, 0x00, 0x00], [0x00, 0x00, 0x80, 0x3F],
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
 
 func test_nested_array_is_unsupported() -> void:
 	var writer = memory_writer(128)
@@ -824,7 +879,7 @@ func test_nested_array_is_unsupported() -> void:
 
 func test_prescan_runs_before_count_overflow() -> void:
 	var arr := _nulls(256)
-	arr[255] = Color(1, 0, 0)
+	arr[255] = StringName("name")
 	var writer = memory_writer(512)
 	writer.write_array(arr, BinaryWriter.U8)
 	assert_error(
@@ -839,7 +894,6 @@ func test_types_above_projection_are_unsupported() -> void:
 	var signal_value: Signal
 	var callable: Callable
 	var values: Array = [
-		Color(1, 0, 0),
 		StringName("name"),
 		NodePath("a/b"),
 		rid,
@@ -848,19 +902,151 @@ func test_types_above_projection_are_unsupported() -> void:
 		signal_value,
 		Dictionary(),
 		[],
-		PackedByteArray([1]),
-		PackedInt32Array([1]),
-		PackedFloat64Array([1.0]),
-		PackedStringArray(["a"]),
-		PackedVector3Array([Vector3()]),
 	]
-	assert_eq(values.size(), 14)
+	assert_eq(values.size(), 8)
 	for value in values:
 		assert_true(typeof(value) > TAG_PROJECTION, "type id %d" % typeof(value))
 		var writer = memory_writer(128)
 		writer.write_array([value])
 		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
 		assert_eq(writer.get_total_bytes(), 0)
+
+
+
+# color and packed elements
+func test_homogeneous_color_array() -> void:
+	var writer = memory_writer(128)
+	writer.write_array([Color(1.0, 0.5, 0.25, 1.0), Color(0.0, 1.0, 0.0, 1.0)])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(2, BinaryWriter.U32), [_homogeneous_tag(TAG_COLOR)],
+		_f32s([1.0, 0.5, 0.25, 1.0]), _f32s([0.0, 1.0, 0.0, 1.0]),
+	])
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_homogeneous_packed_arrays_default() -> void:
+	var cases := [
+		[
+			PackedByteArray([0, 1, 255]), TAG_PACKED_BYTE, PACKED_BYTE_PAYLOAD,
+			[0, 1, 255], 3,
+		],
+		[
+			PackedInt32Array([1, -2]), TAG_PACKED_INT32, PACKED_INT32_PAYLOAD,
+			Array(PackedInt32Array([1, -2]).to_byte_array()), 2,
+		],
+		[
+			PackedInt64Array([1, -2]), TAG_PACKED_INT64, PACKED_INT64_PAYLOAD,
+			Array(PackedInt64Array([1, -2]).to_byte_array()), 2,
+		],
+		[
+			PackedFloat32Array([1.5, -2.5]), TAG_PACKED_FLOAT32,
+			PACKED_FLOAT32_PAYLOAD,
+			Array(PackedFloat32Array([1.5, -2.5]).to_byte_array()), 2,
+		],
+		[
+			PackedFloat64Array([1.5, -2.5]), TAG_PACKED_FLOAT64,
+			PACKED_FLOAT64_PAYLOAD,
+			Array(PackedFloat64Array([1.5, -2.5]).to_byte_array()), 2,
+		],
+		[
+			PackedVector2Array([Vector2(1, 2)]), TAG_PACKED_VECTOR2,
+			PACKED_VECTOR2_PAYLOAD,
+			Array(PackedVector2Array([Vector2(1, 2)]).to_byte_array()), 1,
+		],
+		[
+			PackedVector3Array([Vector3(1, 2, 3)]), TAG_PACKED_VECTOR3,
+			PACKED_VECTOR3_PAYLOAD,
+			Array(PackedVector3Array([Vector3(1, 2, 3)]).to_byte_array()), 1,
+		],
+		[
+			PackedVector4Array([Vector4(1, 2, 3, 4)]), TAG_PACKED_VECTOR4,
+			PACKED_VECTOR4_PAYLOAD,
+			Array(PackedVector4Array([Vector4(1, 2, 3, 4)]).to_byte_array()), 1,
+		],
+		[
+			PackedColorArray([Color(1, 0, 0, 1)]), TAG_PACKED_COLOR,
+			PACKED_COLOR_PAYLOAD,
+			Array(PackedColorArray([Color(1, 0, 0, 1)]).to_byte_array()), 1,
+		],
+	]
+	for case in cases:
+		var writer = memory_writer(256)
+		writer.write_array([case[0]])
+		assert_no_error(writer, "packed tag %d" % case[1])
+		var expected := _bytes([
+			_prefix(1, BinaryWriter.U32), [_homogeneous_tag(case[1])],
+			_prefix(case[4], BinaryWriter.U32), [case[2]], case[3],
+		])
+		assert_bytes_eq(finalize(writer), expected, "packed tag %d" % case[1])
+
+	var strings = memory_writer(256)
+	strings.write_array([PackedStringArray(["a", "bc"])])
+	assert_no_error(strings)
+	assert_bytes_eq(
+		finalize(strings),
+		_bytes([
+			_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_PACKED_STRING)],
+			_prefix(2, BinaryWriter.U32), [PACKED_STRING_PAYLOAD],
+			_string_payload(["a", "bc"], BinaryWriter.U32),
+		])
+	)
+
+func test_typed_packed_array_writes_typed_tag() -> void:
+	var typed: Array[PackedByteArray] = [PackedByteArray([1, 2])]
+	assert_true(typed.is_typed())
+	var writer = memory_writer(64)
+	writer.write_array(typed)
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		_bytes([
+			_prefix(1, BinaryWriter.U32), [_typed_tag(TAG_PACKED_BYTE)],
+			_prefix(2, BinaryWriter.U32), [PACKED_BYTE_PAYLOAD], [1, 2],
+		])
+	)
+
+func test_mixed_array_with_color_and_packed_elements() -> void:
+	var writer = memory_writer(256)
+	writer.write_array(
+		[1, Color(1.0, 0.5, 0.25, 1.0), PackedByteArray([9]),
+			PackedInt64Array([-2])],
+		BinaryWriter.U16
+	)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(4, BinaryWriter.U16), [ARRAY_UNKNOWN_TYPE],
+		[TAG_INT] + _le(1, 8),
+		[TAG_COLOR] + _f32s([1.0, 0.5, 0.25, 1.0]),
+		[TAG_PACKED_BYTE] + _prefix(1, BinaryWriter.U16) +
+			[PACKED_BYTE_PAYLOAD] + [9],
+		[TAG_PACKED_INT64] + _prefix(1, BinaryWriter.U16) +
+			[PACKED_INT64_PAYLOAD] +
+			Array(PackedInt64Array([-2]).to_byte_array()),
+	])
+	assert_eq(writer.get_total_bytes(), expected.size())
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_packed_array_length_kind_propagation() -> void:
+	var writer = memory_writer(64)
+	writer.write_array([PackedByteArray([1, 2])], BinaryWriter.U8)
+	assert_no_error(writer)
+	assert_bytes_eq(
+		finalize(writer),
+		[0x01, _homogeneous_tag(TAG_PACKED_BYTE), 0x02,
+			PACKED_BYTE_PAYLOAD, 0x01, 0x02]
+	)
+
+func test_packed_array_big_endian_prefix_only() -> void:
+	var writer = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
+	writer.write_array([PackedInt32Array([1, -2])], BinaryWriter.U16)
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U16, true),
+		[_homogeneous_tag(TAG_PACKED_INT32)],
+		_prefix(2, BinaryWriter.U16, true), [PACKED_INT32_PAYLOAD],
+		Array(PackedInt32Array([1, -2]).to_byte_array()),
+	])
+	assert_bytes_eq(finalize(writer), expected)
 
 
 
@@ -1085,7 +1271,7 @@ func test_invalid_length_kind_zero_bytes() -> void:
 
 	# format validation runs before the element prescan
 	var prescan = memory_writer(64)
-	prescan.write_array([Color()], 9)
+	prescan.write_array([StringName()], 9)
 	assert_error(prescan, BinaryWriter.UNKNOWN_LENGTH_KIND)
 	assert_eq(prescan.get_total_bytes(), 0)
 
@@ -1098,7 +1284,7 @@ func test_invalid_int_format_zero_bytes() -> void:
 		assert_bytes_eq(finalize(writer), [])
 
 	var prescan = memory_writer(64)
-	prescan.write_array([Color()], BinaryWriter.U32, false, 8)
+	prescan.write_array([StringName()], BinaryWriter.U32, false, 8)
 	assert_error(prescan, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)
 
@@ -1114,7 +1300,7 @@ func test_invalid_float_format_zero_bytes() -> void:
 
 	var prescan = memory_writer(64)
 	prescan.write_array(
-		[Color()], BinaryWriter.U32, false, BinaryWriter.INT_I64, 6
+		[StringName()], BinaryWriter.U32, false, BinaryWriter.INT_I64, 6
 	)
 	assert_error(prescan, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)

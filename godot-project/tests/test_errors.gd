@@ -390,7 +390,7 @@ func _cause_error(writer, case_name: String) -> void:
 		"length": writer.write_string_utf8("x", 9)
 		"int_format": writer.write_int(1, false, 9)
 		"float_format": writer.write_float(1.5, 9)
-		"variant_type": writer.write_variant(Color(1, 0, 0))
+		"variant_type": writer.write_variant(StringName("x"))
 		_:
 			fail("unknown error case %s" % case_name)
 
@@ -433,12 +433,12 @@ func test_new_format_and_variant_errors() -> void:
 
 	# unsupported variant types are rejected before the type tag is written
 	var variant_writer = memory_writer()
-	variant_writer.write_variant(Color(1, 0, 0))
+	variant_writer.write_variant(StringName("x"))
 	assert_error(variant_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(variant_writer.get_total_bytes(), 0)
 
 	var array_writer = memory_writer()
-	array_writer.write_array([1, Color(1, 0, 0)], BinaryWriter.U8)
+	array_writer.write_array([1, StringName("x")], BinaryWriter.U8)
 	assert_error(array_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(array_writer.get_total_bytes(), 0)
 

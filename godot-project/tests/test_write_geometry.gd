@@ -625,7 +625,11 @@ func test_basis_matches_variant_and_array() -> void:
 	assert_eq(array_bytes[4], TYPE_BASIS | HOMOGENEOUS_MASK)
 	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
 
-func test_supported_max_type_is_projection_and_color_is_unsupported() -> void:
+func test_projection_is_max_math_type_and_color_is_supported() -> void:
+	# projection is still the highest numeric math type
+	assert_eq(TYPE_PROJECTION, 19)
+	assert_eq(TYPE_COLOR, TYPE_PROJECTION + 1)
+
 	var value = _float_object("projection")
 	var direct = memory_writer(256)
 	direct.write_projection(value)
@@ -644,16 +648,40 @@ func test_supported_max_type_is_projection_and_color_is_unsupported() -> void:
 	assert_eq(array_bytes[4], TYPE_PROJECTION | HOMOGENEOUS_MASK)
 	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
 
+	# color is supported now: tag 20 then four raw f32 components
+	var color := Color(0.25, 0.5, 0.75, 1.0)
 	var color_variant = memory_writer(128)
-	color_variant.write_variant(Color(1.0, 0.0, 0.0, 1.0))
-	assert_error(color_variant, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(color_variant.get_total_bytes(), 0)
+	color_variant.write_variant(color)
+	assert_no_error(color_variant)
+	var color_bytes := finalize(color_variant)
+	assert_eq(color_bytes[0], TYPE_COLOR)
+	assert_bytes_eq(
+		color_bytes.slice(1),
+		_bytes([_f32(0.25), _f32(0.5), _f32(0.75), _f32(1.0)])
+	)
 
+	# a homogeneous color array carries one masked tag and an untagged payload
 	var color_array = memory_writer(128)
-	color_array.write_array([Color(1.0, 0.0, 0.0, 1.0)])
-	assert_error(color_array, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
-	assert_eq(color_array.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(color_array), [])
+	color_array.write_array([color])
+	assert_no_error(color_array)
+	var color_array_bytes := finalize(color_array)
+	assert_eq(color_array_bytes[4], TYPE_COLOR | HOMOGENEOUS_MASK)
+	assert_bytes_eq(color_array_bytes.slice(5), color_bytes.slice(1))
+
+	# true unsupported types still fail before writing anything
+	assert_eq(TYPE_STRING_NAME, TYPE_COLOR + 1)
+	for unsupported in [StringName("x"), NodePath("a/b"), {"k": 1}]:
+		var unsupported_variant = memory_writer(128)
+		unsupported_variant.write_variant(unsupported)
+		assert_error(unsupported_variant, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+		assert_eq(unsupported_variant.get_total_bytes(), 0)
+		assert_bytes_eq(finalize(unsupported_variant), [])
+
+	var unsupported_array = memory_writer(128)
+	unsupported_array.write_array([1, StringName("x")])
+	assert_error(unsupported_array, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
+	assert_eq(unsupported_array.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(unsupported_array), [])
 
 
 

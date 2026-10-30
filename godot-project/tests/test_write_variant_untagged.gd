@@ -1,5 +1,19 @@
 extends "res://tests/framework.gd"
 
+# special untagged tags for the packed arrays (BinaryWriter::Type 40..49)
+const PACKED_BYTE_TAG := 40
+const PACKED_INT32_TAG := 41
+const PACKED_INT64_TAG := 42
+const PACKED_FLOAT32_TAG := 43
+const PACKED_FLOAT64_TAG := 44
+const PACKED_STRING_TAG := 45
+const PACKED_VECTOR2_TAG := 46
+const PACKED_VECTOR3_TAG := 47
+const PACKED_COLOR_TAG := 48
+const PACKED_VECTOR4_TAG := 49
+
+
+
 # helpers
 func _variant_writer(buffer_size: int = 64, endian: int = 0):
 	return memory_writer(buffer_size, endian)
@@ -29,6 +43,60 @@ func _default_floats_be(values: Array) -> Array:
 
 func _i64(value: int) -> Array:
 	return Array(PackedInt64Array([value]).to_byte_array())
+
+func _le(value: int, width: int) -> Array:
+	var out: Array = []
+	for i in width:
+		out.append((value >> (8 * i)) & 0xFF)
+	return out
+
+func _be(value: int, width: int) -> Array:
+	var out := _le(value, width)
+	out.reverse()
+	return out
+
+func _prefix(count: int, kind: int, endian: int = 0) -> Array:
+	var width := 0
+	match kind:
+		BinaryWriter.U8: width = 1
+		BinaryWriter.U16: width = 2
+		BinaryWriter.U32: width = 4
+		BinaryWriter.U64: width = 8
+	if endian == BinaryWriter.BIG:
+		return _be(count, width)
+	return _le(count, width)
+
+func _f32_values(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		out.append_array(_f32(value))
+	return out
+
+func _f32_values_be(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		var bytes: Array = _f32(value)
+		bytes.reverse()
+		out.append_array(bytes)
+	return out
+
+# expected untagged bytes for a packed array: count prefix + special tag + payload
+# raw numeric/vector/color payloads are host-order copies, string arrays use the
+# same length kind for their inner prefixes
+func _packed_expected(value, tag: int, kind: int = BinaryWriter.U64, endian: int = 0) -> Array:
+	var count: int = value.size()
+	var out: Array = _prefix(count, kind, endian)
+	out.append(tag)
+	if typeof(value) == TYPE_PACKED_STRING_ARRAY:
+		for text in value:
+			var utf8: PackedByteArray = text.to_utf8_buffer()
+			out.append_array(_prefix(utf8.size(), kind, endian))
+			out.append_array(utf8)
+	elif typeof(value) == TYPE_PACKED_BYTE_ARRAY:
+		out.append_array(Array(value))
+	else:
+		out.append_array(Array(value.to_byte_array()))
+	return out
 
 func _untagged_bytes(value, endian: int = 0) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
@@ -442,6 +510,382 @@ func test_big_endian_geometry_payloads() -> void:
 
 
 
+# color payload
+func test_color_payload_bytes() -> void:
+	var expected := _f32_values([1.0, 0.5, 0.25, 1.0])
+	assert_eq(expected.size(), 16)
+	assert_bytes_eq(_untagged_bytes(Color(1.0, 0.5, 0.25, 1.0)), expected)
+
+	# write_color always emits f32, so the float format argument is ignored
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			Color(1.0, 0.5, 0.25, 1.0), BinaryWriter.U64, false,
+			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		),
+		expected
+	)
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			Color(1.0, 0.5, 0.25, 1.0), BinaryWriter.U64, false,
+			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32_INF_NAN
+		),
+		expected
+	)
+
+func test_color_big_endian_swaps_components() -> void:
+	# color is written through write_f32, so BIG swaps each component
+	assert_bytes_eq(
+		_untagged_bytes(Color(1.0, 0.5, 0.25, 1.0), BinaryWriter.BIG),
+		_f32_values_be([1.0, 0.5, 0.25, 1.0])
+	)
+
+func test_color_special_components_use_plain_f32_checks() -> void:
+	var inf_writer = _variant_writer()
+	inf_writer.write_variant_untagged(Color(INF, 0.0, 0.0, 1.0))
+	assert_error(inf_writer, BinaryWriter.F32_INF)
+	assert_eq(inf_writer.get_total_bytes(), 0)
+
+	var nan_writer = _variant_writer()
+	nan_writer.write_variant_untagged(Color(1.0, NAN, 0.0, 1.0))
+	assert_error(nan_writer, BinaryWriter.F32_NAN)
+	assert_eq(nan_writer.get_total_bytes(), 4) # r written before g fails
+	nan_writer.close()
+	assert_bytes_eq(nan_writer.get_sink().get_data(), _f32(1.0))
+
+
+
+# packed array payloads
+func test_packed_byte_array_bytes() -> void:
+	var value := PackedByteArray([0x00, 0x01, 0xFE, 0xFF])
+	var raw: Array = Array(value)
+	var expected: Array = _prefix(4, BinaryWriter.U64) + [PACKED_BYTE_TAG] + raw
+	assert_eq(raw.size(), 4)
+	assert_bytes_eq(_untagged_bytes(value), expected)
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U8, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		_prefix(4, BinaryWriter.U8) + [PACKED_BYTE_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U16, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		_prefix(4, BinaryWriter.U16) + [PACKED_BYTE_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedByteArray()),
+		_prefix(0, BinaryWriter.U64) + [PACKED_BYTE_TAG]
+	)
+
+func test_packed_int32_array_bytes() -> void:
+	var min32 := -2147483647 - 1
+	var value := PackedInt32Array([1, -2, min32, 2147483647])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 16)
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(4, BinaryWriter.U64) + [PACKED_INT32_TAG] + raw
+	)
+	# negative values are raw two's complement bytes
+	assert_bytes_eq(
+		_untagged_bytes(PackedInt32Array([-1])),
+		_prefix(1, BinaryWriter.U64) + [PACKED_INT32_TAG] + [0xFF, 0xFF, 0xFF, 0xFF]
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedInt32Array([min32])),
+		_prefix(1, BinaryWriter.U64) + [PACKED_INT32_TAG] + [0x00, 0x00, 0x00, 0x80]
+	)
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U16, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		_prefix(4, BinaryWriter.U16) + [PACKED_INT32_TAG] + raw
+	)
+
+func test_packed_int64_array_bytes() -> void:
+	var value := PackedInt64Array([1, -1, 0x0102030405060708])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 24)
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(3, BinaryWriter.U64) + [PACKED_INT64_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedInt64Array([-1])),
+		_prefix(1, BinaryWriter.U64) + [PACKED_INT64_TAG] +
+		[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+	)
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U8, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		_prefix(3, BinaryWriter.U8) + [PACKED_INT64_TAG] + raw
+	)
+
+func test_packed_float32_array_bytes() -> void:
+	var value := PackedFloat32Array([1.5, -2.5])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 8)
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedFloat32Array([1.5])),
+		_prefix(1, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] + [0x00, 0x00, 0xC0, 0x3F]
+	)
+	# raw payload skips the float checks, so NaN/Inf are stored as-is
+	assert_bytes_eq(
+		_untagged_bytes(PackedFloat32Array([NAN, INF])),
+		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] +
+		Array(PackedFloat32Array([NAN, INF]).to_byte_array())
+	)
+
+func test_packed_float64_array_bytes() -> void:
+	var value := PackedFloat64Array([1.5, -2.5])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 16)
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT64_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedFloat64Array([1.5])),
+		_prefix(1, BinaryWriter.U64) + [PACKED_FLOAT64_TAG] +
+		[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]
+	)
+
+func test_packed_string_array_bytes() -> void:
+	var value := PackedStringArray(["a", "bc", "é"])
+	var expected: Array = _prefix(3, BinaryWriter.U64)
+	expected.append(PACKED_STRING_TAG)
+	for text in value:
+		var utf8 := text.to_utf8_buffer()
+		expected.append_array(_prefix(utf8.size(), BinaryWriter.U64))
+		expected.append_array(utf8)
+	assert_bytes_eq(_untagged_bytes(value), expected)
+
+	# the outer count and the inner string prefixes both use the length kind
+	for kind in [BinaryWriter.U8, BinaryWriter.U16]:
+		assert_bytes_eq(
+			_untagged_bytes_custom(
+				value, kind, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT
+			),
+			_packed_expected(value, PACKED_STRING_TAG, kind),
+			"length kind %d" % kind
+		)
+	assert_bytes_eq(
+		_untagged_bytes(value, BinaryWriter.BIG),
+		_packed_expected(value, PACKED_STRING_TAG, BinaryWriter.U64, BinaryWriter.BIG)
+	)
+	assert_bytes_eq(
+		_untagged_bytes(PackedStringArray()),
+		_prefix(0, BinaryWriter.U64) + [PACKED_STRING_TAG]
+	)
+
+func test_packed_vector2_array_bytes() -> void:
+	var value := PackedVector2Array([Vector2(1.5, -2.5), Vector2(3.5, 4.5)])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 2 * 2 * default_float_width())
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(2, BinaryWriter.U64) + [PACKED_VECTOR2_TAG] + raw
+	)
+	# float_format is validated but the raw real_t payload is not converted
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.FLOAT_F64
+		),
+		_prefix(2, BinaryWriter.U64) + [PACKED_VECTOR2_TAG] + raw
+	)
+	# BIG swaps the prefix only, the raw copy keeps host order
+	assert_bytes_eq(
+		_untagged_bytes(value, BinaryWriter.BIG),
+		_prefix(2, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR2_TAG] + raw
+	)
+
+func test_packed_vector3_array_bytes() -> void:
+	var value := PackedVector3Array([Vector3(1.5, -2.5, 3.5)])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 3 * default_float_width())
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR3_TAG] + raw
+	)
+	# float_format is validated but the raw real_t payload is not converted
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.FLOAT_F64
+		),
+		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR3_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(value, BinaryWriter.BIG),
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR3_TAG] + raw
+	)
+
+func test_packed_vector4_array_bytes() -> void:
+	var value := PackedVector4Array([Vector4(1.5, -2.5, 3.5, -4.5)])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 4 * default_float_width())
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR4_TAG] + raw
+	)
+	# float_format is validated but the raw real_t payload is not converted
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.FLOAT_F64
+		),
+		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR4_TAG] + raw
+	)
+	assert_bytes_eq(
+		_untagged_bytes(value, BinaryWriter.BIG),
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR4_TAG] + raw
+	)
+
+func test_packed_color_array_bytes() -> void:
+	var value := PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)])
+	var raw: Array = Array(value.to_byte_array())
+	assert_eq(raw.size(), 16)
+	assert_bytes_eq(
+		_untagged_bytes(value),
+		_prefix(1, BinaryWriter.U64) + [PACKED_COLOR_TAG] + raw
+	)
+	# float_format is validated but the raw float payload is not converted
+	assert_bytes_eq(
+		_untagged_bytes_custom(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.FLOAT_F64
+		),
+		_prefix(1, BinaryWriter.U64) + [PACKED_COLOR_TAG] + raw
+	)
+	# BIG swaps the prefix only, the raw copy keeps host order
+	assert_bytes_eq(
+		_untagged_bytes(value, BinaryWriter.BIG),
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_COLOR_TAG] + raw
+	)
+
+func test_packed_arrays_empty_all_types() -> void:
+	var cases := [
+		[PackedByteArray(), PACKED_BYTE_TAG],
+		[PackedInt32Array(), PACKED_INT32_TAG],
+		[PackedInt64Array(), PACKED_INT64_TAG],
+		[PackedFloat32Array(), PACKED_FLOAT32_TAG],
+		[PackedFloat64Array(), PACKED_FLOAT64_TAG],
+		[PackedStringArray(), PACKED_STRING_TAG],
+		[PackedVector2Array(), PACKED_VECTOR2_TAG],
+		[PackedVector3Array(), PACKED_VECTOR3_TAG],
+		[PackedVector4Array(), PACKED_VECTOR4_TAG],
+		[PackedColorArray(), PACKED_COLOR_TAG],
+	]
+	assert_eq(cases.size(), 10)
+	for case in cases:
+		assert_bytes_eq(
+			_untagged_bytes(case[0]),
+			_prefix(0, BinaryWriter.U64) + [case[1]],
+			"empty packed tag %d" % case[1]
+		)
+		assert_bytes_eq(
+			_untagged_bytes_custom(
+				case[0], BinaryWriter.U8, false, BinaryWriter.INT_I64,
+				BinaryWriter.DEFAULT_FLOAT_FORMAT
+			),
+			[0x00, case[1]],
+			"empty packed tag %d u8 prefix" % case[1]
+		)
+
+func test_packed_array_length_kind_propagation() -> void:
+	var cases := [
+		[PackedByteArray([0, 1, 255]), PACKED_BYTE_TAG],
+		[PackedInt32Array([1, -2]), PACKED_INT32_TAG],
+		[PackedInt64Array([1, -1]), PACKED_INT64_TAG],
+		[PackedFloat32Array([1.5, -2.5]), PACKED_FLOAT32_TAG],
+		[PackedFloat64Array([1.5, -2.5]), PACKED_FLOAT64_TAG],
+		[PackedStringArray(["a", "é"]), PACKED_STRING_TAG],
+		[PackedVector2Array([Vector2(1.5, -2.5)]), PACKED_VECTOR2_TAG],
+		[PackedVector3Array([Vector3(1, 2, 3)]), PACKED_VECTOR3_TAG],
+		[PackedVector4Array([Vector4(1, 2, 3, 4)]), PACKED_VECTOR4_TAG],
+		[PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]), PACKED_COLOR_TAG],
+	]
+	assert_eq(cases.size(), 10)
+	for case in cases:
+		for kind in [
+			BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64
+		]:
+			assert_bytes_eq(
+				_untagged_bytes_custom(
+					case[0], kind, false, BinaryWriter.INT_I64,
+					BinaryWriter.DEFAULT_FLOAT_FORMAT
+				),
+				_packed_expected(case[0], case[1], kind),
+				"tag %d kind %d" % [case[1], kind]
+			)
+		# big endian prefixes swap, raw payload bytes stay host order
+		assert_bytes_eq(
+			_untagged_bytes(case[0], BinaryWriter.BIG),
+			_packed_expected(case[0], case[1], BinaryWriter.U64, BinaryWriter.BIG),
+			"tag %d big endian" % case[1]
+		)
+
+func test_packed_array_invalid_formats_rejected() -> void:
+	var value := PackedByteArray([0, 1])
+	for bad in [4, -1]:
+		var writer = _variant_writer()
+		writer.write_variant_untagged(value, bad)
+		assert_error(writer, BinaryWriter.UNKNOWN_LENGTH_KIND, "length kind %d" % bad)
+		assert_eq(writer.get_total_bytes(), 0)
+
+	var int_writer = _variant_writer()
+	int_writer.write_variant_untagged(value, BinaryWriter.U64, false, 8)
+	assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
+	assert_eq(int_writer.get_total_bytes(), 0)
+
+	# float_format is validated even though the raw payload is not converted
+	var float_writer = _variant_writer()
+	float_writer.write_variant_untagged(
+		value, BinaryWriter.U64, false, BinaryWriter.INT_I64, 6
+	)
+	assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
+	assert_eq(float_writer.get_total_bytes(), 0)
+
+	var color_writer = _variant_writer()
+	color_writer.write_variant_untagged(
+		Color(1.0, 0.5, 0.25, 1.0), BinaryWriter.U64, false, BinaryWriter.INT_I64, 6
+	)
+	assert_error(color_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
+	assert_eq(color_writer.get_total_bytes(), 0)
+
+func test_packed_array_prefix_overflow_errors() -> void:
+	# outer count does not fit the u8 prefix -> nothing written
+	var big_count := PackedByteArray()
+	big_count.resize(256)
+	var overflow_writer = _variant_writer()
+	overflow_writer.write_variant_untagged(big_count, BinaryWriter.U8)
+	assert_error(overflow_writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(overflow_writer.get_total_bytes(), 0)
+
+	# inner string prefix overflow leaves the bytes written before the failure
+	var strings := PackedStringArray(["a", "a".repeat(256)])
+	var string_writer = _variant_writer()
+	string_writer.write_variant_untagged(strings, BinaryWriter.U8)
+	assert_error(string_writer, BinaryWriter.OUT_OF_RANGE_U8)
+	var expected: Array = [0x02, PACKED_STRING_TAG, 0x01, 0x61]
+	assert_eq(string_writer.get_total_bytes(), expected.size())
+	string_writer.close()
+	assert_bytes_eq(string_writer.get_sink().get_data(), expected)
+
+
+
 # tag comparisons
 func test_write_variant_equals_tag_plus_untagged() -> void:
 	var values := [
@@ -461,8 +905,19 @@ func test_write_variant_equals_tag_plus_untagged() -> void:
 		Basis(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5), Vector3(7.5, 8.5, 9.5)),
 		Transform3D(),
 		Projection(),
+		Color(1.0, 0.5, 0.25, 1.0),
+		PackedByteArray([0, 1, 255]),
+		PackedInt32Array([1, -2]),
+		PackedInt64Array([1, -1]),
+		PackedFloat32Array([1.5, -2.5]),
+		PackedFloat64Array([1.5, -2.5]),
+		PackedStringArray(["a", "é"]),
+		PackedVector2Array([Vector2(1.5, -2.5)]),
+		PackedVector3Array([Vector3(1, 2, 3)]),
+		PackedVector4Array([Vector4(1, 2, 3, 4)]),
+		PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]),
 	]
-	assert_eq(values.size(), 26)
+	assert_eq(values.size(), 37)
 	for value in values:
 		var tagged := _tagged_bytes(value)
 		var untagged := _untagged_bytes(value)
@@ -499,6 +954,70 @@ func test_tag_plus_untagged_with_explicit_options() -> void:
 		Quaternion(1.5, 2.5, 3.5, 4.5), BinaryWriter.U8, false, BinaryWriter.INT_U16,
 		BinaryWriter.FLOAT_F64, BinaryWriter.LITTLE
 	)
+	_assert_tag_plus_untagged(
+		Color(1.0, 0.5, 0.25, 1.0), BinaryWriter.U64, false, BinaryWriter.INT_I64,
+		BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedStringArray(["a", "bc"]), BinaryWriter.U8, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedByteArray([0, 255]), BinaryWriter.U16, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedInt32Array([1, -2]), BinaryWriter.U16, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedFloat32Array([1.5, -2.5]), BinaryWriter.U8, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.LITTLE
+	)
+	_assert_tag_plus_untagged(
+		PackedFloat64Array([1.5, -2.5]), BinaryWriter.U32, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.LITTLE
+	)
+	_assert_tag_plus_untagged(
+		PackedVector2Array([Vector2(1.5, -2.5)]), BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedVector3Array([Vector3(1, 2, 3)]), BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedVector4Array([Vector4(1, 2, 3, 4)]), BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]), BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64, BinaryWriter.BIG
+	)
+	_assert_tag_plus_untagged(
+		PackedInt64Array([1, -1]), BinaryWriter.U64, false,
+		BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+	)
+
+func test_empty_packed_arrays_tag_plus_untagged() -> void:
+	var values := [
+		PackedByteArray(),
+		PackedInt32Array(),
+		PackedInt64Array(),
+		PackedFloat32Array(),
+		PackedFloat64Array(),
+		PackedStringArray(),
+		PackedVector2Array(),
+		PackedVector3Array(),
+		PackedVector4Array(),
+		PackedColorArray(),
+	]
+	assert_eq(values.size(), 10)
+	for value in values:
+		_assert_tag_plus_untagged(
+			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
+		)
 
 
 
@@ -508,7 +1027,6 @@ func test_unsupported_variant_types_write_nothing() -> void:
 	var signal_value: Signal
 	var callable: Callable
 	var unsupported := [
-		Color(1, 0, 0),
 		StringName("name"),
 		NodePath("a/b"),
 		rid,
@@ -517,20 +1035,13 @@ func test_unsupported_variant_types_write_nothing() -> void:
 		signal_value,
 		Dictionary(),
 		[],
-		PackedByteArray([1]),
-		PackedInt32Array([1]),
-		PackedInt64Array([1]),
-		PackedFloat32Array([1.0]),
-		PackedFloat64Array([1.0]),
-		PackedStringArray(["a"]),
-		PackedVector2Array([Vector2()]),
-		PackedVector3Array([Vector3()]),
-		PackedVector4Array([Vector4()]),
-		PackedColorArray([Color()]),
 	]
-	assert_eq(unsupported.size(), 19)
+	assert_eq(unsupported.size(), 8)
 	for value in unsupported:
-		assert_true(typeof(value) > 19, "type id %d must be unsupported" % typeof(value))
+		assert_true(
+			typeof(value) >= 21 and typeof(value) <= 28,
+			"type id %d must be unsupported" % typeof(value)
+		)
 		var writer = _variant_writer()
 		writer.write_variant_untagged(value)
 		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
@@ -540,7 +1051,7 @@ func test_unsupported_variant_types_write_nothing() -> void:
 
 func test_unsupported_variant_error_is_sticky() -> void:
 	var writer = _variant_writer()
-	writer.write_variant_untagged(Color(1, 0, 0))
+	writer.write_variant_untagged(StringName("name"))
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_total_bytes(), 0)
 
@@ -594,26 +1105,26 @@ func test_format_validation_precedes_payload_and_variant_checks() -> void:
 	assert_eq(int_writer.get_total_bytes(), 0)
 
 	# invalid formats win over an unsupported variant and write nothing
-	var length_color = _variant_writer()
-	length_color.write_variant_untagged(Color(1, 0, 0), 99)
-	assert_error(length_color, BinaryWriter.UNKNOWN_LENGTH_KIND)
-	assert_eq(length_color.get_total_bytes(), 0)
+	var length_string_name = _variant_writer()
+	length_string_name.write_variant_untagged(StringName("name"), 99)
+	assert_error(length_string_name, BinaryWriter.UNKNOWN_LENGTH_KIND)
+	assert_eq(length_string_name.get_total_bytes(), 0)
 
-	var int_color = _variant_writer()
-	int_color.write_variant_untagged(Color(1, 0, 0), BinaryWriter.U64, false, 99)
-	assert_error(int_color, BinaryWriter.UNKNOWN_INT_FORMAT)
-	assert_eq(int_color.get_total_bytes(), 0)
+	var int_string_name = _variant_writer()
+	int_string_name.write_variant_untagged(StringName("name"), BinaryWriter.U64, false, 99)
+	assert_error(int_string_name, BinaryWriter.UNKNOWN_INT_FORMAT)
+	assert_eq(int_string_name.get_total_bytes(), 0)
 
-	var float_color = _variant_writer()
-	float_color.write_variant_untagged(
-		Color(1, 0, 0), BinaryWriter.U64, false, BinaryWriter.INT_I64, 99
+	var float_string_name = _variant_writer()
+	float_string_name.write_variant_untagged(
+		StringName("name"), BinaryWriter.U64, false, BinaryWriter.INT_I64, 99
 	)
-	assert_error(float_color, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
-	assert_eq(float_color.get_total_bytes(), 0)
+	assert_error(float_string_name, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
+	assert_eq(float_string_name.get_total_bytes(), 0)
 
 	# valid formats reach the unsupported-variant check
 	var unsupported_writer = _variant_writer()
-	unsupported_writer.write_variant_untagged(Color(1, 0, 0))
+	unsupported_writer.write_variant_untagged(StringName("name"))
 	assert_error(unsupported_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(unsupported_writer.get_total_bytes(), 0)
 
@@ -761,6 +1272,6 @@ func test_payload_error_is_sticky() -> void:
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8, "a valid write must not clear the error")
 	assert_eq(writer.get_total_bytes(), 0)
 
-	writer.write_variant_untagged(Color(1, 0, 0))
+	writer.write_variant_untagged(StringName("name"))
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8, "the first error is kept")
 	assert_eq(writer.get_total_bytes(), 0)
