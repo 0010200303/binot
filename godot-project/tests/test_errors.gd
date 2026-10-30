@@ -96,6 +96,14 @@ func test_float_format_constant_values() -> void:
 	assert_eq(BinaryWriter.FLOAT_F64_INF, 4)
 	assert_eq(BinaryWriter.FLOAT_F64, 5)
 
+func test_default_format_constant_values() -> void:
+	# defaults follow the engine build (real_t is float here, so f32)
+	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.INT_I64)
+	assert_eq(
+		BinaryWriter.DEFAULT_FLOAT_FORMAT,
+		BinaryWriter.FLOAT_F32 if default_float_is_f32() else BinaryWriter.FLOAT_F64
+	)
+
 
 
 # fresh writer
@@ -382,7 +390,7 @@ func _cause_error(writer, case_name: String) -> void:
 		"length": writer.write_string_utf8("x", 9)
 		"int_format": writer.write_int(1, false, 9)
 		"float_format": writer.write_float(1.5, 9)
-		"variant_type": writer.write_variant(Vector2(1, 2))
+		"variant_type": writer.write_variant(Color(1, 0, 0))
 		_:
 			fail("unknown error case %s" % case_name)
 
@@ -425,12 +433,12 @@ func test_new_format_and_variant_errors() -> void:
 
 	# unsupported variant types are rejected before the type tag is written
 	var variant_writer = memory_writer()
-	variant_writer.write_variant(Vector2(1, 2))
+	variant_writer.write_variant(Color(1, 0, 0))
 	assert_error(variant_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(variant_writer.get_total_bytes(), 0)
 
 	var array_writer = memory_writer()
-	array_writer.write_array([1, Vector2(1, 2)], BinaryWriter.U8)
+	array_writer.write_array([1, Color(1, 0, 0)], BinaryWriter.U8)
 	assert_error(array_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(array_writer.get_total_bytes(), 0)
 

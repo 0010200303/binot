@@ -1,6 +1,6 @@
 extends "res://tests/framework.gd"
 
-# write_float dispatches to the six f32/f64 writers; default format is f64
+# write_float dispatches to the six f32/f64 writers; the default follows engine real_t
 # gdscript canonicalises -0.0 literals here; f64 min normal is built with pow
 # native endian is checked against packed-array byte order
 
@@ -33,6 +33,9 @@ func _f64_formats() -> Array:
 		BinaryWriter.FLOAT_F64_INF,
 		BinaryWriter.FLOAT_F64,
 	]
+
+func _f64_bytes(value: float) -> Array:
+	return Array(PackedFloat64Array([value]).to_byte_array())
 
 
 
@@ -109,17 +112,56 @@ func test_f64_extreme_bytes_all_formats() -> void:
 		assert_no_error(writer)
 		assert_bytes_eq(finalize(writer), expected)
 
-func test_default_format_is_f64() -> void:
+
+
+# default format
+func test_default_format_follows_engine_precision() -> void:
 	var writer = memory_writer(1024)
-	writer.write_float(1.5) # omitted float_format -> f64
-	assert_eq(writer.get_total_bytes(), 8)
+	writer.write_float(1.5) # omitted float_format -> DEFAULT_FLOAT_FORMAT
+	assert_eq(writer.get_total_bytes(), default_float_width())
 	writer.write_float(1.5, BinaryWriter.FLOAT_F64)
-	assert_eq(writer.get_total_bytes(), 16)
+	assert_eq(writer.get_total_bytes(), default_float_width() + 8)
 	assert_no_error(writer)
-	assert_bytes_eq(finalize(writer), [
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x3f,
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x3f,
-	])
+	assert_bytes_eq(finalize(writer), _default_float(1.5) + _f64_bytes(1.5))
+
+func test_omitted_format_matches_explicit_default() -> void:
+	var omitted = memory_writer(64)
+	omitted.write_float(1.5)
+	var explicit = memory_writer(64)
+	explicit.write_float(1.5, BinaryWriter.DEFAULT_FLOAT_FORMAT)
+	assert_no_error(omitted)
+	assert_no_error(explicit)
+	assert_eq(omitted.get_total_bytes(), default_float_width())
+	assert_eq(explicit.get_total_bytes(), default_float_width())
+	assert_bytes_eq(finalize(omitted), _default_float(1.5))
+	assert_bytes_eq(finalize(explicit), _default_float(1.5))
+
+func test_default_float_format_matches_build() -> void:
+	# this build uses f32 as godot real_t, so the default format is f32
+	assert_true(default_float_is_f32())
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F32)
+	assert_eq(default_float_width(), 4)
+	assert_eq(default_float_nan_error(), BinaryWriter.F32_NAN)
+	assert_eq(default_float_inf_error(), BinaryWriter.F32_INF)
+
+func test_omitted_format_rejects_nan_and_infinity() -> void:
+	var nan_writer = memory_writer(64)
+	nan_writer.write_float(NAN) # omitted -> default format
+	assert_error(nan_writer, default_float_nan_error())
+	assert_eq(nan_writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(nan_writer), [])
+
+	var inf_writer = memory_writer(64)
+	inf_writer.write_float(INF)
+	assert_error(inf_writer, default_float_inf_error())
+	assert_eq(inf_writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(inf_writer), [])
+
+	var negative_inf_writer = memory_writer(64)
+	negative_inf_writer.write_float(-INF)
+	assert_error(negative_inf_writer, default_float_inf_error())
+	assert_eq(negative_inf_writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(negative_inf_writer), [])
 
 
 
@@ -340,43 +382,45 @@ func test_invalid_format_then_valid_write_ignored() -> void:
 
 # accounting
 func test_write_float_byte_accounting() -> void:
+	var default_width := default_float_width()
 	var writer = memory_writer(1024)
-	writer.write_float(1.5) # f64 -> 8 bytes
-	assert_eq(writer.get_bytes_pending(), 8)
+	writer.write_float(1.5) # DEFAULT_FLOAT_FORMAT
+	assert_eq(writer.get_bytes_pending(), default_width)
 	assert_eq(writer.get_bytes_written(), 0)
-	assert_eq(writer.get_total_bytes(), 8)
+	assert_eq(writer.get_total_bytes(), default_width)
 
 	writer.write_float(-1.5, BinaryWriter.FLOAT_F32) # 4 bytes
-	assert_eq(writer.get_bytes_pending(), 12)
-	assert_eq(writer.get_total_bytes(), 12)
+	assert_eq(writer.get_bytes_pending(), default_width + 4)
+	assert_eq(writer.get_total_bytes(), default_width + 4)
 
 	writer.write_float(2.0, BinaryWriter.FLOAT_F32_INF_NAN) # 4 bytes
-	assert_eq(writer.get_bytes_pending(), 16)
-	assert_eq(writer.get_total_bytes(), 16)
+	assert_eq(writer.get_bytes_pending(), default_width + 8)
+	assert_eq(writer.get_total_bytes(), default_width + 8)
 
 	writer.flush()
-	assert_eq(writer.get_bytes_written(), 16)
+	assert_eq(writer.get_bytes_written(), default_width + 8)
 	assert_eq(writer.get_bytes_pending(), 0)
-	assert_eq(writer.get_total_bytes(), 16)
-	assert_bytes_eq(finalize(writer), [
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x3f, # f64 1.5
+	assert_eq(writer.get_total_bytes(), default_width + 8)
+	assert_bytes_eq(finalize(writer), _default_float(1.5) + [
 		0x00, 0x00, 0xc0, 0xbf, # f32 -1.5
 		0x00, 0x00, 0x00, 0x40, # f32 2.0
 	])
 
-func test_small_buffer_flushes_before_f64() -> void:
-	# 8-byte f64 does not fit behind the pending 4-byte f32 -> f32 flushes first
-	var writer = memory_writer(8)
+func test_small_buffer_flushes_before_default_float() -> void:
+	# the default float width does not fit behind the pending 4-byte f32,
+	# so the pending bytes flush first
+	var default_width := default_float_width()
+	var writer = memory_writer(4 + default_width - 1)
 	writer.write_float(1.5, BinaryWriter.FLOAT_F32)
 	writer.write_float(1.5)
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_written(), 4)
-	assert_eq(writer.get_bytes_pending(), 8)
-	assert_eq(writer.get_total_bytes(), 12)
-	assert_bytes_eq(finalize(writer), [
-		0x00, 0x00, 0xc0, 0x3f, # f32 1.5
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x3f, # f64 1.5
-	])
+	assert_eq(writer.get_bytes_pending(), default_width)
+	assert_eq(writer.get_total_bytes(), 4 + default_width)
+	assert_bytes_eq(
+		finalize(writer),
+		[0x00, 0x00, 0xc0, 0x3f] + _default_float(1.5) # f32 1.5, then default 1.5
+	)
 
 func test_direct_sink_write_with_zero_buffer() -> void:
 	var writer = BinaryWriter.create_to_memory() # buffer_size 0

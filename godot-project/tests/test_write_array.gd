@@ -5,6 +5,21 @@ const TAG_BOOL := 1
 const TAG_INT := 2
 const TAG_FLOAT := 3
 const TAG_STRING := 4
+const TAG_VECTOR2 := 5
+const TAG_VECTOR2I := 6
+const TAG_RECT2 := 7
+const TAG_RECT2I := 8
+const TAG_VECTOR3 := 9
+const TAG_VECTOR3I := 10
+const TAG_TRANSFORM2D := 11
+const TAG_VECTOR4 := 12
+const TAG_VECTOR4I := 13
+const TAG_PLANE := 14
+const TAG_QUATERNION := 15
+const TAG_AABB := 16
+const TAG_BASIS := 17
+const TAG_TRANSFORM3D := 18
+const TAG_PROJECTION := 19
 
 
 
@@ -51,6 +66,60 @@ func _nulls(count: int) -> Array:
 	arr.resize(count)
 	return arr
 
+func _default_floats(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		out.append_array(_default_float(value))
+	return out
+
+func _be_float(value: float) -> Array:
+	var out := _default_float(value)
+	out.reverse()
+	return out
+
+func _i64(values: Array) -> Array:
+	var out: Array = []
+	for value in values:
+		out.append_array(_le(value, 8))
+	return out
+
+func _geometry_cases() -> Array:
+	return [
+		[Vector2(1.5, -2.5), TAG_VECTOR2, "f", [1.5, -2.5]],
+		[Vector2i(3, -4), TAG_VECTOR2I, "i", [3, -4]],
+		[Vector3(1.5, -2.5, 3.5), TAG_VECTOR3, "f", [1.5, -2.5, 3.5]],
+		[Vector3i(3, -4, 5), TAG_VECTOR3I, "i", [3, -4, 5]],
+		[Vector4(1.5, -2.5, 3.5, -4.5), TAG_VECTOR4, "f", [1.5, -2.5, 3.5, -4.5]],
+		[Vector4i(3, -4, 5, -6), TAG_VECTOR4I, "i", [3, -4, 5, -6]],
+		[Rect2(1.5, -2.5, 3.5, 4.5), TAG_RECT2, "f", [1.5, -2.5, 3.5, 4.5]],
+		[Rect2i(3, -4, 5, 6), TAG_RECT2I, "i", [3, -4, 5, 6]],
+		[
+			Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9)),
+			TAG_BASIS, "f", [1, 4, 7, 2, 5, 8, 3, 6, 9],
+		],
+		[
+			Transform2D(Vector2(1, 2), Vector2(3, 4), Vector2(5, 6)),
+			TAG_TRANSFORM2D, "f", [1, 2, 3, 4, 5, 6],
+		],
+		[
+			Transform3D(
+				Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9)),
+				Vector3(10, 11, 12)
+			),
+			TAG_TRANSFORM3D, "f", [1, 4, 7, 2, 5, 8, 3, 6, 9, 10, 11, 12],
+		],
+		[Plane(1.5, -2.5, 3.5, 4.5), TAG_PLANE, "f", [1.5, -2.5, 3.5, 4.5]],
+		[Quaternion(1.5, -2.5, 3.5, -4.5), TAG_QUATERNION, "f", [1.5, -2.5, 3.5, -4.5]],
+		[AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)), TAG_AABB, "f", [1, 2, 3, 4, 5, 6]],
+		[
+			Projection(
+				Vector4(1, 2, 3, 4), Vector4(5, 6, 7, 8),
+				Vector4(9, 10, 11, 12), Vector4(13, 14, 15, 16)
+			),
+			TAG_PROJECTION, "f", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+		],
+	]
+
 
 
 # empty arrays
@@ -89,7 +158,7 @@ func test_each_supported_element_type() -> void:
 		[false, [TAG_BOOL, 0x00]],
 		[42, [TAG_INT] + _le(42, 8)],
 		[-2, [TAG_INT] + _le(-2, 8)],
-		[1.5, [TAG_FLOAT] + _f64(1.5)],
+		[1.5, [TAG_FLOAT] + _default_float(1.5)],
 		["hi", [TAG_STRING] + _le(2, 4) + _utf8("hi")],
 	]
 	for case in cases:
@@ -106,7 +175,7 @@ func test_mixed_array_default_wire_bytes() -> void:
 		_prefix(5, BinaryWriter.U32),
 		[TAG_NIL],
 		[TAG_BOOL, 0x01],
-		[TAG_FLOAT] + _f64(1.5),
+		[TAG_FLOAT] + _default_float(1.5),
 		[TAG_INT] + _le(42, 8),
 		[TAG_STRING] + _le(2, 4) + _utf8("hi"),
 	])
@@ -123,7 +192,8 @@ func test_default_formats_match_explicit_defaults() -> void:
 	omitted.write_array(arr)
 	var explicit = memory_writer(64)
 	explicit.write_array(
-		arr, BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+			arr, BinaryWriter.U32, false, BinaryWriter.INT_I64,
+			BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	assert_no_error(omitted)
 	assert_no_error(explicit)
@@ -184,6 +254,131 @@ func test_u8_string_length_255_in_array_succeeds() -> void:
 		_utf8(body),
 	])
 	assert_eq(expected.size(), 258)
+	assert_bytes_eq(finalize(writer), expected)
+
+
+
+# geometry elements
+func test_geometry_elements_default_wire_bytes() -> void:
+	var cases: Array = _geometry_cases()
+	assert_eq(cases.size(), 15)
+	for case in cases:
+		assert_true(typeof(case[0]) >= TAG_VECTOR2, "geometry tag %d" % case[1])
+		assert_eq(typeof(case[0]), case[1])
+		var payload: Array = []
+		for comp in case[3]:
+			if case[2] == "f":
+				payload.append_array(_default_float(comp))
+			else:
+				payload.append_array(_le(comp, 8))
+		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
+		var writer = memory_writer(512)
+		writer.write_array([case[0]])
+		assert_no_error(writer, "geometry tag %d" % case[1])
+		assert_eq(writer.get_total_bytes(), expected.size(), "geometry tag %d" % case[1])
+		assert_bytes_eq(finalize(writer), expected, "geometry tag %d" % case[1])
+
+func test_basis_writes_rows_not_columns() -> void:
+	var basis := Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9))
+	# the axis constructor stores the vectors as columns
+	assert_eq(basis.x, Vector3(1, 2, 3))
+	assert_eq(basis.y, Vector3(4, 5, 6))
+	assert_eq(basis.z, Vector3(7, 8, 9))
+	var writer = memory_writer(128)
+	writer.write_array([basis])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(1, BinaryWriter.U32),
+		[TAG_BASIS],
+		_default_floats([1, 4, 7, 2, 5, 8, 3, 6, 9]),
+	])
+	assert_bytes_eq(finalize(writer), expected, "basis is serialized row major")
+
+func test_geometry_float_width_propagation() -> void:
+	var cases: Array = _geometry_cases()
+	var checked := 0
+	for case in cases:
+		if case[2] != "f":
+			continue
+		var payload: Array = []
+		for comp in case[3]:
+			payload.append_array(_f64(comp))
+		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
+		var writer = memory_writer(512)
+		writer.write_array(
+			[case[0]], BinaryWriter.U32, false,
+			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		)
+		assert_no_error(writer, "geometry tag %d" % case[1])
+		assert_eq(expected.size(), 5 + 8 * case[3].size(), "f64 width for tag %d" % case[1])
+		assert_bytes_eq(finalize(writer), expected, "f64 geometry tag %d" % case[1])
+		checked += 1
+	assert_eq(checked, 11)
+
+func test_geometry_int_format_propagation() -> void:
+	var cases: Array = _geometry_cases()
+	var checked := 0
+	for case in cases:
+		if case[2] != "i":
+			continue
+		var payload: Array = []
+		for comp in case[3]:
+			payload.append_array(_le(comp & 0xFF, 1))
+		var expected := _bytes([_prefix(1, BinaryWriter.U32), [case[1]], payload])
+		var writer = memory_writer(512)
+		writer.write_array([case[0]], BinaryWriter.U32, true, BinaryWriter.INT_U8)
+		assert_no_error(writer, "geometry tag %d" % case[1])
+		assert_bytes_eq(finalize(writer), expected, "u8 geometry tag %d" % case[1])
+		checked += 1
+	assert_eq(checked, 4)
+
+	var wide = memory_writer(128)
+	wide.write_array([Vector3i(1, -2, 3)], BinaryWriter.U32, false, BinaryWriter.INT_I16)
+	assert_no_error(wide)
+	assert_bytes_eq(
+		finalize(wide),
+		_bytes([
+			_prefix(1, BinaryWriter.U32),
+			[TAG_VECTOR3I],
+			_le(1, 2), _le(-2, 2), _le(3, 2),
+		])
+	)
+
+func test_geometry_big_endian_components() -> void:
+	var writer = BinaryWriter.create_to_memory(512, BinaryWriter.BIG)
+	writer.write_array([
+		Vector2(1.5, -2.5),
+		Vector2i(3, -4),
+		Plane(1.5, -2.5, 3.5, 4.5),
+	])
+	assert_no_error(writer)
+	var expected := _bytes([
+		_prefix(3, BinaryWriter.U32, true),
+		[TAG_VECTOR2], _be_float(1.5), _be_float(-2.5),
+		[TAG_VECTOR2I], _be(3, 8), _be(-4, 8),
+		[TAG_PLANE],
+		_be_float(1.5), _be_float(-2.5), _be_float(3.5), _be_float(4.5),
+	])
+	assert_eq(expected.size(), 4 + 9 + 17 + 17)
+	assert_bytes_eq(finalize(writer), expected)
+
+func test_all_geometry_types_in_one_array() -> void:
+	var cases: Array = _geometry_cases()
+	var values: Array = []
+	var payload: Array = []
+	for case in cases:
+		values.append(case[0])
+		payload.append(case[1])
+		for comp in case[3]:
+			if case[2] == "f":
+				payload.append_array(_default_float(comp))
+			else:
+				payload.append_array(_le(comp, 8))
+	var expected := _bytes([_prefix(15, BinaryWriter.U32), payload])
+	var writer = memory_writer(1024)
+	writer.write_array(values)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
 
 
@@ -331,10 +526,10 @@ func test_truncate_propagation() -> void:
 func test_nan_error_partial_bytes() -> void:
 	var writer = memory_writer(64)
 	writer.write_array([1.0, NAN])
-	assert_error(writer, BinaryWriter.F64_NAN)
+	assert_error(writer, default_float_nan_error())
 	var expected := _bytes([
-		_prefix(2, BinaryWriter.U32),
-		[TAG_FLOAT] + _f64(1.0),
+			_prefix(2, BinaryWriter.U32),
+			[TAG_FLOAT] + _default_float(1.0),
 		[TAG_FLOAT],
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
@@ -405,15 +600,15 @@ func test_format_propagation_to_all_numeric_elements() -> void:
 
 # endianness
 func test_big_endian_array_wire_bytes() -> void:
-	var f64_be := _f64(1.5)
-	f64_be.reverse()
+	var default_be := _default_float(1.5)
+	default_be.reverse()
 	var writer = BinaryWriter.create_to_memory(128, BinaryWriter.BIG)
 	writer.write_array([1, 1.5, "hi"])
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(3, BinaryWriter.U32, true),
-		[TAG_INT] + _be(1, 8),
-		[TAG_FLOAT] + f64_be,
+			_prefix(3, BinaryWriter.U32, true),
+			[TAG_INT] + _be(1, 8),
+			[TAG_FLOAT] + default_be,
 		[TAG_STRING] + _be(2, 4) + _utf8("hi"),
 	])
 	assert_bytes_eq(finalize(writer), expected)
@@ -486,7 +681,7 @@ func test_u16_count_65536_fails() -> void:
 # unsupported elements
 func test_unsupported_element_prescan_writes_nothing() -> void:
 	var writer = memory_writer(128)
-	writer.write_array([1, Vector2(1, 2)])
+	writer.write_array([1, Color(1, 0, 0)])
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_eq(writer.get_bytes_pending(), 0)
@@ -495,7 +690,7 @@ func test_unsupported_element_prescan_writes_nothing() -> void:
 
 func test_unsupported_first_element_writes_nothing() -> void:
 	var writer = memory_writer(128)
-	writer.write_array([Vector3(1, 2, 3), 1, "a"])
+	writer.write_array([Color(), 1, "a"])
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
@@ -514,7 +709,7 @@ func test_nested_array_is_unsupported() -> void:
 
 func test_prescan_runs_before_count_overflow() -> void:
 	var arr := _nulls(256)
-	arr[255] = Vector2(1, 2)
+	arr[255] = Color(1, 0, 0)
 	var writer = memory_writer(512)
 	writer.write_array(arr, BinaryWriter.U8)
 	assert_error(
@@ -523,6 +718,37 @@ func test_prescan_runs_before_count_overflow() -> void:
 	)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
+
+
+
+func test_types_above_projection_are_unsupported() -> void:
+	var rid: RID
+	var signal_value: Signal
+	var callable: Callable
+	var values: Array = [
+		Color(1, 0, 0),
+		StringName("name"),
+		NodePath("a/b"),
+		rid,
+		RefCounted.new(),
+		callable,
+		signal_value,
+		Dictionary(),
+		[],
+		PackedByteArray([1]),
+		PackedInt32Array([1]),
+		PackedFloat64Array([1.0]),
+		PackedStringArray(["a"]),
+		PackedVector3Array([Vector3()]),
+	]
+	assert_eq(values.size(), 14)
+	for value in values:
+		assert_true(typeof(value) > TAG_PROJECTION, "type id %d" % typeof(value))
+		var writer = memory_writer(128)
+		writer.write_array([value])
+		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
+		assert_eq(writer.get_total_bytes(), 0)
+		assert_bytes_eq(finalize(writer), [])
 
 
 
@@ -537,7 +763,7 @@ func test_invalid_length_kind_zero_bytes() -> void:
 
 	# format validation runs before the element prescan
 	var prescan = memory_writer(64)
-	prescan.write_array([Vector2(1, 2)], 9)
+	prescan.write_array([Color()], 9)
 	assert_error(prescan, BinaryWriter.UNKNOWN_LENGTH_KIND)
 	assert_eq(prescan.get_total_bytes(), 0)
 
@@ -550,7 +776,7 @@ func test_invalid_int_format_zero_bytes() -> void:
 		assert_bytes_eq(finalize(writer), [])
 
 	var prescan = memory_writer(64)
-	prescan.write_array([Vector2(1, 2)], BinaryWriter.U32, false, 8)
+	prescan.write_array([Color()], BinaryWriter.U32, false, 8)
 	assert_error(prescan, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)
 
@@ -566,7 +792,7 @@ func test_invalid_float_format_zero_bytes() -> void:
 
 	var prescan = memory_writer(64)
 	prescan.write_array(
-		[Vector2(1, 2)], BinaryWriter.U32, false, BinaryWriter.INT_I64, 6
+		[Color()], BinaryWriter.U32, false, BinaryWriter.INT_I64, 6
 	)
 	assert_error(prescan, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)
@@ -634,7 +860,7 @@ func test_array_pending_flush_and_close() -> void:
 func test_mid_array_error_is_sticky() -> void:
 	var writer = memory_writer(64)
 	writer.write_array([1, INF])
-	assert_error(writer, BinaryWriter.F64_INF)
+	assert_error(writer, default_float_inf_error())
 	var expected := _bytes([
 		_prefix(2, BinaryWriter.U32),
 		[TAG_INT] + _le(1, 8),
@@ -644,7 +870,7 @@ func test_mid_array_error_is_sticky() -> void:
 
 	writer.write_array([2])
 	writer.write_u8(0xFF)
-	assert_error(writer, BinaryWriter.F64_INF)
+	assert_error(writer, default_float_inf_error())
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
 

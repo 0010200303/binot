@@ -103,6 +103,26 @@ func finalize(writer) -> PackedByteArray:
 func memory_writer(buffer_size: int = 1024, endian: int = 0):
 	return BinaryWriter.create_to_memory(buffer_size, endian)
 
+# write_float, write_variant, write_array and the vector writers default to
+# DEFAULT_FLOAT_FORMAT, which follows the engine's real_t precision
+func default_float_is_f32() -> bool:
+	return BinaryWriter.DEFAULT_FLOAT_FORMAT == BinaryWriter.FLOAT_F32
+
+func default_float_width() -> int:
+	return 4 if default_float_is_f32() else 8
+
+# native (little endian on this host) bytes of value in the default float width
+func _default_float(value: float) -> Array:
+	if default_float_is_f32():
+		return Array(PackedFloat32Array([value]).to_byte_array())
+	return Array(PackedFloat64Array([value]).to_byte_array())
+
+func default_float_nan_error() -> int:
+	return BinaryWriter.F32_NAN if default_float_is_f32() else BinaryWriter.F64_NAN
+
+func default_float_inf_error() -> int:
+	return BinaryWriter.F32_INF if default_float_is_f32() else BinaryWriter.F64_INF
+
 func _to_bytes(value: Variant) -> PackedByteArray:
 	if value is PackedByteArray:
 		return value

@@ -13,6 +13,46 @@ func _endian_sequence(endian: int) -> PackedByteArray:
 	writer.close()
 	return writer.get_sink().get_data()
 
+func _f32(value: float) -> Array:
+	return Array(PackedFloat32Array([value]).to_byte_array())
+
+func _f64(value: float) -> Array:
+	return Array(PackedFloat64Array([value]).to_byte_array())
+
+func _default_float_be(value: float) -> Array:
+	var bytes: Array = _default_float(value)
+	bytes.reverse()
+	return bytes
+
+func _default_floats(values: Array) -> Array:
+	var bytes: Array = []
+	for value in values:
+		bytes.append_array(_default_float(value))
+	return bytes
+
+func _default_floats_be(values: Array) -> Array:
+	var bytes: Array = []
+	for value in values:
+		bytes.append_array(_default_float_be(value))
+	return bytes
+
+func _i64(value: int) -> Array:
+	return Array(PackedInt64Array([value]).to_byte_array())
+
+func _variant_bytes(value, endian: int = 0) -> PackedByteArray:
+	var writer = _variant_writer(128, endian)
+	writer.write_variant(value)
+	assert_no_error(writer)
+	writer.close()
+	return writer.get_sink().get_data()
+
+func _variant_bytes_custom(value, truncate: bool, int_format: int, float_format: int, endian: int = 0) -> PackedByteArray:
+	var writer = _variant_writer(128, endian)
+	writer.write_variant(value, BinaryWriter.U64, truncate, int_format, float_format)
+	assert_no_error(writer)
+	writer.close()
+	return writer.get_sink().get_data()
+
 
 
 # supported variants
@@ -103,14 +143,22 @@ func test_int_truncate_skips_range_check() -> void:
 	unsigned_writer.close()
 	assert_bytes_eq(unsigned_writer.get_sink().get_data(), [0x02, 0xFF])
 
-func test_float_default_uses_f64() -> void:
+func test_float_default_uses_default_float_format() -> void:
 	var writer = _variant_writer()
 	writer.write_variant(1.5)
 	writer.close()
-	assert_bytes_eq(
-		writer.get_sink().get_data(),
-		[0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]
+	assert_bytes_eq(writer.get_sink().get_data(), [0x03] + _default_float(1.5))
+
+func test_omitted_float_format_matches_explicit_default() -> void:
+	var omitted = _variant_writer()
+	omitted.write_variant(1.5)
+	var explicit = _variant_writer()
+	explicit.write_variant(
+		1.5, BinaryWriter.U64, false, BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
+	omitted.close()
+	explicit.close()
+	assert_bytes_eq(omitted.get_sink().get_data(), explicit.get_sink().get_data())
 
 func test_float_formats_write_exact_payloads() -> void:
 	var cases := [
@@ -209,7 +257,7 @@ func test_string_unicode_uses_utf8_byte_length() -> void:
 func test_nan_default_reports_after_tag() -> void:
 	var writer = _variant_writer()
 	writer.write_variant(NAN)
-	assert_error(writer, BinaryWriter.F64_NAN)
+	assert_error(writer, default_float_nan_error())
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_bytes_pending(), 1)
 	assert_eq(writer.get_total_bytes(), 1)
@@ -220,7 +268,7 @@ func test_nan_default_reports_after_tag() -> void:
 func test_inf_default_reports_after_tag() -> void:
 	var writer = _variant_writer()
 	writer.write_variant(INF)
-	assert_error(writer, BinaryWriter.F64_INF)
+	assert_error(writer, default_float_inf_error())
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x03])
@@ -276,16 +324,215 @@ func test_string_prefix_overflow_after_tag() -> void:
 func test_partial_tag_is_flushed_on_close() -> void:
 	var writer = _variant_writer()
 	writer.write_variant(NAN)
-	assert_error(writer, BinaryWriter.F64_NAN)
+	assert_error(writer, default_float_nan_error())
 	assert_eq(writer.get_bytes_pending(), 1)
 	# a later valid variant must not be written and must not clear the error
 	writer.write_variant(42)
-	assert_error(writer, BinaryWriter.F64_NAN)
+	assert_error(writer, default_float_nan_error())
 	assert_eq(writer.get_total_bytes(), 1)
 	writer.close()
 	assert_eq(writer.get_bytes_written(), 1)
 	assert_eq(writer.get_bytes_pending(), 0)
 	assert_bytes_eq(writer.get_sink().get_data(), [0x03])
+
+
+
+# geometry variants
+func test_geometry_type_ids_match_variant_type_ids() -> void:
+	var cases := [
+		[Vector2(1, 2), 5],
+		[Vector2i(1, 2), 6],
+		[Rect2(1, 2, 3, 4), 7],
+		[Rect2i(1, 2, 3, 4), 8],
+		[Vector3(1, 2, 3), 9],
+		[Vector3i(1, 2, 3), 10],
+		[Transform2D(), 11],
+		[Vector4(1, 2, 3, 4), 12],
+		[Vector4i(1, 2, 3, 4), 13],
+		[Plane(1, 2, 3, 4), 14],
+		[Quaternion(1, 2, 3, 4), 15],
+		[AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)), 16],
+		[Basis(), 17],
+		[Transform3D(), 18],
+		[Projection(), 19],
+	]
+	for entry in cases:
+		assert_eq(typeof(entry[0]), entry[1])
+		assert_eq(_variant_bytes(entry[0])[0], entry[1], "tag for type id %d" % entry[1])
+
+func test_vector2_variant_bytes() -> void:
+	var expected: Array = [0x05]
+	expected.append_array(_default_floats([1.5, -2.5]))
+	assert_bytes_eq(_variant_bytes(Vector2(1.5, -2.5)), expected)
+	assert_eq(_variant_bytes(Vector2(1, 2)).size(), 1 + 2 * default_float_width())
+
+func test_vector2i_variant_bytes() -> void:
+	var expected: Array = [0x06]
+	expected.append_array(_i64(1))
+	expected.append_array(_i64(-2))
+	assert_bytes_eq(_variant_bytes(Vector2i(1, -2)), expected)
+	assert_eq(expected.size(), 1 + 2 * 8)
+
+func test_rect2_variant_bytes() -> void:
+	var expected: Array = [0x07]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5]))
+	assert_bytes_eq(_variant_bytes(Rect2(1.5, 2.5, 3.5, 4.5)), expected)
+
+func test_rect2i_variant_bytes() -> void:
+	var expected: Array = [0x08]
+	for value in [1, -2, 3, -4]:
+		expected.append_array(_i64(value))
+	assert_bytes_eq(_variant_bytes(Rect2i(1, -2, 3, -4)), expected)
+
+func test_vector3_variant_bytes() -> void:
+	var expected: Array = [0x09]
+	expected.append_array(_default_floats([1.5, -2.5, 3.5]))
+	assert_bytes_eq(_variant_bytes(Vector3(1.5, -2.5, 3.5)), expected)
+
+func test_vector3i_variant_bytes() -> void:
+	var expected: Array = [0x0A]
+	for value in [1, -2, 3]:
+		expected.append_array(_i64(value))
+	assert_bytes_eq(_variant_bytes(Vector3i(1, -2, 3)), expected)
+
+func test_transform2d_variant_bytes() -> void:
+	var value := Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5))
+	var expected: Array = [0x0B]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5, 5.5, 6.5]))
+	assert_bytes_eq(_variant_bytes(value), expected)
+
+func test_vector4_variant_bytes() -> void:
+	var expected: Array = [0x0C]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5]))
+	assert_bytes_eq(_variant_bytes(Vector4(1.5, 2.5, 3.5, 4.5)), expected)
+
+func test_vector4i_variant_bytes() -> void:
+	var expected: Array = [0x0D]
+	for value in [1, -2, 3, -4]:
+		expected.append_array(_i64(value))
+	assert_bytes_eq(_variant_bytes(Vector4i(1, -2, 3, -4)), expected)
+
+func test_plane_variant_bytes() -> void:
+	var expected: Array = [0x0E]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5]))
+	assert_bytes_eq(_variant_bytes(Plane(Vector3(1.5, 2.5, 3.5), 4.5)), expected)
+
+func test_quaternion_variant_bytes() -> void:
+	var expected: Array = [0x0F]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5]))
+	assert_bytes_eq(_variant_bytes(Quaternion(1.5, 2.5, 3.5, 4.5)), expected)
+
+func test_aabb_variant_bytes() -> void:
+	var expected: Array = [0x10]
+	expected.append_array(_default_floats([1.5, 2.5, 3.5, 4.5, 5.5, 6.5]))
+	assert_bytes_eq(
+		_variant_bytes(AABB(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5))),
+		expected
+	)
+
+func test_basis_variant_bytes() -> void:
+	var value := Basis(Vector3(1.5, 2.5, 3.5), Vector3(4.5, 5.5, 6.5), Vector3(7.5, 8.5, 9.5))
+	var expected: Array = [0x11]
+	# payload is written row by row
+	expected.append_array(_default_floats([1.5, 4.5, 7.5, 2.5, 5.5, 8.5, 3.5, 6.5, 9.5]))
+	assert_bytes_eq(_variant_bytes(value), expected)
+
+func test_transform3d_variant_bytes() -> void:
+	var value := Transform3D(
+		Basis(Vector3(2.0, 0.0, 0.0), Vector3(0.0, 3.0, 0.0), Vector3(0.0, 0.0, 4.0)),
+		Vector3(10.0, 11.0, 12.0)
+	)
+	var expected: Array = [0x12]
+	expected.append_array(_default_floats(
+		[2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0, 10.0, 11.0, 12.0]
+	))
+	assert_bytes_eq(_variant_bytes(value), expected)
+
+func test_projection_variant_bytes() -> void:
+	var value := Projection(
+		Vector4(1.5, 2.5, 3.5, 4.5),
+		Vector4(5.5, 6.5, 7.5, 8.5),
+		Vector4(9.5, 10.5, 11.5, 12.5),
+		Vector4(13.5, 14.5, 15.5, 16.5)
+	)
+	var components: Array = []
+	for i in range(1, 17):
+		components.append(float(i) + 0.5)
+	var expected: Array = [0x13]
+	expected.append_array(_default_floats(components))
+	assert_bytes_eq(_variant_bytes(value), expected)
+
+func test_geometry_explicit_f64_format() -> void:
+	var expected: Array = [0x05]
+	expected.append_array(_f64(1.5))
+	expected.append_array(_f64(-2.5))
+	assert_bytes_eq(
+		_variant_bytes_custom(
+			Vector2(1.5, -2.5), false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		),
+		expected
+	)
+
+	var matrix_expected: Array = [0x0B]
+	for value in [1.5, 2.5, 3.5, 4.5, 5.5, 6.5]:
+		matrix_expected.append_array(_f64(value))
+	assert_bytes_eq(
+		_variant_bytes_custom(
+			Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5)),
+			false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		),
+		matrix_expected
+	)
+
+func test_geometry_int_vector_explicit_int_format() -> void:
+	assert_bytes_eq(
+		_variant_bytes_custom(
+			Vector2i(1, 2), false, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		[0x06, 0x01, 0x02]
+	)
+	# truncate casts oversized components instead of failing
+	assert_bytes_eq(
+		_variant_bytes_custom(
+			Vector2i(300, -1), true, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+		),
+		[0x06, 0x2C, 0xFF]
+	)
+	# without truncate the first out-of-range component fails after the tag
+	var writer = _variant_writer()
+	writer.write_variant(
+		Vector2i(300, 2), BinaryWriter.U64, false,
+		BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+	)
+	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
+	assert_eq(writer.get_bytes_written(), 0)
+	assert_eq(writer.get_bytes_pending(), 1)
+	writer.close()
+	assert_bytes_eq(writer.get_sink().get_data(), [0x06])
+
+func test_big_endian_geometry_payloads() -> void:
+	var vector_expected: Array = [0x05]
+	vector_expected.append_array(_default_float_be(1.5))
+	vector_expected.append_array(_default_float_be(-2.5))
+	assert_bytes_eq(_variant_bytes(Vector2(1.5, -2.5), BinaryWriter.BIG), vector_expected)
+
+	assert_bytes_eq(
+		_variant_bytes_custom(
+			Vector2i(0x0102, 0x0304), false,
+			BinaryWriter.INT_U16, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+		),
+		[0x06, 0x01, 0x02, 0x03, 0x04]
+	)
+
+	var matrix_expected: Array = [0x0B]
+	matrix_expected.append_array(_default_floats_be([1.5, 2.5, 3.5, 4.5, 5.5, 6.5]))
+	assert_bytes_eq(
+		_variant_bytes(
+			Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5)),
+			BinaryWriter.BIG
+		),
+		matrix_expected
+	)
 
 
 
@@ -295,21 +542,6 @@ func test_unsupported_variant_types_write_nothing() -> void:
 	var signal_value: Signal
 	var callable: Callable
 	var unsupported := [
-		Vector2(1, 2),
-		Vector2i(1, 2),
-		Rect2(0, 0, 4, 4),
-		Rect2i(0, 0, 4, 4),
-		Vector3(1, 2, 3),
-		Vector3i(1, 2, 3),
-		Transform2D(),
-		Vector4(1, 2, 3, 4),
-		Vector4i(1, 2, 3, 4),
-		Plane(1, 2, 3, 4),
-		Quaternion(0, 0, 0, 1),
-		AABB(Vector3(), Vector3(1, 1, 1)),
-		Basis(),
-		Transform3D(),
-		Projection(),
 		Color(1, 0, 0),
 		StringName("name"),
 		NodePath("a/b"),
@@ -330,9 +562,9 @@ func test_unsupported_variant_types_write_nothing() -> void:
 		PackedVector4Array([Vector4()]),
 		PackedColorArray([Color()]),
 	]
-	assert_eq(unsupported.size(), 34)
+	assert_eq(unsupported.size(), 19)
 	for value in unsupported:
-		assert_true(typeof(value) > 4, "type id %d must be unsupported" % typeof(value))
+		assert_true(typeof(value) > 19, "type id %d must be unsupported" % typeof(value))
 		var writer = _variant_writer()
 		writer.write_variant(value)
 		assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE, "type id %d" % typeof(value))
@@ -354,7 +586,7 @@ func test_supported_variant_types_are_nil_through_string() -> void:
 
 func test_unsupported_variant_error_is_sticky() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(Vector2(1, 2))
+	writer.write_variant(Color(1, 0, 0))
 	assert_error(writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(writer.get_total_bytes(), 0)
 
@@ -396,12 +628,12 @@ func test_invalid_float_format_is_rejected() -> void:
 
 func test_format_validation_precedes_variant_checks() -> void:
 	var length_writer = _variant_writer()
-	length_writer.write_variant(Vector2(1, 2), 99)
+	length_writer.write_variant(Color(1, 0, 0), 99)
 	assert_error(length_writer, BinaryWriter.UNKNOWN_LENGTH_KIND)
 	assert_eq(length_writer.get_total_bytes(), 0)
 
 	var int_writer = _variant_writer()
-	int_writer.write_variant(Vector2(1, 2), BinaryWriter.U64, false, 99)
+	int_writer.write_variant(Color(1, 0, 0), BinaryWriter.U64, false, 99)
 	assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(int_writer.get_total_bytes(), 0)
 
@@ -411,7 +643,7 @@ func test_format_validation_precedes_variant_checks() -> void:
 	assert_eq(float_writer.get_total_bytes(), 0)
 
 	var unsupported_writer = _variant_writer()
-	unsupported_writer.write_variant(Vector2(1, 2))
+	unsupported_writer.write_variant(Color(1, 0, 0))
 	assert_error(unsupported_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(unsupported_writer.get_total_bytes(), 0)
 
@@ -428,7 +660,7 @@ func test_omitted_arguments_match_explicit_defaults() -> void:
 		var explicit_writer = _variant_writer()
 		explicit_writer.write_variant(
 			value, BinaryWriter.U64, false,
-			BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+				BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		)
 		explicit_writer.close()
 		assert_bytes_eq(
@@ -500,6 +732,8 @@ func test_options_are_independent_per_variant_type() -> void:
 
 # endianness
 func test_big_endian_applies_to_payloads_and_prefixes() -> void:
+	var default_be := _default_float(1.5)
+	default_be.reverse()
 	var writer = _variant_writer(64, BinaryWriter.BIG)
 	writer.write_variant(0x01020304, BinaryWriter.U64, false, BinaryWriter.INT_I32)
 	writer.write_variant(1.5)
@@ -507,56 +741,68 @@ func test_big_endian_applies_to_payloads_and_prefixes() -> void:
 	writer.write_variant(null)
 	writer.close()
 	assert_bytes_eq(
-		writer.get_sink().get_data(),
-		[
-			0x02, 0x01, 0x02, 0x03, 0x04,
-			0x03, 0x3F, 0xF8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-			0x04, 0x00, 0x02, 0x61, 0x62,
-			0x00,
+			writer.get_sink().get_data(),
+			[
+					0x02, 0x01, 0x02, 0x03, 0x04,
+					0x03,
+			]
+			+ default_be
+			+ [
+					0x04, 0x00, 0x02, 0x61, 0x62,
+					0x00,
 		]
 	)
 
 func test_native_endian_matches_host() -> void:
 	var native_bytes := _endian_sequence(BinaryWriter.NATIVE)
 	var little_bytes := _endian_sequence(BinaryWriter.LITTLE)
-	assert_eq(little_bytes.size(), 25)
+	assert_eq(little_bytes.size(), 17 + default_float_width())
 	# the supported hosts are little endian, so native must equal little here
 	assert_bytes_eq(native_bytes, little_bytes)
-	assert_bytes_eq(
-		little_bytes,
-		[
-			0x02, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-			0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F,
-			0x04, 0x02, 0x00, 0x61, 0x62,
-			0x01, 0x01,
-		]
-	)
+	var expected: Array = [
+		0x02, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x03,
+	]
+	expected.append_array(_default_float(1.5))
+	expected.append_array([0x04, 0x02, 0x00, 0x61, 0x62, 0x01, 0x01])
+	assert_bytes_eq(little_bytes, expected)
 
 
 
 # sequences and accounting
 func test_sequence_of_supported_variants() -> void:
-	var writer = _variant_writer()
+	var writer = _variant_writer(128)
 	writer.write_variant(null)
 	writer.write_variant(true)
 	writer.write_variant(false)
 	writer.write_variant(7)
 	writer.write_variant(2.5)
 	writer.write_variant("ok")
+	writer.write_variant(Vector2(1, 2))
+	writer.write_variant(Vector2i(3, 4))
+	writer.write_variant(Quaternion(1, 2, 3, 4))
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 34)
+	assert_eq(writer.get_total_bytes(), 45 + 7 * default_float_width())
 	writer.close()
-	assert_bytes_eq(
-		writer.get_sink().get_data(),
-		[
-			0x00,
-			0x01, 0x01,
-			0x01, 0x00,
-			0x02, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-			0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40,
-			0x04, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6F, 0x6B,
-		]
-	)
+	var expected: Array = [
+		0x00,
+		0x01, 0x01,
+		0x01, 0x00,
+		0x02, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x03,
+	]
+	expected.append_array(_default_float(2.5))
+	expected.append_array([
+		0x04, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6F, 0x6B,
+])
+	expected.append_array([0x05])
+	expected.append_array(_default_floats([1.0, 2.0]))
+	expected.append_array([0x06])
+	expected.append_array(_i64(3))
+	expected.append_array(_i64(4))
+	expected.append_array([0x0F])
+	expected.append_array(_default_floats([1.0, 2.0, 3.0, 4.0]))
+	assert_bytes_eq(writer.get_sink().get_data(), expected)
 
 func test_accounting_with_small_buffer() -> void:
 	var writer = _variant_writer(8)
