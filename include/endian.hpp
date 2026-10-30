@@ -5,7 +5,6 @@
 #include <type_traits>
 
 namespace binot {
-  // TODO: try to add class again
   enum Endian {
     Little,
     Big,

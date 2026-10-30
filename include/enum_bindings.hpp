@@ -9,6 +9,10 @@ namespace binot {
   void bind_endian_enum(const godot::StringName& _class);
 
   void bind_length_kind_enum(const godot::StringName& _class);
+
+  void bind_int_format_enum(const godot::StringName& _class);
+
+  void bind_float_format_enum(const godot::StringName& _class);
 }
 
 #endif // BINOT_ENUM_BINDINGS_HPP

@@ -3,7 +3,7 @@
 
 namespace binot {
   // how many bytes are used for length prefixing of strings and arrays
-  enum LengthKind : unsigned char {
+  enum class LengthKind : unsigned char {
     U8, U16, U32, U64,
   };
 }

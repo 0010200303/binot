@@ -13,6 +13,8 @@
 
 #include "endian.hpp"
 #include "length_kind.hpp"
+#include "int_format.hpp"
+#include "float_format.hpp"
 #include "sinks/sinks.hpp"
 
 namespace binot {
@@ -22,35 +24,28 @@ namespace binot {
   public:
     // try to add class again
     enum Error : unsigned char {
-      None              =  0,
-      OutOfRangeI8      =  1,
-      OutOfRangeU8      =  2,
-      OutOfRangeI16     =  3,
-      OutOfRangeU16     =  4,
-      OutOfRangeI32     =  5,
-      OutOfRangeU32     =  6,
-      OutOfRange        =  7,
-      F32NaN            =  8,
-      F32Inf            =  9,
-      F64NaN            = 10,
-      F64Inf            = 11,
-      UnknownLengthKind = 12,
-      SinkInvalid       = 13,
-      SinkWriteFailed   = 14,
-      InvalidEndian     = 15,
-      InvalidBufferSize = 16,
+      None                   =  0,
+      OutOfRangeI8           =  1,
+      OutOfRangeU8           =  2,
+      OutOfRangeI16          =  3,
+      OutOfRangeU16          =  4,
+      OutOfRangeI32          =  5,
+      OutOfRangeU32          =  6,
+      OutOfRange             =  7,
+      F32NaN                 =  8,
+      F32Inf                 =  9,
+      F64NaN                 = 10,
+      F64Inf                 = 11,
+      UnknownLengthKind      = 12,
+      UnknownIntFormat       = 13,
+      UnknownFloatFormat     = 14,
+      SinkInvalid            = 15,
+      SinkWriteFailed        = 16,
+      InvalidEndian          = 17,
+      InvalidBufferSize      = 18,
+      UnsupportedVariantType = 19,
       Unknown    = std::numeric_limits<unsigned char>::max(),
     };
-
-    // do I really need this?
-    // enum class Kind : unsigned char {
-    //    I8 = 0,  U8 = 1,
-    //   I16 = 2, U16 = 3,
-    //   I32 = 4, U32 = 5,
-    //   I64 = 6, U64 = 7,
-    //   F32 = 8, F64 = 9,
-    //   String = 10,
-    // };
 
     private:
       std::vector<uint8_t> buffer;
@@ -95,6 +90,12 @@ namespace binot {
                static_cast<uint64_t>(_buffer_size) <=
                  static_cast<uint64_t>(std::numeric_limits<size_t>::max());
       }
+
+      bool validate_formats(
+        const int64_t length_kind,
+        const int64_t int_format,
+        const int64_t float_format
+      );
 
       template <typename T>
       inline void raw(T value) {
@@ -144,7 +145,7 @@ namespace binot {
         this->raw(static_cast<T>(value));
       }
 
-      inline void write_byte_length(const size_t byte_length, const LengthKind length_kind);
+      inline void write_length_prefix(const size_t byte_length, const LengthKind length_kind);
 
     protected:
       static void _bind_methods();
@@ -270,11 +271,75 @@ namespace binot {
       inline void write_string_utf8(const godot::String& value, const LengthKind length_kind);
       // do not use if the source string contains NUL as a character!
       inline void write_string_utf8_null(const godot::String& value);
+
+      inline void write_int(
+        const int64_t value,
+        const bool truncate = false,
+        const IntFormat int_format = IntFormat::INT_I64
+      );
+
+      inline void write_float(
+        const double value,
+        const FloatFormat float_format = FloatFormat::FLOAT_F64
+      );
+
+      inline void write_variant(
+        const godot::Variant& value,
+        const LengthKind length_kind = LengthKind::U64,
+        const bool truncate = false,
+        const IntFormat int_format = IntFormat::INT_I64,
+        const FloatFormat float_format = FloatFormat::FLOAT_F64
+      );
+
+      inline void write_array(
+        const godot::Array& arr,
+        const LengthKind length_kind,
+        const bool truncate = false,
+        const IntFormat int_format = IntFormat::INT_I64,
+        const FloatFormat float_format = FloatFormat::FLOAT_F64
+      );
+
+
+
+      // bridges
+      void write_string_utf8_bound(
+        const godot::String& value,
+        const int64_t length_kind
+      );
+
+      void write_int_bound(
+        const int64_t value,
+        const bool truncate,
+        const int64_t int_format
+      );
+
+      void write_float_bound(
+        const double value,
+        const int64_t float_format
+      );
+
+      void write_variant_bound(
+        const godot::Variant& value,
+        const int64_t length_kind,
+        const bool truncate,
+        const int64_t int_format,
+        const int64_t float_format
+      );
+
+      void write_array_bound(
+        const godot::Array& arr,
+        const int64_t length_kind,
+        const bool truncate,
+        const int64_t int_format,
+        const int64_t float_format
+      );
   };
 }
 
 VARIANT_ENUM_CAST(binot::Endian);
 VARIANT_ENUM_CAST(binot::LengthKind);
+VARIANT_ENUM_CAST(binot::IntFormat);
+VARIANT_ENUM_CAST(binot::FloatFormat);
 VARIANT_ENUM_CAST(binot::BinaryWriter::Error);
 
 #endif // BINOT_BINARY_WRITER_HPP

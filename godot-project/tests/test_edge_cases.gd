@@ -486,7 +486,7 @@ func _channel_error(channel: String) -> int:
 func test_invalid_endian_boundaries_rejected_by_every_factory() -> void:
 	var invalid_endians := [-1, 3, 4, 15, 99, 255]
 	var accepted_endians := [BinaryWriter.LITTLE, BinaryWriter.BIG, BinaryWriter.NATIVE]
-	assert_eq(BinaryWriter.INVALID_ENDIAN, 15)
+	assert_eq(BinaryWriter.INVALID_ENDIAN, 17)
 
 	for bad_endian in invalid_endians:
 		var memory_writer_instance = BinaryWriter.create_to_memory(8, bad_endian)
@@ -915,7 +915,7 @@ func _apply_lazy_sequence_step(writer, step: int) -> void:
 # buffer size
 func test_invalid_buffer_size_boundaries_rejected() -> void:
 	# every negative boundary
-	assert_eq(BinaryWriter.INVALID_BUFFER_SIZE, 16)
+	assert_eq(BinaryWriter.INVALID_BUFFER_SIZE, 18)
 	var i64_min := -9223372036854775807 - 1
 	var bad_sizes := [-1, -2, -5, -1048576, i64_min]
 

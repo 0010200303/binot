@@ -29,11 +29,12 @@ func test_error_constant_values() -> void:
 	assert_eq(BinaryWriter.F64_NAN, 10)
 	assert_eq(BinaryWriter.F64_INF, 11)
 	assert_eq(BinaryWriter.UNKNOWN_LENGTH_KIND, 12)
-	assert_eq(BinaryWriter.SINK_INVALID, 13)
-	assert_eq(BinaryWriter.SINK_WRITE_FAILED, 14)
-	assert_eq(BinaryWriter.INVALID_ENDIAN, 15)
-	assert_eq(BinaryWriter.INVALID_BUFFER_SIZE, 16)
-	assert_eq(BinaryWriter.UNKNOWN, 255)
+	assert_eq(BinaryWriter.UNKNOWN_INT_FORMAT, 13)
+	assert_eq(BinaryWriter.UNKNOWN_FLOAT_FORMAT, 14)
+	assert_eq(BinaryWriter.SINK_INVALID, 15)
+	assert_eq(BinaryWriter.SINK_WRITE_FAILED, 16)
+	assert_eq(BinaryWriter.INVALID_ENDIAN, 17)
+	assert_eq(BinaryWriter.INVALID_BUFFER_SIZE, 18)
 
 func test_error_constant_values_are_unique() -> void:
 	var values := [
@@ -50,6 +51,8 @@ func test_error_constant_values_are_unique() -> void:
 		BinaryWriter.F64_NAN,
 		BinaryWriter.F64_INF,
 		BinaryWriter.UNKNOWN_LENGTH_KIND,
+		BinaryWriter.UNKNOWN_INT_FORMAT,
+		BinaryWriter.UNKNOWN_FLOAT_FORMAT,
 		BinaryWriter.SINK_INVALID,
 		BinaryWriter.SINK_WRITE_FAILED,
 		BinaryWriter.INVALID_ENDIAN,

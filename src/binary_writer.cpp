@@ -6,6 +6,8 @@
 
 #include "enum_bindings.hpp"
 
+#define MAX_SUPPORT_VARIANT_TYPE godot::Variant::Type::STRING
+
 using namespace binot;
 
 BinaryWriter::BinaryWriter(
@@ -273,7 +275,7 @@ void BinaryWriter::ensure_buffer_capacity(const size_t required) {
   this->buffer.resize(target);
 }
 
-inline void BinaryWriter::write_byte_length(const size_t byte_length, const LengthKind length_kind) {
+inline void BinaryWriter::write_length_prefix(const size_t byte_length, const LengthKind length_kind) {
   if (length_kind == LengthKind::U64) {
     this->write_u64(static_cast<uint64_t>(byte_length));
   }
@@ -353,7 +355,7 @@ inline void BinaryWriter::write_string_utf8(const godot::String& value, const Le
   const godot::CharString utf8 = value.utf8();
   const size_t byte_length = static_cast<size_t>(utf8.length());
 
-  this->write_byte_length(byte_length, length_kind);
+  this->write_length_prefix(byte_length, length_kind);
   if (this->has_error() == true)
     return;
   
@@ -368,6 +370,223 @@ inline void BinaryWriter::write_string_utf8_null(const godot::String& value) {
   this->write_u8(0x00);
 }
 
+inline void BinaryWriter::write_int(
+  const int64_t value,
+  const bool truncate,
+  const IntFormat int_format
+) {
+  switch (int_format) {
+    case IntFormat::INT_I8:
+      this->write_i8(value, truncate);
+      break;
+    case IntFormat::INT_U8:
+      this->write_u8(value, truncate);
+      break;
+    case IntFormat::INT_I16:
+      this->write_i16(value, truncate);
+      break;
+    case IntFormat::INT_U16:
+      this->write_u16(value, truncate);
+      break;
+    case IntFormat::INT_I32:
+      this->write_i32(value, truncate);
+      break;
+    case IntFormat::INT_U32:
+      this->write_u32(value, truncate);
+      break;
+    case IntFormat::INT_I64:
+      this->write_i64(value, truncate);
+      break;
+    case IntFormat::INT_U64:
+      this->write_u64(static_cast<uint64_t>(value), truncate);
+      break;
+    default:
+      this->set_error(Error::UnknownIntFormat);
+      break;
+  }
+}
+
+inline void BinaryWriter::write_float(
+  const double value,
+  const FloatFormat float_format
+) {
+  switch (float_format) {
+    case FloatFormat::FLOAT_F32_INF_NAN:
+      this->write_f32_inf_nan(value);
+      break;
+    case FloatFormat::FLOAT_F32_INF:
+      this->write_f32_inf(value);
+      break;
+    case FloatFormat::FLOAT_F32:
+      this->write_f32(value);
+      break;
+    case FloatFormat::FLOAT_F64_INF_NAN:
+      this->write_f64_inf_nan(value);
+      break;
+    case FloatFormat::FLOAT_F64_INF:
+      this->write_f64_inf(value);
+      break;
+    case FloatFormat::FLOAT_F64:
+      this->write_f64(value);
+      break;
+    default:
+      this->set_error(Error::UnknownFloatFormat);
+      break;
+  }
+}
+
+inline void BinaryWriter::write_variant(
+  const godot::Variant& value,
+  const LengthKind length_kind,
+  const bool truncate,
+  const IntFormat int_format,
+  const FloatFormat float_format
+) {
+  if (value.get_type() > MAX_SUPPORT_VARIANT_TYPE) {
+    this->set_error(Error::UnsupportedVariantType);
+    return;
+  }
+
+  this->write_u8(value.get_type());
+
+  switch (value.get_type()) {
+    case godot::Variant::Type::NIL:
+      break;
+    case godot::Variant::Type::BOOL:
+      this->write_u8(value);
+      break;
+    case godot::Variant::Type::INT:
+      this->write_int(value, truncate, int_format);
+      break;
+    case godot::Variant::Type::FLOAT:
+      this->write_float(value, float_format);
+      break;
+    case godot::Variant::Type::STRING:
+      this->write_string_utf8(value, length_kind);
+      break;
+    default:
+      this->set_error(Error::UnsupportedVariantType);
+      break;
+  }
+}
+
+inline void BinaryWriter::write_array(
+  const godot::Array& arr,
+  const LengthKind length_kind,
+  const bool truncate,
+  const IntFormat int_format,
+  const FloatFormat float_format
+) {
+  const size_t count = static_cast<size_t>(arr.size());
+
+  for (int i = 0; i < count; ++i) {
+    if (arr[i].get_type() > MAX_SUPPORT_VARIANT_TYPE) {
+      this->set_error(Error::UnsupportedVariantType);
+      return;
+    }
+  }
+
+  this->write_length_prefix(count, length_kind);
+  if (this->has_error() == true)
+    return;
+
+  for (int i = 0; i < count && this->has_error() == false; ++i)
+    this->write_variant(arr[i], length_kind, truncate, int_format, float_format);
+}
+
+bool BinaryWriter::validate_formats(
+  const int64_t length_kind,
+  const int64_t int_format,
+  const int64_t float_format
+) {
+  if (length_kind < 0 || length_kind > static_cast<int64_t>(LengthKind::U64)) {
+    this->set_error(Error::UnknownLengthKind);
+    return false;
+  }
+
+  if (int_format < 0 || int_format > static_cast<int64_t>(IntFormat::INT_U64)) {
+    this->set_error(Error::UnknownIntFormat);
+    return false;
+  }
+
+  if (float_format < 0 ||
+      float_format > static_cast<int64_t>(FloatFormat::FLOAT_F64)) {
+    this->set_error(Error::UnknownFloatFormat);
+    return false;
+  }
+
+  return true;
+}
+
+void BinaryWriter::write_string_utf8_bound(
+  const godot::String& value,
+  const int64_t length_kind
+) {
+  if (this->validate_formats(length_kind, 0, 0) == false)
+    return;
+
+  this->write_string_utf8(value, static_cast<LengthKind>(length_kind));
+}
+
+void BinaryWriter::write_int_bound(
+  const int64_t value,
+  const bool truncate,
+  const int64_t int_format
+) {
+  if (this->validate_formats(0, int_format, 0) == false)
+    return;
+
+  this->write_int(value, truncate, static_cast<IntFormat>(int_format));
+}
+
+void BinaryWriter::write_float_bound(
+  const double value,
+  const int64_t float_format
+) {
+  if (this->validate_formats(0, 0, float_format) == false)
+    return;
+
+  this->write_float(value, static_cast<FloatFormat>(float_format));
+}
+
+void BinaryWriter::write_variant_bound(
+  const godot::Variant& value,
+  const int64_t length_kind,
+  const bool truncate,
+  const int64_t int_format,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, int_format, float_format) == false)
+    return;
+
+  this->write_variant(
+    value,
+    static_cast<LengthKind>(length_kind),
+    truncate,
+    static_cast<IntFormat>(int_format),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
+void BinaryWriter::write_array_bound(
+  const godot::Array& arr,
+  const int64_t length_kind,
+  const bool truncate,
+  const int64_t int_format,
+  const int64_t float_format
+) {
+  if (this->validate_formats(length_kind, int_format, float_format) == false)
+    return;
+
+  this->write_array(
+    arr,
+    static_cast<LengthKind>(length_kind),
+    truncate,
+    static_cast<IntFormat>(int_format),
+    static_cast<FloatFormat>(float_format)
+  );
+}
+
 void BinaryWriter::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
@@ -377,6 +596,8 @@ void BinaryWriter::_bind_methods() {
   // enums
   binot::bind_endian_enum(_class);
   binot::bind_length_kind_enum(_class);
+  binot::bind_int_format_enum(_class);
+  binot::bind_float_format_enum(_class);
 
   ClassDB::bind_integer_constant(
     _class, "Error", "NONE", static_cast<int64_t>(Error::None)
@@ -425,6 +646,14 @@ void BinaryWriter::_bind_methods() {
     static_cast<int64_t>(Error::UnknownLengthKind)
   );
   ClassDB::bind_integer_constant(
+    _class, "Error", "UNKNOWN_INT_FORMAT",
+    static_cast<int64_t>(Error::UnknownIntFormat)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "UNKNOWN_FLOAT_FORMAT",
+    static_cast<int64_t>(Error::UnknownFloatFormat)
+  );
+  ClassDB::bind_integer_constant(
     _class, "Error", "SINK_WRITE_FAILED",
     static_cast<int64_t>(Error::SinkWriteFailed)
   );
@@ -439,6 +668,10 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_integer_constant(
     _class, "Error", "INVALID_BUFFER_SIZE",
     static_cast<int64_t>(Error::InvalidBufferSize)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "UNSUPPORTED_VARIANT_TYPE",
+    static_cast<int64_t>(Error::UnsupportedVariantType)
   );
   ClassDB::bind_integer_constant(
     _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
@@ -519,11 +752,47 @@ void BinaryWriter::_bind_methods() {
 
   ClassDB::bind_method(
     D_METHOD("write_string_utf8", "value", "length_kind"),
-    &BinaryWriter::write_string_utf8,
+    &BinaryWriter::write_string_utf8_bound,
     static_cast<int64_t>(LengthKind::U32)
   );
   ClassDB::bind_method(
     D_METHOD("write_string_utf8_null", "value"),
     &BinaryWriter::write_string_utf8_null
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_int", "value", "truncate", "int_format"),
+    &BinaryWriter::write_int_bound,
+    false,
+    static_cast<int64_t>(IntFormat::INT_I64)
+  );
+  ClassDB::bind_method(
+    D_METHOD("write_float", "value", "float_format"),
+    &BinaryWriter::write_float_bound,
+    static_cast<int64_t>(FloatFormat::FLOAT_F64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD(
+      "write_variant", "value", "length_kind", "truncate",
+      "int_format", "float_format"
+    ),
+    &BinaryWriter::write_variant_bound,
+    static_cast<int64_t>(LengthKind::U64),
+    false,
+    static_cast<int64_t>(IntFormat::INT_I64),
+    static_cast<int64_t>(FloatFormat::FLOAT_F64)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD(
+      "write_array", "value", "length_kind", "truncate",
+      "int_format", "float_format"
+    ),
+    &BinaryWriter::write_array_bound,
+    static_cast<int64_t>(LengthKind::U32),
+    false,
+    static_cast<int64_t>(IntFormat::INT_I64),
+    static_cast<int64_t>(FloatFormat::FLOAT_F64)
   );
 }
