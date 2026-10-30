@@ -6,7 +6,7 @@
 
 #include "enum_bindings.hpp"
 
-#define MAX_SUPPORT_VARIANT_TYPE godot::Variant::Type::STRING
+#define MAX_SUPPORT_VARIANT_TYPE godot::Variant::Type::PROJECTION
 
 using namespace binot;
 
@@ -99,75 +99,6 @@ godot::Ref<BinaryWriter> BinaryWriter::create_to_file(
     return make_failed(Error::SinkInvalid, endian);
 
   return create(buffer_size, endian, file);
-}
-
-// GDScript-facing factories
-godot::Ref<BinaryWriter> BinaryWriter::create_from_access_bound(
-  const godot::Ref<godot::FileAccess> file,
-  const int64_t _buffer_size,
-  const int64_t _endian
-) {
-  if (is_valid_buffer_size(_buffer_size) == false)
-    return make_failed(Error::InvalidBufferSize);
-  if (is_valid_endian(_endian) == false)
-    return make_failed(Error::InvalidEndian);
-
-  return create_to_access(
-    file,
-    static_cast<size_t>(_buffer_size),
-    static_cast<Endian>(_endian)
-  );
-}
-
-godot::Ref<BinaryWriter> BinaryWriter::create_with_sink_bound(
-  const int64_t _buffer_size,
-  const int64_t _endian,
-  const godot::Ref<Sink> sink
-) {
-  if (is_valid_buffer_size(_buffer_size) == false)
-    return make_failed(Error::InvalidBufferSize);
-  if (is_valid_endian(_endian) == false)
-    return make_failed(Error::InvalidEndian);
-
-  return create(
-    static_cast<size_t>(_buffer_size),
-    static_cast<Endian>(_endian),
-    sink
-  );
-}
-
-godot::Ref<BinaryWriter> BinaryWriter::create_to_memory_bound(
-  const int64_t _buffer_size,
-  const int64_t _endian
-) {
-  if (is_valid_buffer_size(_buffer_size) == false)
-    return make_failed(Error::InvalidBufferSize);
-  if (is_valid_endian(_endian) == false)
-    return make_failed(Error::InvalidEndian);
-
-  return create_to_memory(
-    static_cast<size_t>(_buffer_size),
-    static_cast<Endian>(_endian)
-  );
-}
-
-godot::Ref<BinaryWriter> BinaryWriter::create_to_file_bound(
-  const godot::String& path,
-  const int64_t _buffer_size,
-  const int64_t _endian,
-  const bool append
-) {
-  if (is_valid_buffer_size(_buffer_size) == false)
-    return make_failed(Error::InvalidBufferSize);
-  if (is_valid_endian(_endian) == false)
-    return make_failed(Error::InvalidEndian);
-
-  return create_to_file(
-    path,
-    static_cast<size_t>(_buffer_size),
-    static_cast<Endian>(_endian),
-    append
-  );
 }
 
 void BinaryWriter::set_sink(const godot::Ref<Sink> sink) {
@@ -275,7 +206,7 @@ void BinaryWriter::ensure_buffer_capacity(const size_t required) {
   this->buffer.resize(target);
 }
 
-inline void BinaryWriter::write_length_prefix(const size_t byte_length, const LengthKind length_kind) {
+void BinaryWriter::write_length_prefix(const size_t byte_length, const LengthKind length_kind) {
   if (length_kind == LengthKind::U64) {
     this->write_u64(static_cast<uint64_t>(byte_length));
   }
@@ -301,11 +232,11 @@ inline void BinaryWriter::write_length_prefix(const size_t byte_length, const Le
   }
 }
 
-inline void BinaryWriter::write_f32_inf_nan(const double value) {
+void BinaryWriter::write_f32_inf_nan(const double value) {
   this->raw(static_cast<float>(value));
 }
 
-inline void BinaryWriter::write_f32_inf(const double value) {
+void BinaryWriter::write_f32_inf(const double value) {
   const float f = static_cast<float>(value);
   if (std::isnan(f) == true) {
     this->set_error(Error::F32NaN);
@@ -314,7 +245,7 @@ inline void BinaryWriter::write_f32_inf(const double value) {
   this->raw(f);
 }
 
-inline void BinaryWriter::write_f32(const double value) {
+void BinaryWriter::write_f32(const double value) {
   const float f = static_cast<float>(value);
   if (std::isnan(f) == true) {
     this->set_error(Error::F32NaN);
@@ -327,11 +258,11 @@ inline void BinaryWriter::write_f32(const double value) {
   this->raw(f);
 }
 
-inline void BinaryWriter::write_f64_inf_nan(const double value) {
+void BinaryWriter::write_f64_inf_nan(const double value) {
   this->raw(value);
 }
 
-inline void BinaryWriter::write_f64_inf(const double value) {
+void BinaryWriter::write_f64_inf(const double value) {
   if (std::isnan(value) == true) {
     this->set_error(Error::F64NaN);
     return;
@@ -339,7 +270,7 @@ inline void BinaryWriter::write_f64_inf(const double value) {
   this->raw(value);
 }
 
-inline void BinaryWriter::write_f64(const double value) {
+void BinaryWriter::write_f64(const double value) {
   if (std::isnan(value) == true) {
     this->set_error(Error::F64NaN);
     return;
@@ -351,7 +282,7 @@ inline void BinaryWriter::write_f64(const double value) {
   this->raw(value);
 }
 
-inline void BinaryWriter::write_string_utf8(const godot::String& value, const LengthKind length_kind) {
+void BinaryWriter::write_string_utf8(const godot::String& value, const LengthKind length_kind) {
   const godot::CharString utf8 = value.utf8();
   const size_t byte_length = static_cast<size_t>(utf8.length());
 
@@ -362,7 +293,7 @@ inline void BinaryWriter::write_string_utf8(const godot::String& value, const Le
   this->append(utf8.get_data(), byte_length);
 }
 
-inline void BinaryWriter::write_string_utf8_null(const godot::String& value) {
+void BinaryWriter::write_string_utf8_null(const godot::String& value) {
   const godot::CharString utf8 = value.utf8();
   const size_t byte_length = static_cast<size_t>(utf8.length());
   
@@ -370,7 +301,7 @@ inline void BinaryWriter::write_string_utf8_null(const godot::String& value) {
   this->write_u8(0x00);
 }
 
-inline void BinaryWriter::write_int(
+void BinaryWriter::write_int(
   const int64_t value,
   const bool truncate,
   const IntFormat int_format
@@ -406,7 +337,7 @@ inline void BinaryWriter::write_int(
   }
 }
 
-inline void BinaryWriter::write_float(
+void BinaryWriter::write_float(
   const double value,
   const FloatFormat float_format
 ) {
@@ -435,7 +366,147 @@ inline void BinaryWriter::write_float(
   }
 }
 
-inline void BinaryWriter::write_variant(
+void BinaryWriter::write_vector2(
+  const godot::Vector2& value,
+  const FloatFormat float_format
+) {
+  this->write_float(value.x, float_format);
+  this->write_float(value.y, float_format);
+}
+
+void BinaryWriter::write_vector2i(
+  const godot::Vector2i& value,
+  const bool truncate,
+  const IntFormat int_format
+) {
+  this->write_int(value.x, truncate, int_format);
+  this->write_int(value.y, truncate, int_format);
+}
+
+void BinaryWriter::write_vector3(
+  const godot::Vector3& value,
+  const FloatFormat float_format
+) {
+  this->write_float(value.x, float_format);
+  this->write_float(value.y, float_format);
+  this->write_float(value.z, float_format);
+}
+
+void BinaryWriter::write_vector3i(
+  const godot::Vector3i& value,
+  const bool truncate,
+  const IntFormat int_format
+) {
+  this->write_int(value.x, truncate, int_format);
+  this->write_int(value.y, truncate, int_format);
+  this->write_int(value.z, truncate, int_format);
+}
+
+void BinaryWriter::write_vector4(
+  const godot::Vector4& value,
+  const FloatFormat float_format
+) {
+  this->write_float(value.x, float_format);
+  this->write_float(value.y, float_format);
+  this->write_float(value.z, float_format);
+  this->write_float(value.w, float_format);
+}
+
+void BinaryWriter::write_vector4i(
+  const godot::Vector4i& value,
+  const bool truncate,
+  const IntFormat int_format
+) {
+  this->write_int(value.x, truncate, int_format);
+  this->write_int(value.y, truncate, int_format);
+  this->write_int(value.z, truncate, int_format);
+  this->write_int(value.w, truncate, int_format);
+}
+
+void BinaryWriter::write_rect2(
+  const godot::Rect2& value,
+  const FloatFormat float_format
+) {
+  this->write_float(value.position.x, float_format);
+  this->write_float(value.position.y, float_format);
+  this->write_float(value.size.width, float_format);
+  this->write_float(value.size.height, float_format);
+}
+
+void BinaryWriter::write_rect2i(
+  const godot::Rect2i& value,
+  const bool truncate,
+  const IntFormat int_format
+) {
+  this->write_int(value.position.x, truncate, int_format);
+  this->write_int(value.position.y, truncate, int_format);
+  this->write_int(value.size.width, truncate, int_format);
+  this->write_int(value.size.height, truncate, int_format);
+}
+
+void BinaryWriter::write_basis(
+  const godot::Basis& value,
+  const FloatFormat float_format
+) {
+  this->write_vector3(value.rows[0], float_format);
+  this->write_vector3(value.rows[1], float_format);
+  this->write_vector3(value.rows[2], float_format);
+}
+
+void BinaryWriter::write_transform2d(
+  const godot::Transform2D& value,
+  const FloatFormat float_format
+) {
+  this->write_vector2(value.columns[0], float_format);
+  this->write_vector2(value.columns[1], float_format);
+  this->write_vector2(value.columns[2], float_format);
+}
+
+void BinaryWriter::write_transform3d(
+  const godot::Transform3D& value,
+  const FloatFormat float_format
+) {
+  this->write_basis(value.basis, float_format);
+  this->write_vector3(value.origin, float_format);
+}
+
+void BinaryWriter::write_plane(
+  const godot::Plane& value,
+  const FloatFormat float_format
+) {
+  this->write_vector3(value.normal, float_format);
+  this->write_float(value.d, float_format);
+}
+
+void BinaryWriter::write_quaternion(
+  const godot::Quaternion& value,
+  const FloatFormat float_format
+) {
+  this->write_float(value.x, float_format);
+  this->write_float(value.y, float_format);
+  this->write_float(value.z, float_format);
+  this->write_float(value.w, float_format);
+}
+
+void BinaryWriter::write_aabb(
+  const godot::AABB& value,
+  const FloatFormat float_format
+) {
+  this->write_vector3(value.position, float_format);
+  this->write_vector3(value.size, float_format);
+}
+
+void BinaryWriter::write_projection(
+  const godot::Projection& value,
+  const FloatFormat float_format
+) {
+  this->write_vector4(value.columns[0], float_format);
+  this->write_vector4(value.columns[1], float_format);
+  this->write_vector4(value.columns[2], float_format);
+  this->write_vector4(value.columns[3], float_format);
+}
+
+void BinaryWriter::write_variant(
   const godot::Variant& value,
   const LengthKind length_kind,
   const bool truncate,
@@ -464,6 +535,51 @@ inline void BinaryWriter::write_variant(
     case godot::Variant::Type::STRING:
       this->write_string_utf8(value, length_kind);
       break;
+    case godot::Variant::Type::VECTOR2:
+      this->write_vector2(value, float_format);
+      break;
+    case godot::Variant::Type::VECTOR2I:
+      this->write_vector2i(value, truncate, int_format);
+      break;
+    case godot::Variant::Type::VECTOR3:
+      this->write_vector3(value, float_format);
+      break;
+    case godot::Variant::Type::VECTOR3I:
+      this->write_vector3i(value, truncate, int_format);
+      break;
+    case godot::Variant::Type::VECTOR4:
+      this->write_vector4(value, float_format);
+      break;
+    case godot::Variant::Type::VECTOR4I:
+      this->write_vector4i(value, truncate, int_format);
+      break;
+    case godot::Variant::Type::RECT2:
+      this->write_rect2(value, float_format);
+      break;
+    case godot::Variant::Type::RECT2I:
+      this->write_rect2i(value, truncate, int_format);
+      break;
+    case godot::Variant::Type::BASIS:
+      this->write_basis(value, float_format);
+      break;
+    case godot::Variant::Type::TRANSFORM2D:
+      this->write_transform2d(value, float_format);
+      break;
+    case godot::Variant::Type::TRANSFORM3D:
+      this->write_transform3d(value, float_format);
+      break;
+    case godot::Variant::Type::PLANE:
+      this->write_plane(value, float_format);
+      break;
+    case godot::Variant::Type::QUATERNION:
+      this->write_quaternion(value, float_format);
+      break;
+    case godot::Variant::Type::AABB:
+      this->write_aabb(value, float_format);
+      break;
+    case godot::Variant::Type::PROJECTION:
+      this->write_projection(value, float_format);
+      break;
     default:
       this->set_error(Error::UnsupportedVariantType);
       break;
@@ -472,7 +588,7 @@ inline void BinaryWriter::write_variant(
 
 // TODO: optimize for typed array:
 // only write type tag once not per element and accelerate writing
-inline void BinaryWriter::write_array(
+void BinaryWriter::write_array(
   const godot::Array& arr,
   const LengthKind length_kind,
   const bool truncate,
@@ -498,102 +614,6 @@ inline void BinaryWriter::write_array(
   if (arr.is_typed() == true) {
     godot::UtilityFunctions::printerr("Array is typed and should be optimized!");
   }
-}
-
-
-
-// bridges
-bool BinaryWriter::validate_formats(
-  const int64_t length_kind,
-  const int64_t int_format,
-  const int64_t float_format
-) {
-  if (length_kind < 0 || length_kind > static_cast<int64_t>(LengthKind::U64)) {
-    this->set_error(Error::UnknownLengthKind);
-    return false;
-  }
-
-  if (int_format < 0 || int_format > static_cast<int64_t>(IntFormat::INT_U64)) {
-    this->set_error(Error::UnknownIntFormat);
-    return false;
-  }
-
-  if (float_format < 0 ||
-      float_format > static_cast<int64_t>(FloatFormat::FLOAT_F64)) {
-    this->set_error(Error::UnknownFloatFormat);
-    return false;
-  }
-
-  return true;
-}
-
-void BinaryWriter::write_string_utf8_bound(
-  const godot::String& value,
-  const int64_t length_kind
-) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
-    return;
-
-  this->write_string_utf8(value, static_cast<LengthKind>(length_kind));
-}
-
-void BinaryWriter::write_int_bound(
-  const int64_t value,
-  const bool truncate,
-  const int64_t int_format
-) {
-  if (this->validate_formats(0, int_format, 0) == false)
-    return;
-
-  this->write_int(value, truncate, static_cast<IntFormat>(int_format));
-}
-
-void BinaryWriter::write_float_bound(
-  const double value,
-  const int64_t float_format
-) {
-  if (this->validate_formats(0, 0, float_format) == false)
-    return;
-
-  this->write_float(value, static_cast<FloatFormat>(float_format));
-}
-
-void BinaryWriter::write_variant_bound(
-  const godot::Variant& value,
-  const int64_t length_kind,
-  const bool truncate,
-  const int64_t int_format,
-  const int64_t float_format
-) {
-  if (this->validate_formats(length_kind, int_format, float_format) == false)
-    return;
-
-  this->write_variant(
-    value,
-    static_cast<LengthKind>(length_kind),
-    truncate,
-    static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format)
-  );
-}
-
-void BinaryWriter::write_array_bound(
-  const godot::Array& arr,
-  const int64_t length_kind,
-  const bool truncate,
-  const int64_t int_format,
-  const int64_t float_format
-) {
-  if (this->validate_formats(length_kind, int_format, float_format) == false)
-    return;
-
-  this->write_array(
-    arr,
-    static_cast<LengthKind>(length_kind),
-    truncate,
-    static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format)
-  );
 }
 
 void BinaryWriter::_bind_methods() {
@@ -773,12 +793,106 @@ void BinaryWriter::_bind_methods() {
     D_METHOD("write_int", "value", "truncate", "int_format"),
     &BinaryWriter::write_int_bound,
     false,
-    static_cast<int64_t>(IntFormat::INT_I64)
+    static_cast<int64_t>(DEFAULT_INT_FORMAT)
   );
   ClassDB::bind_method(
     D_METHOD("write_float", "value", "float_format"),
     &BinaryWriter::write_float_bound,
-    static_cast<int64_t>(FloatFormat::FLOAT_F64)
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector2", "value", "float_format"),
+    &BinaryWriter::write_vector2_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector3", "value", "float_format"),
+    &BinaryWriter::write_vector3_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector4", "value", "float_format"),
+    &BinaryWriter::write_vector4_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_rect2", "value", "float_format"),
+    &BinaryWriter::write_rect2_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_basis", "value", "float_format"),
+    &BinaryWriter::write_basis_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_transform2d", "value", "float_format"),
+    &BinaryWriter::write_transform2d_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_transform3d", "value", "float_format"),
+    &BinaryWriter::write_transform3d_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_plane", "value", "float_format"),
+    &BinaryWriter::write_plane_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_quaternion", "value", "float_format"),
+    &BinaryWriter::write_quaternion_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_aabb", "value", "float_format"),
+    &BinaryWriter::write_aabb_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_projection", "value", "float_format"),
+    &BinaryWriter::write_projection_bound,
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector2i", "value", "truncate", "int_format"),
+    &BinaryWriter::write_vector2i_bound,
+    false,
+    static_cast<int64_t>(DEFAULT_INT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector3i", "value", "truncate", "int_format"),
+    &BinaryWriter::write_vector3i_bound,
+    false,
+    static_cast<int64_t>(DEFAULT_INT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_vector4i", "value", "truncate", "int_format"),
+    &BinaryWriter::write_vector4i_bound,
+    false,
+    static_cast<int64_t>(DEFAULT_INT_FORMAT)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_rect2i", "value", "truncate", "int_format"),
+    &BinaryWriter::write_rect2i_bound,
+    false,
+    static_cast<int64_t>(DEFAULT_INT_FORMAT)
   );
 
   ClassDB::bind_method(
@@ -789,8 +903,8 @@ void BinaryWriter::_bind_methods() {
     &BinaryWriter::write_variant_bound,
     static_cast<int64_t>(LengthKind::U64),
     false,
-    static_cast<int64_t>(IntFormat::INT_I64),
-    static_cast<int64_t>(FloatFormat::FLOAT_F64)
+    static_cast<int64_t>(DEFAULT_INT_FORMAT),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 
   ClassDB::bind_method(
@@ -801,7 +915,7 @@ void BinaryWriter::_bind_methods() {
     &BinaryWriter::write_array_bound,
     static_cast<int64_t>(LengthKind::U32),
     false,
-    static_cast<int64_t>(IntFormat::INT_I64),
-    static_cast<int64_t>(FloatFormat::FLOAT_F64)
+    static_cast<int64_t>(DEFAULT_INT_FORMAT),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 }

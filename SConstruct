@@ -1,6 +1,10 @@
 #!/usr/bin/env python
 import os
 
+_target = ARGUMENTS.get("target", "template_debug")
+if _target in ("template_release", "editor"):
+    ARGUMENTS.setdefault("lto", "full")
+
 # godot-cpp as git submodule
 env = SConscript("godot-cpp/SConstruct")
 env.Append(CPPPATH=["src", "include"])

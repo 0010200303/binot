@@ -60,6 +60,11 @@ namespace binot {
     godot::ClassDB::bind_integer_constant(
       _class, "IntFormat", "INT_U64", static_cast<int64_t>(IntFormat::INT_U64)
     );
+
+    godot::ClassDB::bind_integer_constant(
+      _class, "IntFormat", "DEFAULT_INT_FORMAT",
+      static_cast<int64_t>(DEFAULT_INT_FORMAT)
+    );
   }
 
   void bind_float_format_enum(const godot::StringName& _class) {
@@ -80,6 +85,11 @@ namespace binot {
     );
     godot::ClassDB::bind_integer_constant(
       _class, "FloatFormat", "FLOAT_F64", static_cast<int64_t>(FloatFormat::FLOAT_F64)
+    );
+
+    godot::ClassDB::bind_integer_constant(
+      _class, "FloatFormat", "DEFAULT_FLOAT_FORMAT",
+      static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
     );
   }
 }

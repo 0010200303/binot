@@ -10,6 +10,26 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/core/binder_common.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/variant.hpp>
+
+#include <godot_cpp/variant/vector2.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
+#include <godot_cpp/variant/vector3.hpp>
+#include <godot_cpp/variant/vector3i.hpp>
+#include <godot_cpp/variant/vector4.hpp>
+#include <godot_cpp/variant/vector4i.hpp>
+#include <godot_cpp/variant/rect2.hpp>
+#include <godot_cpp/variant/rect2i.hpp>
+#include <godot_cpp/variant/basis.hpp>
+#include <godot_cpp/variant/transform2d.hpp>
+#include <godot_cpp/variant/transform3d.hpp>
+#include <godot_cpp/variant/plane.hpp>
+#include <godot_cpp/variant/quaternion.hpp>
+#include <godot_cpp/variant/aabb.hpp>
+#include <godot_cpp/variant/projection.hpp>
+
+#include <godot_cpp/variant/array.hpp>
 
 #include "endian.hpp"
 #include "length_kind.hpp"
@@ -145,7 +165,7 @@ namespace binot {
         this->raw(static_cast<T>(value));
       }
 
-      inline void write_length_prefix(const size_t byte_length, const LengthKind length_kind);
+      void write_length_prefix(const size_t byte_length, const LengthKind length_kind);
 
     protected:
       static void _bind_methods();
@@ -261,42 +281,127 @@ namespace binot {
       // normal variant fails on infity and nan values
       // inf variant explicitly allows infite values
       // inf_nan variant explicitly allows infinite and nan values
-      inline void write_f32_inf_nan(const double value);
-      inline void write_f32_inf(const double value);
-      inline void write_f32(const double value);
-      inline void write_f64_inf_nan(const double value);
-      inline void write_f64_inf(const double value);
-      inline void write_f64(const double value);
+      void write_f32_inf_nan(const double value);
+      void write_f32_inf(const double value);
+      void write_f32(const double value);
+      void write_f64_inf_nan(const double value);
+      void write_f64_inf(const double value);
+      void write_f64(const double value);
 
-      inline void write_string_utf8(const godot::String& value, const LengthKind length_kind);
+      void write_string_utf8(const godot::String& value, const LengthKind length_kind);
       // do not use if the source string contains NUL as a character!
-      inline void write_string_utf8_null(const godot::String& value);
+      void write_string_utf8_null(const godot::String& value);
 
-      inline void write_int(
+      // writing any int based on IntFormat
+      void write_int(
         const int64_t value,
         const bool truncate = false,
-        const IntFormat int_format = IntFormat::INT_I64
+        const IntFormat int_format = DEFAULT_INT_FORMAT
       );
 
-      inline void write_float(
+      // writing any floating point number based on FloatFormat
+      void write_float(
         const double value,
-        const FloatFormat float_format = FloatFormat::FLOAT_F64
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
-      inline void write_variant(
+      void write_vector2(
+        const godot::Vector2& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_vector2i(
+        const godot::Vector2i& value,
+        const bool truncate = false,
+        const IntFormat int_format = DEFAULT_INT_FORMAT
+      );
+
+      void write_vector3(
+        const godot::Vector3& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_vector3i(
+        const godot::Vector3i& value,
+        const bool truncate = false,
+        const IntFormat int_format = DEFAULT_INT_FORMAT
+      );
+
+      void write_vector4(
+        const godot::Vector4& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_vector4i(
+        const godot::Vector4i& value,
+        const bool truncate = false,
+        const IntFormat int_format = DEFAULT_INT_FORMAT
+      );
+
+      void write_rect2(
+        const godot::Rect2& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_rect2i(
+        const godot::Rect2i& value,
+        const bool truncate = false,
+        const IntFormat int_format = DEFAULT_INT_FORMAT
+      );
+
+      void write_basis(
+        const godot::Basis& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_transform2d(
+        const godot::Transform2D& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_transform3d(
+        const godot::Transform3D& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_plane(
+        const godot::Plane& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_quaternion(
+        const godot::Quaternion& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_aabb(
+        const godot::AABB& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_projection(
+        const godot::Projection& value,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      // write generic variant with tag for identification when reading
+      void write_variant(
         const godot::Variant& value,
         const LengthKind length_kind = LengthKind::U64,
         const bool truncate = false,
-        const IntFormat int_format = IntFormat::INT_I64,
-        const FloatFormat float_format = FloatFormat::FLOAT_F64
+        const IntFormat int_format = DEFAULT_INT_FORMAT,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
-      inline void write_array(
+      // write generic array either typed or untyped
+      // untyped array write each element with its respective type tag
+      // has specilization for typed arrays omitting per element tag
+      void write_array(
         const godot::Array& arr,
         const LengthKind length_kind,
         const bool truncate = false,
-        const IntFormat int_format = IntFormat::INT_I64,
-        const FloatFormat float_format = FloatFormat::FLOAT_F64
+        const IntFormat int_format = DEFAULT_INT_FORMAT,
+        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
 
@@ -315,6 +420,86 @@ namespace binot {
 
       void write_float_bound(
         const double value,
+        const int64_t float_format
+      );
+
+      // geometry bridges: enum args arrive as ints from GDScript
+      void write_vector2_bound(
+        const godot::Vector2& value,
+        const int64_t float_format
+      );
+
+      void write_vector2i_bound(
+        const godot::Vector2i& value,
+        const bool truncate,
+        const int64_t int_format
+      );
+
+      void write_vector3_bound(
+        const godot::Vector3& value,
+        const int64_t float_format
+      );
+
+      void write_vector3i_bound(
+        const godot::Vector3i& value,
+        const bool truncate,
+        const int64_t int_format
+      );
+
+      void write_vector4_bound(
+        const godot::Vector4& value,
+        const int64_t float_format
+      );
+
+      void write_vector4i_bound(
+        const godot::Vector4i& value,
+        const bool truncate,
+        const int64_t int_format
+      );
+
+      void write_rect2_bound(
+        const godot::Rect2& value,
+        const int64_t float_format
+      );
+
+      void write_rect2i_bound(
+        const godot::Rect2i& value,
+        const bool truncate,
+        const int64_t int_format
+      );
+
+      void write_basis_bound(
+        const godot::Basis& value,
+        const int64_t float_format
+      );
+
+      void write_transform2d_bound(
+        const godot::Transform2D& value,
+        const int64_t float_format
+      );
+
+      void write_transform3d_bound(
+        const godot::Transform3D& value,
+        const int64_t float_format
+      );
+
+      void write_plane_bound(
+        const godot::Plane& value,
+        const int64_t float_format
+      );
+
+      void write_quaternion_bound(
+        const godot::Quaternion& value,
+        const int64_t float_format
+      );
+
+      void write_aabb_bound(
+        const godot::AABB& value,
+        const int64_t float_format
+      );
+
+      void write_projection_bound(
+        const godot::Projection& value,
         const int64_t float_format
       );
 
