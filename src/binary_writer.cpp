@@ -4,7 +4,7 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
-#include "enum_bindings.hpp"
+#include "bridges/enum_bindings.hpp"
 
 using namespace binot;
 
@@ -515,8 +515,6 @@ void BinaryWriter::write_packed_byte_array(
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
-  this->write_u8(static_cast<int64_t>(Type::PACKED_BYTE));
-
   this->append(arr.ptr(), count);
 }
 
@@ -526,8 +524,6 @@ void BinaryWriter::write_packed_int32_array(
 ) {
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
-
-  this->write_u8(static_cast<int64_t>(Type::PACKED_INT32));
 
   this->append(arr.ptr(), count * sizeof(int32_t));
 }
@@ -539,8 +535,6 @@ void BinaryWriter::write_packed_int64_array(
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
-  this->write_u8(static_cast<int64_t>(Type::PACKED_INT64));
-
   this->append(arr.ptr(), count * sizeof(int64_t));
 }
 
@@ -550,8 +544,6 @@ void BinaryWriter::write_packed_float32_array(
 ) {
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
-
-  this->write_u8(static_cast<int64_t>(Type::PACKED_FLOAT32));
 
   this->append(arr.ptr(), count * sizeof(float));
 }
@@ -563,8 +555,6 @@ void BinaryWriter::write_packed_float64_array(
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
-  this->write_u8(static_cast<int64_t>(Type::PACKED_FLOAT64));
-
   this->append(arr.ptr(), count * sizeof(double));
 }
 
@@ -574,8 +564,6 @@ void BinaryWriter::write_packed_string_utf8_array(
 ) {
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
-
-  this->write_u8(static_cast<int64_t>(Type::PACKED_STRING));
 
   for (size_t i = 0; i < count && this->has_error() == false; ++i)
     this->write_string_utf8(arr[i], length_kind);
@@ -589,8 +577,6 @@ void BinaryWriter::write_packed_vector2_array(
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
-  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR2));
-
   this->append(arr.ptr(), count * sizeof(real_t) * 2);
 }
 
@@ -601,8 +587,6 @@ void BinaryWriter::write_packed_vector3_array(
 ) {
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
-
-  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR3));
 
   this->append(arr.ptr(), count * sizeof(real_t) * 3);
 }
@@ -615,8 +599,6 @@ void BinaryWriter::write_packed_vector4_array(
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
-  this->write_u8(static_cast<int64_t>(Type::PACKED_VECTOR4));
-
   this->append(arr.ptr(), count * sizeof(real_t) * 4);
 }
 
@@ -626,8 +608,6 @@ void BinaryWriter::write_packed_color_array(
 ) {
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
-
-  this->write_u8(static_cast<int64_t>(Type::PACKED_COLOR));
 
   this->append(arr.ptr(), count * sizeof(float) * 4);
 }

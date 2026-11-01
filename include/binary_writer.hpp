@@ -108,18 +108,8 @@ namespace binot {
       PACKED_COLOR_ARRAY   = 37,
       PACKED_VECTOR4_ARRAY = 38,
 
-      // special added for arrays
+      // special, added for arrays
       ARRAY_UNKNOWN_TYPE   = 39,
-      PACKED_BYTE          = 40,
-      PACKED_INT32         = 41,
-      PACKED_INT64         = 42,
-      PACKED_FLOAT32       = 43,
-      PACKED_FLOAT64       = 44,
-      PACKED_STRING        = 45,
-      PACKED_VECTOR2       = 46,
-      PACKED_VECTOR3       = 47,
-      PACKED_COLOR         = 48,
-      PACKED_VECTOR4       = 49,
     };
 
     enum Error : unsigned char {

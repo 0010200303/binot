@@ -7,13 +7,15 @@
 #include "sinks/sink.hpp"
 
 namespace binot {
-  // keeps everything in a default PackedByteArray so it behaves like
-  // an in-memory buffer
+  // keeps everything in a default godot::PackedByteArray so it
+  // behaves like an in-memory buffer
   class MemorySink : public Sink {
     GDCLASS(MemorySink, Sink)
 
     private:
       godot::PackedByteArray data;
+      size_t capacity = 0;
+      size_t written = 0;
 
     protected:
       static void _bind_methods();

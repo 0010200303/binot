@@ -1035,45 +1035,39 @@ func test_homogeneous_color_array() -> void:
 func test_homogeneous_packed_arrays_default() -> void:
 	var cases := [
 		[
-			PackedByteArray([0, 1, 255]), TAG_PACKED_BYTE, PACKED_BYTE_PAYLOAD,
+			PackedByteArray([0, 1, 255]), TAG_PACKED_BYTE,
 			[0, 1, 255], 3,
 		],
 		[
-			PackedInt32Array([1, -2]), TAG_PACKED_INT32, PACKED_INT32_PAYLOAD,
+			PackedInt32Array([1, -2]), TAG_PACKED_INT32,
 			Array(PackedInt32Array([1, -2]).to_byte_array()), 2,
 		],
 		[
-			PackedInt64Array([1, -2]), TAG_PACKED_INT64, PACKED_INT64_PAYLOAD,
+			PackedInt64Array([1, -2]), TAG_PACKED_INT64,
 			Array(PackedInt64Array([1, -2]).to_byte_array()), 2,
 		],
 		[
 			PackedFloat32Array([1.5, -2.5]), TAG_PACKED_FLOAT32,
-			PACKED_FLOAT32_PAYLOAD,
 			Array(PackedFloat32Array([1.5, -2.5]).to_byte_array()), 2,
 		],
 		[
 			PackedFloat64Array([1.5, -2.5]), TAG_PACKED_FLOAT64,
-			PACKED_FLOAT64_PAYLOAD,
 			Array(PackedFloat64Array([1.5, -2.5]).to_byte_array()), 2,
 		],
 		[
 			PackedVector2Array([Vector2(1, 2)]), TAG_PACKED_VECTOR2,
-			PACKED_VECTOR2_PAYLOAD,
 			Array(PackedVector2Array([Vector2(1, 2)]).to_byte_array()), 1,
 		],
 		[
 			PackedVector3Array([Vector3(1, 2, 3)]), TAG_PACKED_VECTOR3,
-			PACKED_VECTOR3_PAYLOAD,
 			Array(PackedVector3Array([Vector3(1, 2, 3)]).to_byte_array()), 1,
 		],
 		[
 			PackedVector4Array([Vector4(1, 2, 3, 4)]), TAG_PACKED_VECTOR4,
-			PACKED_VECTOR4_PAYLOAD,
 			Array(PackedVector4Array([Vector4(1, 2, 3, 4)]).to_byte_array()), 1,
 		],
 		[
 			PackedColorArray([Color(1, 0, 0, 1)]), TAG_PACKED_COLOR,
-			PACKED_COLOR_PAYLOAD,
 			Array(PackedColorArray([Color(1, 0, 0, 1)]).to_byte_array()), 1,
 		],
 	]
@@ -1083,7 +1077,7 @@ func test_homogeneous_packed_arrays_default() -> void:
 		assert_no_error(writer, "packed tag %d" % case[1])
 		var expected := _bytes([
 			_prefix(1, BinaryWriter.U32), [_homogeneous_tag(case[1])],
-			_prefix(case[4], BinaryWriter.U32), [case[2]], case[3],
+			_prefix(case[3], BinaryWriter.U32), case[2],
 		])
 		assert_bytes_eq(finalize(writer), expected, "packed tag %d" % case[1])
 
@@ -1094,7 +1088,7 @@ func test_homogeneous_packed_arrays_default() -> void:
 		finalize(strings),
 		_bytes([
 			_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_PACKED_STRING)],
-			_prefix(2, BinaryWriter.U32), [PACKED_STRING_PAYLOAD],
+			_prefix(2, BinaryWriter.U32),
 			_string_payload(["a", "bc"], BinaryWriter.U32),
 		])
 	)
@@ -1109,7 +1103,7 @@ func test_typed_packed_array_writes_typed_tag() -> void:
 		finalize(writer),
 		_bytes([
 			_prefix(1, BinaryWriter.U32), [_typed_tag(TAG_PACKED_BYTE)],
-			_prefix(2, BinaryWriter.U32), [PACKED_BYTE_PAYLOAD], [1, 2],
+			_prefix(2, BinaryWriter.U32), [1, 2],
 		])
 	)
 
@@ -1126,9 +1120,8 @@ func test_mixed_array_with_color_and_packed_elements() -> void:
 		[TAG_INT] + _le(1, 8),
 		[TAG_COLOR] + _f32s([1.0, 0.5, 0.25, 1.0]),
 		[TAG_PACKED_BYTE] + _prefix(1, BinaryWriter.U16) +
-			[PACKED_BYTE_PAYLOAD] + [9],
+			[9],
 		[TAG_PACKED_INT64] + _prefix(1, BinaryWriter.U16) +
-			[PACKED_INT64_PAYLOAD] +
 			Array(PackedInt64Array([-2]).to_byte_array()),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
@@ -1141,7 +1134,7 @@ func test_packed_array_length_kind_propagation() -> void:
 	assert_bytes_eq(
 		finalize(writer),
 		[0x01, _homogeneous_tag(TAG_PACKED_BYTE), 0x02,
-			PACKED_BYTE_PAYLOAD, 0x01, 0x02]
+			0x01, 0x02]
 	)
 
 func test_packed_array_big_endian_prefix_only() -> void:
@@ -1151,7 +1144,7 @@ func test_packed_array_big_endian_prefix_only() -> void:
 	var expected := _bytes([
 		_prefix(1, BinaryWriter.U16, true),
 		[_homogeneous_tag(TAG_PACKED_INT32)],
-		_prefix(2, BinaryWriter.U16, true), [PACKED_INT32_PAYLOAD],
+		_prefix(2, BinaryWriter.U16, true),
 		Array(PackedInt32Array([1, -2]).to_byte_array()),
 	])
 	assert_bytes_eq(finalize(writer), expected)
@@ -1620,61 +1613,61 @@ func test_typed_arrays_every_supported_builtin() -> void:
 	cases.append([
 		TAG_PACKED_BYTE,
 		[PackedByteArray([1, 2]), PackedByteArray([3])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_BYTE_PAYLOAD] + [1, 2] +
-			_prefix(1, BinaryWriter.U32) + [PACKED_BYTE_PAYLOAD] + [3],
+		_prefix(2, BinaryWriter.U32) + [1, 2] +
+			_prefix(1, BinaryWriter.U32) + [3],
 	])
 	cases.append([
 		TAG_PACKED_INT32,
 		[PackedInt32Array([1, -2])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_INT32_PAYLOAD] +
+		_prefix(2, BinaryWriter.U32) +
 			Array(PackedInt32Array([1, -2]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_INT64,
 		[PackedInt64Array([1, -2])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_INT64_PAYLOAD] +
+		_prefix(2, BinaryWriter.U32) +
 			Array(PackedInt64Array([1, -2]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_FLOAT32,
 		[PackedFloat32Array([1.5, -2.5])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_FLOAT32_PAYLOAD] +
+		_prefix(2, BinaryWriter.U32) +
 			Array(PackedFloat32Array([1.5, -2.5]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_FLOAT64,
 		[PackedFloat64Array([1.5, -2.5])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_FLOAT64_PAYLOAD] +
+		_prefix(2, BinaryWriter.U32) +
 			Array(PackedFloat64Array([1.5, -2.5]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_STRING,
 		[PackedStringArray(["a", "bc"])],
-		_prefix(2, BinaryWriter.U32) + [PACKED_STRING_PAYLOAD] +
+		_prefix(2, BinaryWriter.U32) +
 			_string_payload(["a", "bc"], BinaryWriter.U32),
 	])
 	cases.append([
 		TAG_PACKED_VECTOR2,
 		[PackedVector2Array([Vector2(1.5, -2.5)])],
-		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR2_PAYLOAD] +
+		_prefix(1, BinaryWriter.U32) +
 			Array(PackedVector2Array([Vector2(1.5, -2.5)]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_VECTOR3,
 		[PackedVector3Array([Vector3(1.0, 2.0, 3.0)])],
-		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR3_PAYLOAD] +
+		_prefix(1, BinaryWriter.U32) +
 			Array(PackedVector3Array([Vector3(1.0, 2.0, 3.0)]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_COLOR,
 		[PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)])],
-		_prefix(1, BinaryWriter.U32) + [PACKED_COLOR_PAYLOAD] +
+		_prefix(1, BinaryWriter.U32) +
 			Array(PackedColorArray([Color(1.0, 0.5, 0.25, 1.0)]).to_byte_array()),
 	])
 	cases.append([
 		TAG_PACKED_VECTOR4,
 		[PackedVector4Array([Vector4(1.0, 2.0, 3.0, 4.0)])],
-		_prefix(1, BinaryWriter.U32) + [PACKED_VECTOR4_PAYLOAD] +
+		_prefix(1, BinaryWriter.U32) +
 			Array(PackedVector4Array([Vector4(1.0, 2.0, 3.0, 4.0)]).to_byte_array()),
 	])
 	cases.append([
@@ -1866,7 +1859,7 @@ func test_nested_three_level_format_and_length_propagation() -> void:
 		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
 		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_ARRAY)],
 		_prefix(1, BinaryWriter.U8), [_homogeneous_tag(TAG_PACKED_INT64)],
-		_prefix(2, BinaryWriter.U8), [PACKED_INT64_PAYLOAD],
+		_prefix(2, BinaryWriter.U8),
 		Array(PackedInt64Array([1, -2]).to_byte_array()),
 	])
 	var packed_writer = memory_writer(1024)
@@ -1911,7 +1904,7 @@ func test_nested_three_level_big_endian_propagation() -> void:
 		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
 		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_ARRAY)],
 		_prefix(1, BinaryWriter.U16, true), [_homogeneous_tag(TAG_PACKED_BYTE)],
-		_prefix(2, BinaryWriter.U16, true), [PACKED_BYTE_PAYLOAD], [1, 2],
+		_prefix(2, BinaryWriter.U16, true), [1, 2],
 	])
 	var packed_writer = BinaryWriter.create_to_memory(1024, BinaryWriter.BIG)
 	packed_writer.write_array(packed_value, BinaryWriter.U16)
@@ -1979,7 +1972,7 @@ func test_nested_arrays_with_packed_color_geometry() -> void:
 	var expected := _bytes([
 		_prefix(4, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
 		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_PACKED_BYTE)],
-			_prefix(2, BinaryWriter.U32), [PACKED_BYTE_PAYLOAD], [1, 2],
+			_prefix(2, BinaryWriter.U32), [1, 2],
 		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_COLOR)],
 			_f32s([1.0, 0.5, 0.25, 1.0]),
 		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_VECTOR2)],
@@ -2002,7 +1995,7 @@ func test_nested_arrays_with_packed_color_geometry() -> void:
 		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
 			_prefix(1, BinaryWriter.U32),
 				[_homogeneous_tag(TAG_PACKED_INT64)],
-				_prefix(1, BinaryWriter.U32), [PACKED_INT64_PAYLOAD],
+				_prefix(1, BinaryWriter.U32),
 				Array(PackedInt64Array([-2]).to_byte_array()),
 		_prefix(1, BinaryWriter.U32), [_homogeneous_tag(TAG_ARRAY)],
 			_prefix(1, BinaryWriter.U32),

@@ -94,7 +94,6 @@ func _f32_values_be(values: Array) -> Array:
 func _packed_expected(value, tag: int, kind: int = BinaryWriter.U64, endian: int = 0) -> Array:
 	var count: int = value.size()
 	var out: Array = _prefix(count, kind, endian)
-	out.append(tag)
 	if typeof(value) == TYPE_PACKED_STRING_ARRAY:
 		for text in value:
 			var utf8: PackedByteArray = text.to_utf8_buffer()
@@ -693,7 +692,7 @@ func test_color_special_components_use_plain_f32_checks() -> void:
 func test_packed_byte_array_bytes() -> void:
 	var value := PackedByteArray([0x00, 0x01, 0xFE, 0xFF])
 	var raw: Array = Array(value)
-	var expected: Array = _prefix(4, BinaryWriter.U64) + [PACKED_BYTE_TAG] + raw
+	var expected: Array = _prefix(4, BinaryWriter.U64) + raw
 	assert_eq(raw.size(), 4)
 	assert_bytes_eq(_untagged_bytes(value), expected)
 	assert_bytes_eq(
@@ -701,18 +700,18 @@ func test_packed_byte_array_bytes() -> void:
 			value, BinaryWriter.U8, false, BinaryWriter.INT_I64,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_prefix(4, BinaryWriter.U8) + [PACKED_BYTE_TAG] + raw
+		_prefix(4, BinaryWriter.U8) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes_custom(
 			value, BinaryWriter.U16, false, BinaryWriter.INT_I64,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_prefix(4, BinaryWriter.U16) + [PACKED_BYTE_TAG] + raw
+		_prefix(4, BinaryWriter.U16) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedByteArray()),
-		_prefix(0, BinaryWriter.U64) + [PACKED_BYTE_TAG]
+		_prefix(0, BinaryWriter.U64)
 	)
 
 func test_packed_int32_array_bytes() -> void:
@@ -722,23 +721,23 @@ func test_packed_int32_array_bytes() -> void:
 	assert_eq(raw.size(), 16)
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(4, BinaryWriter.U64) + [PACKED_INT32_TAG] + raw
+		_prefix(4, BinaryWriter.U64) + raw
 	)
 	# negative values are raw two's complement bytes
 	assert_bytes_eq(
 		_untagged_bytes(PackedInt32Array([-1])),
-		_prefix(1, BinaryWriter.U64) + [PACKED_INT32_TAG] + [0xFF, 0xFF, 0xFF, 0xFF]
+		_prefix(1, BinaryWriter.U64) + [0xFF, 0xFF, 0xFF, 0xFF]
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedInt32Array([min32])),
-		_prefix(1, BinaryWriter.U64) + [PACKED_INT32_TAG] + [0x00, 0x00, 0x00, 0x80]
+		_prefix(1, BinaryWriter.U64) + [0x00, 0x00, 0x00, 0x80]
 	)
 	assert_bytes_eq(
 		_untagged_bytes_custom(
 			value, BinaryWriter.U16, false, BinaryWriter.INT_I64,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_prefix(4, BinaryWriter.U16) + [PACKED_INT32_TAG] + raw
+		_prefix(4, BinaryWriter.U16) + raw
 	)
 
 func test_packed_int64_array_bytes() -> void:
@@ -747,11 +746,11 @@ func test_packed_int64_array_bytes() -> void:
 	assert_eq(raw.size(), 24)
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(3, BinaryWriter.U64) + [PACKED_INT64_TAG] + raw
+		_prefix(3, BinaryWriter.U64) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedInt64Array([-1])),
-		_prefix(1, BinaryWriter.U64) + [PACKED_INT64_TAG] +
+		_prefix(1, BinaryWriter.U64) +
 		[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
 	)
 	assert_bytes_eq(
@@ -759,7 +758,7 @@ func test_packed_int64_array_bytes() -> void:
 			value, BinaryWriter.U8, false, BinaryWriter.INT_I64,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_prefix(3, BinaryWriter.U8) + [PACKED_INT64_TAG] + raw
+		_prefix(3, BinaryWriter.U8) + raw
 	)
 
 func test_packed_float32_array_bytes() -> void:
@@ -768,16 +767,16 @@ func test_packed_float32_array_bytes() -> void:
 	assert_eq(raw.size(), 8)
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] + raw
+		_prefix(2, BinaryWriter.U64) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedFloat32Array([1.5])),
-		_prefix(1, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] + [0x00, 0x00, 0xC0, 0x3F]
+		_prefix(1, BinaryWriter.U64) + [0x00, 0x00, 0xC0, 0x3F]
 	)
 	# raw payload skips the float checks, so NaN/Inf are stored as-is
 	assert_bytes_eq(
 		_untagged_bytes(PackedFloat32Array([NAN, INF])),
-		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT32_TAG] +
+		_prefix(2, BinaryWriter.U64) +
 		Array(PackedFloat32Array([NAN, INF]).to_byte_array())
 	)
 
@@ -787,18 +786,17 @@ func test_packed_float64_array_bytes() -> void:
 	assert_eq(raw.size(), 16)
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(2, BinaryWriter.U64) + [PACKED_FLOAT64_TAG] + raw
+		_prefix(2, BinaryWriter.U64) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedFloat64Array([1.5])),
-		_prefix(1, BinaryWriter.U64) + [PACKED_FLOAT64_TAG] +
+		_prefix(1, BinaryWriter.U64) +
 		[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]
 	)
 
 func test_packed_string_array_bytes() -> void:
 	var value := PackedStringArray(["a", "bc", "é"])
 	var expected: Array = _prefix(3, BinaryWriter.U64)
-	expected.append(PACKED_STRING_TAG)
 	for text in value:
 		var utf8 := text.to_utf8_buffer()
 		expected.append_array(_prefix(utf8.size(), BinaryWriter.U64))
@@ -821,7 +819,7 @@ func test_packed_string_array_bytes() -> void:
 	)
 	assert_bytes_eq(
 		_untagged_bytes(PackedStringArray()),
-		_prefix(0, BinaryWriter.U64) + [PACKED_STRING_TAG]
+		_prefix(0, BinaryWriter.U64)
 	)
 
 func test_packed_vector2_array_bytes() -> void:
@@ -830,7 +828,7 @@ func test_packed_vector2_array_bytes() -> void:
 	assert_eq(raw.size(), 2 * 2 * default_float_width())
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(2, BinaryWriter.U64) + [PACKED_VECTOR2_TAG] + raw
+		_prefix(2, BinaryWriter.U64) + raw
 	)
 	# float_format is validated but the raw real_t payload is not converted
 	assert_bytes_eq(
@@ -838,12 +836,12 @@ func test_packed_vector2_array_bytes() -> void:
 			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
 			BinaryWriter.FLOAT_F64
 		),
-		_prefix(2, BinaryWriter.U64) + [PACKED_VECTOR2_TAG] + raw
+		_prefix(2, BinaryWriter.U64) + raw
 	)
 	# BIG swaps the prefix only, the raw copy keeps host order
 	assert_bytes_eq(
 		_untagged_bytes(value, BinaryWriter.BIG),
-		_prefix(2, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR2_TAG] + raw
+		_prefix(2, BinaryWriter.U64, BinaryWriter.BIG) + raw
 	)
 
 func test_packed_vector3_array_bytes() -> void:
@@ -852,7 +850,7 @@ func test_packed_vector3_array_bytes() -> void:
 	assert_eq(raw.size(), 3 * default_float_width())
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR3_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	# float_format is validated but the raw real_t payload is not converted
 	assert_bytes_eq(
@@ -860,11 +858,11 @@ func test_packed_vector3_array_bytes() -> void:
 			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
 			BinaryWriter.FLOAT_F64
 		),
-		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR3_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(value, BinaryWriter.BIG),
-		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR3_TAG] + raw
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + raw
 	)
 
 func test_packed_vector4_array_bytes() -> void:
@@ -873,7 +871,7 @@ func test_packed_vector4_array_bytes() -> void:
 	assert_eq(raw.size(), 4 * default_float_width())
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR4_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	# float_format is validated but the raw real_t payload is not converted
 	assert_bytes_eq(
@@ -881,11 +879,11 @@ func test_packed_vector4_array_bytes() -> void:
 			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
 			BinaryWriter.FLOAT_F64
 		),
-		_prefix(1, BinaryWriter.U64) + [PACKED_VECTOR4_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	assert_bytes_eq(
 		_untagged_bytes(value, BinaryWriter.BIG),
-		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_VECTOR4_TAG] + raw
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + raw
 	)
 
 func test_packed_color_array_bytes() -> void:
@@ -894,7 +892,7 @@ func test_packed_color_array_bytes() -> void:
 	assert_eq(raw.size(), 16)
 	assert_bytes_eq(
 		_untagged_bytes(value),
-		_prefix(1, BinaryWriter.U64) + [PACKED_COLOR_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	# float_format is validated but the raw float payload is not converted
 	assert_bytes_eq(
@@ -902,12 +900,12 @@ func test_packed_color_array_bytes() -> void:
 			value, BinaryWriter.U64, false, BinaryWriter.INT_I64,
 			BinaryWriter.FLOAT_F64
 		),
-		_prefix(1, BinaryWriter.U64) + [PACKED_COLOR_TAG] + raw
+		_prefix(1, BinaryWriter.U64) + raw
 	)
 	# BIG swaps the prefix only, the raw copy keeps host order
 	assert_bytes_eq(
 		_untagged_bytes(value, BinaryWriter.BIG),
-		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + [PACKED_COLOR_TAG] + raw
+		_prefix(1, BinaryWriter.U64, BinaryWriter.BIG) + raw
 	)
 
 func test_packed_arrays_empty_all_types() -> void:
@@ -927,7 +925,7 @@ func test_packed_arrays_empty_all_types() -> void:
 	for case in cases:
 		assert_bytes_eq(
 			_untagged_bytes(case[0]),
-			_prefix(0, BinaryWriter.U64) + [case[1]],
+			_prefix(0, BinaryWriter.U64),
 			"empty packed tag %d" % case[1]
 		)
 		assert_bytes_eq(
@@ -935,7 +933,7 @@ func test_packed_arrays_empty_all_types() -> void:
 				case[0], BinaryWriter.U8, false, BinaryWriter.INT_I64,
 				BinaryWriter.DEFAULT_FLOAT_FORMAT
 			),
-			[0x00, case[1]],
+			[0x00],
 			"empty packed tag %d u8 prefix" % case[1]
 		)
 
@@ -1014,7 +1012,7 @@ func test_packed_array_prefix_overflow_errors() -> void:
 	var string_writer = _variant_writer()
 	string_writer.write_variant_untagged(strings, BinaryWriter.U8)
 	assert_error(string_writer, BinaryWriter.OUT_OF_RANGE_U8)
-	var expected: Array = [0x02, PACKED_STRING_TAG, 0x01, 0x61]
+	var expected: Array = [0x02, 0x01, 0x61]
 	assert_eq(string_writer.get_total_bytes(), expected.size())
 	string_writer.close()
 	assert_bytes_eq(string_writer.get_sink().get_data(), expected)
@@ -1223,16 +1221,16 @@ func test_array_packed_and_color_elements() -> void:
 	var packed_values := [PackedByteArray([1, 2]), PackedByteArray([3])]
 	var packed_expected: Array = _prefix(2, BinaryWriter.U64)
 	packed_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_PACKED_BYTE_ARRAY)
-	packed_expected.append_array(_prefix(2, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [1, 2])
-	packed_expected.append_array(_prefix(1, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [3])
-	assert_eq(packed_expected.size(), 30)
+	packed_expected.append_array(_prefix(2, BinaryWriter.U64) + [1, 2])
+	packed_expected.append_array(_prefix(1, BinaryWriter.U64) + [3])
+	assert_eq(packed_expected.size(), 28)
 	assert_bytes_eq(_untagged_bytes(packed_values), packed_expected)
 
 	var mixed_expected: Array = _prefix(2, BinaryWriter.U64) + [ARRAY_UNKNOWN_TAG]
 	mixed_expected.append(TYPE_INT)
 	mixed_expected.append_array(_i64(1))
 	mixed_expected.append(TYPE_PACKED_BYTE_ARRAY)
-	mixed_expected.append_array(_prefix(2, BinaryWriter.U64) + [PACKED_BYTE_TAG] + [1, 2])
+	mixed_expected.append_array(_prefix(2, BinaryWriter.U64) + [1, 2])
 	assert_bytes_eq(_untagged_bytes([1, PackedByteArray([1, 2])]), mixed_expected)
 
 	var color_expected: Array = _prefix(2, BinaryWriter.U64)
@@ -1277,7 +1275,6 @@ func test_array_big_endian() -> void:
 	var packed_expected: Array = _prefix(1, BinaryWriter.U64, BinaryWriter.BIG)
 	packed_expected.append(ARRAY_HOMOGENEOUS_MASK | TYPE_PACKED_BYTE_ARRAY)
 	packed_expected.append_array(_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
-	packed_expected.append(PACKED_BYTE_TAG)
 	packed_expected.append_array([1, 2])
 	assert_bytes_eq(_untagged_bytes([PackedByteArray([1, 2])], BinaryWriter.BIG), packed_expected)
 

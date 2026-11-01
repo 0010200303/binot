@@ -1,18 +1,5 @@
 extends "res://tests/framework.gd"
 
-# tags written by the dedicated packed-array writers (BinaryWriter::Type)
-const TAG_PACKED_BYTE := 40
-const TAG_PACKED_INT32 := 41
-const TAG_PACKED_INT64 := 42
-const TAG_PACKED_FLOAT32 := 43
-const TAG_PACKED_FLOAT64 := 44
-const TAG_PACKED_STRING := 45
-const TAG_PACKED_VECTOR2 := 46
-const TAG_PACKED_VECTOR3 := 47
-const TAG_PACKED_COLOR := 48
-const TAG_PACKED_VECTOR4 := 49
-
-
 # helpers
 func _bytes(parts: Array) -> PackedByteArray:
 	var out := PackedByteArray()
@@ -61,7 +48,7 @@ func test_packed_byte_array_default_wire_bytes() -> void:
 	writer.write_packed_byte_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_BYTE], payload,
+		_prefix(payload.size(), BinaryWriter.U64), payload,
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
@@ -73,7 +60,7 @@ func test_packed_byte_array_length_kinds() -> void:
 		writer.write_packed_byte_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_BYTE], payload,
+			_prefix(payload.size(), kind), payload,
 		])
 		assert_bytes_eq(finalize(writer), expected, "byte array kind %d" % kind)
 
@@ -83,15 +70,15 @@ func test_packed_byte_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_BYTE]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 	var short_writer = memory_writer(64)
 	short_writer.write_packed_byte_array(PackedByteArray(), BinaryWriter.U8)
 	assert_no_error(short_writer)
 	assert_bytes_eq(
-		finalize(short_writer), [0x00, TAG_PACKED_BYTE],
-		"empty array still writes the type tag"
+		finalize(short_writer), [0x00],
+		"empty array is only the length prefix"
 	)
 
 func test_packed_byte_array_big_endian_prefix_only() -> void:
@@ -100,7 +87,7 @@ func test_packed_byte_array_big_endian_prefix_only() -> void:
 	writer.write_packed_byte_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_BYTE], payload,
+		_prefix(payload.size(), BinaryWriter.U16, true), payload,
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw byte payload ignores endian")
 
@@ -110,7 +97,7 @@ func test_packed_byte_array_count_boundaries() -> void:
 	var writer = memory_writer(1024)
 	writer.write_packed_byte_array(payload255, BinaryWriter.U8)
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 1 + 1 + 255)
+	assert_eq(writer.get_total_bytes(), 1 + 255)
 
 	var payload256 := PackedByteArray()
 	payload256.resize(256)
@@ -128,8 +115,8 @@ func test_packed_byte_array_large_payload() -> void:
 	writer.write_packed_byte_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var data := finalize(writer)
-	assert_eq(data.size(), 2 + 1 + payload.size())
-	assert_bytes_eq(data.slice(3), payload)
+	assert_eq(data.size(), 2 + payload.size())
+	assert_bytes_eq(data.slice(2), payload)
 	assert_bytes_eq(data.slice(0, 2), _bytes([_prefix(1000, BinaryWriter.U16)]))
 
 
@@ -141,12 +128,12 @@ func test_packed_int32_array_default_wire_bytes() -> void:
 	writer.write_packed_int32_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_INT32],
+		_prefix(payload.size(), BinaryWriter.U64),
 		Array(payload.to_byte_array()),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(expected.size(), 8 + 1 + payload.size() * 4)
+	assert_eq(expected.size(), 8 + payload.size() * 4)
 
 func test_packed_int32_array_length_kinds() -> void:
 	var payload := PackedInt32Array([1, -2, 3])
@@ -155,7 +142,7 @@ func test_packed_int32_array_length_kinds() -> void:
 		writer.write_packed_int32_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_INT32],
+			_prefix(payload.size(), kind),
 			Array(payload.to_byte_array()),
 		])
 		assert_bytes_eq(finalize(writer), expected, "int32 array kind %d" % kind)
@@ -166,7 +153,7 @@ func test_packed_int32_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_INT32]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_int32_array_payload_is_raw_host_order() -> void:
@@ -177,7 +164,7 @@ func test_packed_int32_array_payload_is_raw_host_order() -> void:
 	writer.write_packed_int32_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_INT32],
+		_prefix(payload.size(), BinaryWriter.U16, true),
 		Array(payload.to_byte_array()),
 	])
 	assert_bytes_eq(finalize(writer), expected)
@@ -189,8 +176,8 @@ func test_packed_int32_array_count_is_element_count() -> void:
 	assert_no_error(writer)
 	var data := finalize(writer)
 	assert_eq(data[0], 3, "the prefix counts elements, not bytes")
-	assert_eq(data[1], TAG_PACKED_INT32)
-	assert_eq(data.size(), 1 + 1 + 3 * 4)
+	assert_eq(data[1], 10)
+	assert_eq(data.size(), 1 + 3 * 4)
 
 func test_packed_int32_array_count_boundaries() -> void:
 	var payload255 := PackedInt32Array()
@@ -198,7 +185,7 @@ func test_packed_int32_array_count_boundaries() -> void:
 	var writer = memory_writer(2048)
 	writer.write_packed_int32_array(payload255, BinaryWriter.U8)
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 1 + 1 + 255 * 4)
+	assert_eq(writer.get_total_bytes(), 1 + 255 * 4)
 
 	var payload256 := PackedInt32Array()
 	payload256.resize(256)
@@ -225,16 +212,16 @@ func test_default_length_kind_is_u64() -> void:
 	assert_bytes_eq(finalize(ints_writer), finalize(ints_explicit))
 
 func test_packed_type_tag_values() -> void:
-	assert_eq(TAG_PACKED_BYTE, 40)
-	assert_eq(TAG_PACKED_INT32, 41)
+	# packed payloads are length prefix + raw data, no element tag byte
+	var tags := [40, 41, 42, 43, 44, 45, 46, 47, 48, 49]
+	assert_eq(tags.size(), 10)
+	var writer = memory_writer(64)
+	writer.write_packed_byte_array(PackedByteArray([0xAA, 0xBB]))
+	assert_no_error(writer)
+	var data := finalize(writer)
+	assert_eq(data.size(), 8 + 2)
+	assert_bytes_eq(data.slice(8), [0xAA, 0xBB])
 
-	var bytes_writer = memory_writer(64)
-	bytes_writer.write_packed_byte_array(PackedByteArray([1]), BinaryWriter.U8)
-	assert_eq(finalize(bytes_writer)[1], TAG_PACKED_BYTE)
-
-	var ints_writer = memory_writer(64)
-	ints_writer.write_packed_int32_array(PackedInt32Array([1]), BinaryWriter.U8)
-	assert_eq(finalize(ints_writer)[1], TAG_PACKED_INT32)
 
 func test_invalid_length_kind_rejected() -> void:
 	for bad_kind in [4, 5, 255, -1]:
@@ -268,9 +255,9 @@ func test_packed_writes_interleave_with_other_writes() -> void:
 	assert_no_error(writer)
 	var expected := _bytes([
 		[0xAA],
-		_prefix(2, BinaryWriter.U8), [TAG_PACKED_BYTE], [1, 2],
+		_prefix(2, BinaryWriter.U8), [1, 2],
 		_le(0xBBCC, 2),
-		_prefix(1, BinaryWriter.U8), [TAG_PACKED_INT32], _le(3, 4),
+		_prefix(1, BinaryWriter.U8), _le(3, 4),
 	])
 	assert_bytes_eq(finalize(writer), expected)
 
@@ -280,18 +267,18 @@ func test_packed_writes_with_tiny_and_zero_buffers() -> void:
 	tiny.write_packed_byte_array(payload, BinaryWriter.U8)
 	assert_no_error(tiny)
 	assert_eq(tiny.get_bytes_pending(), 0)
-	assert_eq(tiny.get_bytes_written(), 1 + 1 + payload.size())
+	assert_eq(tiny.get_bytes_written(), 1 + payload.size())
 
 	var zero = memory_writer(0)
 	zero.write_packed_int32_array(PackedInt32Array([7, 8]), BinaryWriter.U8)
 	assert_no_error(zero)
 	assert_eq(zero.get_bytes_pending(), 0)
-	assert_eq(zero.get_bytes_written(), 1 + 1 + 2 * 4)
+	assert_eq(zero.get_bytes_written(), 1 + 2 * 4)
 	assert_eq(zero.get_buffer_size(), 0)
 	assert_bytes_eq(
 		finalize(zero),
 		_bytes([
-			_prefix(2, BinaryWriter.U8), [TAG_PACKED_INT32],
+			_prefix(2, BinaryWriter.U8),
 			_le(7, 4), _le(8, 4),
 		])
 	)
@@ -306,11 +293,11 @@ func test_packed_int64_array_default_wire_bytes() -> void:
 	writer.write_packed_int64_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_INT64], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(expected.size(), 8 + 1 + payload.size() * 8)
+	assert_eq(expected.size(), 8 + payload.size() * 8)
 
 func test_packed_int64_array_length_kinds() -> void:
 	var payload := PackedInt64Array([1, -2, 3])
@@ -319,7 +306,7 @@ func test_packed_int64_array_length_kinds() -> void:
 		writer.write_packed_int64_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_INT64], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "int64 array kind %d" % kind)
 
@@ -329,15 +316,15 @@ func test_packed_int64_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_INT64]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 	var short_writer = memory_writer(64)
 	short_writer.write_packed_int64_array(PackedInt64Array(), BinaryWriter.U8)
 	assert_no_error(short_writer)
 	assert_bytes_eq(
-		finalize(short_writer), [0x00, TAG_PACKED_INT64],
-		"empty array still writes the type tag"
+		finalize(short_writer), [0x00],
+		"empty array is only the length prefix"
 	)
 
 func test_packed_int64_array_big_endian_prefix_only() -> void:
@@ -346,7 +333,7 @@ func test_packed_int64_array_big_endian_prefix_only() -> void:
 	writer.write_packed_int64_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_INT64], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U16, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw int64 payload ignores endian")
 
@@ -359,11 +346,11 @@ func test_packed_float32_array_default_wire_bytes() -> void:
 	writer.write_packed_float32_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_FLOAT32], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(expected.size(), 8 + 1 + payload.size() * 4)
+	assert_eq(expected.size(), 8 + payload.size() * 4)
 
 func test_packed_float32_array_length_kinds() -> void:
 	var payload := PackedFloat32Array([1.5, -2.5])
@@ -372,7 +359,7 @@ func test_packed_float32_array_length_kinds() -> void:
 		writer.write_packed_float32_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_FLOAT32], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "float32 array kind %d" % kind)
 
@@ -382,7 +369,7 @@ func test_packed_float32_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_FLOAT32]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_float32_array_big_endian_prefix_only() -> void:
@@ -391,7 +378,7 @@ func test_packed_float32_array_big_endian_prefix_only() -> void:
 	writer.write_packed_float32_array(payload, BinaryWriter.U32)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U32, true), [TAG_PACKED_FLOAT32], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U32, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw float32 payload ignores endian")
 
@@ -404,11 +391,11 @@ func test_packed_float64_array_default_wire_bytes() -> void:
 	writer.write_packed_float64_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_FLOAT64], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
-	assert_eq(expected.size(), 8 + 1 + payload.size() * 8)
+	assert_eq(expected.size(), 8 + payload.size() * 8)
 
 func test_packed_float64_array_length_kinds() -> void:
 	var payload := PackedFloat64Array([1.5, -2.5])
@@ -417,7 +404,7 @@ func test_packed_float64_array_length_kinds() -> void:
 		writer.write_packed_float64_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_FLOAT64], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "float64 array kind %d" % kind)
 
@@ -427,7 +414,7 @@ func test_packed_float64_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_FLOAT64]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_float64_array_count_boundaries() -> void:
@@ -436,7 +423,7 @@ func test_packed_float64_array_count_boundaries() -> void:
 	var writer = memory_writer(1024)
 	writer.write_packed_float64_array(payload255, BinaryWriter.U8)
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 1 + 1 + 255 * 8)
+	assert_eq(writer.get_total_bytes(), 1 + 255 * 8)
 
 	var payload256 := PackedFloat64Array()
 	payload256.resize(256)
@@ -452,7 +439,7 @@ func test_packed_float64_array_big_endian_prefix_only() -> void:
 	writer.write_packed_float64_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_FLOAT64], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U16, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw float64 payload ignores endian")
 
@@ -465,7 +452,7 @@ func test_packed_string_array_default_wire_bytes() -> void:
 	writer.write_packed_string_utf8_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_STRING],
+		_prefix(payload.size(), BinaryWriter.U64),
 		_packed_string_payload(Array(payload), BinaryWriter.U64),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
@@ -478,7 +465,7 @@ func test_packed_string_array_length_kinds() -> void:
 		writer.write_packed_string_utf8_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_STRING],
+			_prefix(payload.size(), kind),
 			_packed_string_payload(Array(payload), kind),
 		])
 		assert_bytes_eq(finalize(writer), expected, "string array kind %d" % kind)
@@ -492,7 +479,7 @@ func test_packed_string_array_unicode_byte_length() -> void:
 	writer.write_packed_string_utf8_array(payload, BinaryWriter.U8)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(1, BinaryWriter.U8), [TAG_PACKED_STRING],
+		_prefix(1, BinaryWriter.U8),
 		_prefix(6, BinaryWriter.U8), Array("é😀".to_utf8_buffer()),
 	])
 	assert_bytes_eq(finalize(writer), expected, "inner length counts utf8 bytes")
@@ -503,15 +490,15 @@ func test_packed_string_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_STRING]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 	var short_writer = memory_writer(64)
 	short_writer.write_packed_string_utf8_array(PackedStringArray(), BinaryWriter.U8)
 	assert_no_error(short_writer)
 	assert_bytes_eq(
-		finalize(short_writer), [0x00, TAG_PACKED_STRING],
-		"empty array still writes the type tag"
+		finalize(short_writer), [0x00],
+		"empty array is only the length prefix"
 	)
 
 func test_packed_string_array_big_endian_inner_prefixes() -> void:
@@ -520,7 +507,7 @@ func test_packed_string_array_big_endian_inner_prefixes() -> void:
 	writer.write_packed_string_utf8_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(1, BinaryWriter.U16, true), [TAG_PACKED_STRING],
+		_prefix(1, BinaryWriter.U16, true),
 		_prefix(2, BinaryWriter.U16, true), _utf8("ab"),
 	])
 	assert_bytes_eq(finalize(writer), expected, "count and inner length prefixes are swapped")
@@ -530,14 +517,14 @@ func test_packed_string_array_inner_prefix_overflow() -> void:
 	var writer = memory_writer(1024)
 	writer.write_packed_string_utf8_array(PackedStringArray([body]), BinaryWriter.U8)
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 1 + 1 + 1 + 255)
+	assert_eq(writer.get_total_bytes(), 1 + 1 + 255)
 
 	var too_long = memory_writer(1024)
 	too_long.write_packed_string_utf8_array(
 		PackedStringArray(["a".repeat(256)]), BinaryWriter.U8
 	)
 	assert_error(too_long, BinaryWriter.OUT_OF_RANGE_U8)
-	var expected := _bytes([_prefix(1, BinaryWriter.U8), [TAG_PACKED_STRING]])
+	var expected := _bytes([_prefix(1, BinaryWriter.U8)])
 	assert_eq(too_long.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(too_long), expected)
 
@@ -552,7 +539,7 @@ func test_packed_vector2_array_default_wire_bytes() -> void:
 	writer.write_packed_vector2_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR2], raw,
+		_prefix(payload.size(), BinaryWriter.U64), raw,
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
@@ -564,7 +551,7 @@ func test_packed_vector2_array_length_kinds() -> void:
 		writer.write_packed_vector2_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_VECTOR2], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "vector2 array kind %d" % kind)
 
@@ -574,13 +561,13 @@ func test_packed_vector2_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_VECTOR2]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_vector2_array_float_format_validated_but_ignored() -> void:
 	var payload := PackedVector2Array([Vector2(1.5, -2.5)])
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR2], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	for float_format in [
 		BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F32,
@@ -600,7 +587,7 @@ func test_packed_vector2_array_big_endian_prefix_only() -> void:
 	writer.write_packed_vector2_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_VECTOR2], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U16, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw vector2 payload ignores endian")
 
@@ -615,7 +602,7 @@ func test_packed_vector3_array_default_wire_bytes() -> void:
 	writer.write_packed_vector3_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR3], raw,
+		_prefix(payload.size(), BinaryWriter.U64), raw,
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
@@ -627,7 +614,7 @@ func test_packed_vector3_array_length_kinds() -> void:
 		writer.write_packed_vector3_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_VECTOR3], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "vector3 array kind %d" % kind)
 
@@ -637,13 +624,13 @@ func test_packed_vector3_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_VECTOR3]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_vector3_array_float_format_validated_but_ignored() -> void:
 	var payload := PackedVector3Array([Vector3(1.5, -2.5, 3.5)])
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR3], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F64]:
 		var writer = memory_writer(64)
@@ -657,7 +644,7 @@ func test_packed_vector3_array_big_endian_prefix_only() -> void:
 	writer.write_packed_vector3_array(payload, BinaryWriter.U32)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U32, true), [TAG_PACKED_VECTOR3], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U32, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw vector3 payload ignores endian")
 
@@ -675,7 +662,7 @@ func test_packed_vector4_array_default_wire_bytes() -> void:
 	writer.write_packed_vector4_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR4], raw,
+		_prefix(payload.size(), BinaryWriter.U64), raw,
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
@@ -687,7 +674,7 @@ func test_packed_vector4_array_length_kinds() -> void:
 		writer.write_packed_vector4_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_VECTOR4], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "vector4 array kind %d" % kind)
 
@@ -697,13 +684,13 @@ func test_packed_vector4_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_VECTOR4]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_vector4_array_float_format_validated_but_ignored() -> void:
 	var payload := PackedVector4Array([Vector4(1.5, -2.5, 3.5, -4.5)])
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_VECTOR4], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F64]:
 		var writer = memory_writer(64)
@@ -717,7 +704,7 @@ func test_packed_vector4_array_big_endian_prefix_only() -> void:
 	writer.write_packed_vector4_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_VECTOR4], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U16, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw vector4 payload ignores endian")
 
@@ -730,7 +717,7 @@ func test_packed_color_array_default_wire_bytes() -> void:
 	writer.write_packed_color_array(payload)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U64), [TAG_PACKED_COLOR], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U64), _raw(payload),
 	])
 	assert_eq(writer.get_total_bytes(), expected.size())
 	assert_bytes_eq(finalize(writer), expected)
@@ -743,7 +730,7 @@ func test_packed_color_array_length_kinds() -> void:
 		writer.write_packed_color_array(payload, kind)
 		assert_no_error(writer)
 		var expected := _bytes([
-			_prefix(payload.size(), kind), [TAG_PACKED_COLOR], _raw(payload),
+			_prefix(payload.size(), kind), _raw(payload),
 		])
 		assert_bytes_eq(finalize(writer), expected, "color array kind %d" % kind)
 
@@ -753,7 +740,7 @@ func test_packed_color_array_empty() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_prefix(0, BinaryWriter.U64), [TAG_PACKED_COLOR]])
+		_bytes([_prefix(0, BinaryWriter.U64)])
 	)
 
 func test_packed_color_array_big_endian_prefix_only() -> void:
@@ -762,62 +749,13 @@ func test_packed_color_array_big_endian_prefix_only() -> void:
 	writer.write_packed_color_array(payload, BinaryWriter.U16)
 	assert_no_error(writer)
 	var expected := _bytes([
-		_prefix(payload.size(), BinaryWriter.U16, true), [TAG_PACKED_COLOR], _raw(payload),
+		_prefix(payload.size(), BinaryWriter.U16, true), _raw(payload),
 	])
 	assert_bytes_eq(finalize(writer), expected, "raw color payload ignores endian")
 
 
 
 # all packed writers
-func test_all_packed_type_tag_values() -> void:
-	assert_eq(TAG_PACKED_INT64, 42)
-	assert_eq(TAG_PACKED_FLOAT32, 43)
-	assert_eq(TAG_PACKED_FLOAT64, 44)
-	assert_eq(TAG_PACKED_STRING, 45)
-	assert_eq(TAG_PACKED_VECTOR2, 46)
-	assert_eq(TAG_PACKED_VECTOR3, 47)
-	assert_eq(TAG_PACKED_COLOR, 48)
-	assert_eq(TAG_PACKED_VECTOR4, 49)
-
-	var byte_writer = memory_writer(64)
-	byte_writer.write_packed_byte_array(PackedByteArray([1]), BinaryWriter.U8)
-	assert_eq(finalize(byte_writer)[1], TAG_PACKED_BYTE)
-
-	var int32_writer = memory_writer(64)
-	int32_writer.write_packed_int32_array(PackedInt32Array([1]), BinaryWriter.U8)
-	assert_eq(finalize(int32_writer)[1], TAG_PACKED_INT32)
-
-	var int64_writer = memory_writer(64)
-	int64_writer.write_packed_int64_array(PackedInt64Array([1]), BinaryWriter.U8)
-	assert_eq(finalize(int64_writer)[1], TAG_PACKED_INT64)
-
-	var float32_writer = memory_writer(64)
-	float32_writer.write_packed_float32_array(PackedFloat32Array([1.5]), BinaryWriter.U8)
-	assert_eq(finalize(float32_writer)[1], TAG_PACKED_FLOAT32)
-
-	var float64_writer = memory_writer(64)
-	float64_writer.write_packed_float64_array(PackedFloat64Array([1.5]), BinaryWriter.U8)
-	assert_eq(finalize(float64_writer)[1], TAG_PACKED_FLOAT64)
-
-	var string_writer = memory_writer(64)
-	string_writer.write_packed_string_utf8_array(PackedStringArray(["a"]), BinaryWriter.U8)
-	assert_eq(finalize(string_writer)[1], TAG_PACKED_STRING)
-
-	var vector2_writer = memory_writer(64)
-	vector2_writer.write_packed_vector2_array(PackedVector2Array([Vector2()]), BinaryWriter.U8)
-	assert_eq(finalize(vector2_writer)[1], TAG_PACKED_VECTOR2)
-
-	var vector3_writer = memory_writer(64)
-	vector3_writer.write_packed_vector3_array(PackedVector3Array([Vector3()]), BinaryWriter.U8)
-	assert_eq(finalize(vector3_writer)[1], TAG_PACKED_VECTOR3)
-
-	var color_writer = memory_writer(64)
-	color_writer.write_packed_color_array(PackedColorArray([Color()]), BinaryWriter.U8)
-	assert_eq(finalize(color_writer)[1], TAG_PACKED_COLOR)
-
-	var vector4_writer = memory_writer(64)
-	vector4_writer.write_packed_vector4_array(PackedVector4Array([Vector4()]), BinaryWriter.U8)
-	assert_eq(finalize(vector4_writer)[1], TAG_PACKED_VECTOR4)
 
 func test_new_packed_default_length_kind_is_u64() -> void:
 	var default_writer = memory_writer(64)
@@ -894,10 +832,10 @@ func test_new_packed_writes_interleave_with_other_writes() -> void:
 	assert_no_error(writer)
 	var expected := _bytes([
 		[0xAA],
-		_prefix(1, BinaryWriter.U8), [TAG_PACKED_INT64], _raw(int64_payload),
+		_prefix(1, BinaryWriter.U8), _raw(int64_payload),
 		_le(0xBBCC, 2),
-		_prefix(1, BinaryWriter.U8), [TAG_PACKED_FLOAT32], _raw(float32_payload),
-		_prefix(1, BinaryWriter.U8), [TAG_PACKED_VECTOR2], _raw(vector2_payload),
+		_prefix(1, BinaryWriter.U8), _raw(float32_payload),
+		_prefix(1, BinaryWriter.U8), _raw(vector2_payload),
 	])
 	assert_bytes_eq(finalize(writer), expected)
 
@@ -907,10 +845,10 @@ func test_new_packed_writers_with_tiny_and_zero_buffers() -> void:
 	tiny.write_packed_float32_array(float_payload, BinaryWriter.U8)
 	assert_no_error(tiny)
 	assert_eq(tiny.get_bytes_pending(), 0)
-	assert_eq(tiny.get_bytes_written(), 1 + 1 + float_payload.size() * 4)
+	assert_eq(tiny.get_bytes_written(), 1 + float_payload.size() * 4)
 	assert_bytes_eq(
 		finalize(tiny),
-		_bytes([_prefix(2, BinaryWriter.U8), [TAG_PACKED_FLOAT32], _raw(float_payload)])
+		_bytes([_prefix(2, BinaryWriter.U8), _raw(float_payload)])
 	)
 
 	var int64_payload := PackedInt64Array([7, 8])
@@ -919,8 +857,8 @@ func test_new_packed_writers_with_tiny_and_zero_buffers() -> void:
 	zero.write_packed_int64_array(int64_payload, BinaryWriter.U8)
 	assert_no_error(zero)
 	assert_eq(zero.get_bytes_pending(), 0)
-	assert_eq(zero.get_bytes_written(), 1 + 1 + int64_payload.size() * 8)
+	assert_eq(zero.get_bytes_written(), 1 + int64_payload.size() * 8)
 	assert_bytes_eq(
 		finalize(zero),
-		_bytes([_prefix(2, BinaryWriter.U8), [TAG_PACKED_INT64], _raw(int64_payload)])
+		_bytes([_prefix(2, BinaryWriter.U8), _raw(int64_payload)])
 	)

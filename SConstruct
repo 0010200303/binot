@@ -7,11 +7,11 @@ if _target in ("template_release", "editor"):
 
 # godot-cpp as git submodule
 env = SConscript("godot-cpp/SConstruct")
-env.Append(CPPPATH=["src", "include"])
+env.Append(CPPPATH=["src", "include", "include/bridges", "include/schema"])
 
 BUILD_DIR = "build"
 
-sources = Glob("src/*.cpp") + Glob("src/sinks/*.cpp")
+sources = Glob("src/*.cpp") + Glob("src/sinks/*.cpp") + Glob("src/bridges/*.cpp")
 
 objects = [
     env.SharedObject(

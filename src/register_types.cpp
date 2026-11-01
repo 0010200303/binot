@@ -8,6 +8,7 @@
 #include "sinks/sinks.hpp"
 #include "binary_writer.hpp"
 #include "binary_reader.hpp"
+#include "schema/object_schema.hpp"
 
 using namespace godot;
 
@@ -19,6 +20,8 @@ void initialize_binot_types(ModuleInitializationLevel p_level) {
   GDREGISTER_CLASS(binot::MemorySink);
   GDREGISTER_CLASS(binot::FileAccessSink);
   GDREGISTER_CLASS(binot::StreamPeerSink);
+
+  GDREGISTER_ABSTRACT_CLASS(binot::ObjectSchema);
 
   GDREGISTER_CLASS(binot::BinaryWriter);
   GDREGISTER_CLASS(binot::BinaryReader);

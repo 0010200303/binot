@@ -1,6 +1,7 @@
 #include "sinks/memory_sink.hpp"
 
 #include <cstring>
+#include <limits>
 
 #include <godot_cpp/core/class_db.hpp>
 
@@ -10,11 +11,26 @@ bool MemorySink::write(const uint8_t* _data, const size_t _size) {
   if (_size == 0)
     return true;
 
-  const int64_t old_size = this->data.size();
-  if (this->data.resize(old_size + static_cast<int64_t>(_size)) != 0)
-    return false;
+  const size_t needed = this->written + _size;
+  if (needed > this->capacity) {
+    // grow geometrically so repeated flushes do not reallocate
+    // and copy the whole buffer every time
+    size_t target = this->capacity == 0 ? 4096 : this->capacity;
+    while (target < needed) {
+      if (target > std::numeric_limits<size_t>::max() / 2) {
+        target = needed;
+        break;
+      }
+      target *= 2;
+    }
 
-  std::memcpy(this->data.ptrw() + old_size, _data, _size);
+    if (this->data.resize(static_cast<int64_t>(target)) != 0)
+      return false;
+    this->capacity = target;
+  }
+
+  std::memcpy(this->data.ptrw() + this->written, _data, _size);
+  this->written = needed;
   return true;
 }
 
@@ -25,15 +41,17 @@ bool MemorySink::flush() {
 void MemorySink::close() { /* emtpy */ }
 
 int64_t MemorySink::get_size() const {
-  return this->data.size();
+  return static_cast<int64_t>(this->written);
 }
 
 void MemorySink::clear() {
   this->data.clear();
+  this->capacity = 0;
+  this->written = 0;
 }
 
 godot::PackedByteArray MemorySink::get_data() const {
-  return this->data;
+  return this->data.slice(0, static_cast<int64_t>(this->written));
 }
 
 const uint8_t* MemorySink::get_pointer() const {

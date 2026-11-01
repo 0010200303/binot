@@ -131,7 +131,6 @@ func _packed_variant_bytes(
 ) -> PackedByteArray:
 	var expected: Array = [variant_tag]
 	expected.append_array(_count_prefix(value.size(), length_kind, endian))
-	expected.append_array([packed_tag])
 	expected.append_array(_packed_raw_bytes(value))
 	return PackedByteArray(expected)
 
@@ -140,7 +139,6 @@ func _packed_string_bytes(
 ) -> PackedByteArray:
 	var expected: Array = [0x22]
 	expected.append_array(_count_prefix(values.size(), length_kind, endian))
-	expected.append_array([0x2D])
 	for text in values:
 		var utf8 := text.to_utf8_buffer()
 		expected.append_array(_count_prefix(utf8.size(), length_kind, endian))
@@ -891,7 +889,7 @@ func test_packed_byte_array_variant_bytes() -> void:
 		_variant_bytes(value),
 		_packed_variant_bytes(value, 0x1D, 0x28, BinaryWriter.U64)
 	)
-	assert_eq(_variant_bytes(value).size(), 1 + 8 + 1 + 4)
+	assert_eq(_variant_bytes(value).size(), 1 + 8 + 4)
 
 func test_packed_int32_array_variant_bytes() -> void:
 	var value := PackedInt32Array([1, -2, 2147483647, -2147483648])
@@ -905,7 +903,7 @@ func test_packed_int64_array_variant_bytes() -> void:
 	var value := PackedInt64Array([1, -2, I64_MIN, I64_MAX])
 	var expected := _packed_variant_bytes(value, 0x1F, 0x2A, BinaryWriter.U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
-	assert_eq(expected.size(), 1 + 8 + 1 + 4 * 8)
+	assert_eq(expected.size(), 1 + 8 + 4 * 8)
 
 func test_packed_float32_array_variant_bytes() -> void:
 	var value := PackedFloat32Array([1.5, -2.5, 0.0, 1e30])
@@ -932,7 +930,7 @@ func test_packed_vector2_array_variant_bytes() -> void:
 	var value := PackedVector2Array([Vector2(1.5, -2.5), Vector2(0.0, 1.0)])
 	var expected := _packed_variant_bytes(value, 0x23, 0x2E, BinaryWriter.U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
-	assert_eq(expected.size(), 1 + 8 + 1 + 2 * 2 * default_float_width())
+	assert_eq(expected.size(), 1 + 8 + 2 * 2 * default_float_width())
 	# float_format is validated but does not convert the raw payload
 	assert_bytes_eq(
 		_variant_bytes_custom(value, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64),
@@ -944,13 +942,13 @@ func test_packed_vector3_array_variant_bytes() -> void:
 	var value := PackedVector3Array([Vector3(1.5, -2.5, 3.5)])
 	var expected := _packed_variant_bytes(value, 0x24, 0x2F, BinaryWriter.U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
-	assert_eq(expected.size(), 1 + 8 + 1 + 3 * default_float_width())
+	assert_eq(expected.size(), 1 + 8 + 3 * default_float_width())
 
 func test_packed_vector4_array_variant_bytes() -> void:
 	var value := PackedVector4Array([Vector4(1.5, 2.5, 3.5, -4.5)])
 	var expected := _packed_variant_bytes(value, 0x26, 0x31, BinaryWriter.U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
-	assert_eq(expected.size(), 1 + 8 + 1 + 4 * default_float_width())
+	assert_eq(expected.size(), 1 + 8 + 4 * default_float_width())
 
 func test_packed_color_array_variant_bytes() -> void:
 	var value := PackedColorArray([
@@ -959,7 +957,7 @@ func test_packed_color_array_variant_bytes() -> void:
 	])
 	var expected := _packed_variant_bytes(value, 0x25, 0x30, BinaryWriter.U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
-	assert_eq(expected.size(), 1 + 8 + 1 + 2 * 4 * 4)
+	assert_eq(expected.size(), 1 + 8 + 2 * 4 * 4)
 
 func test_packed_arrays_empty() -> void:
 	var cases := [
@@ -978,7 +976,7 @@ func test_packed_arrays_empty() -> void:
 		var expected := _packed_variant_bytes(
 			entry[0], entry[1], entry[2], BinaryWriter.U64
 		)
-		assert_eq(expected.size(), 1 + 8 + 1)
+		assert_eq(expected.size(), 1 + 8)
 		assert_bytes_eq(_variant_bytes(entry[0]), expected, "type id %d" % entry[1])
 	assert_bytes_eq(
 		_variant_bytes(PackedStringArray()),
@@ -1014,13 +1012,11 @@ func test_packed_array_big_endian_prefixes() -> void:
 	var value := PackedInt32Array([1, 2])
 	var expected: Array = [0x1E]
 	expected.append_array(_count_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
-	expected.append_array([0x29])
 	expected.append_array(value.to_byte_array())
 	assert_bytes_eq(_variant_bytes(value, BinaryWriter.BIG), expected)
 
 	var expected_u16: Array = [0x1E]
 	expected_u16.append_array(_count_prefix(2, BinaryWriter.U16, BinaryWriter.BIG))
-	expected_u16.append_array([0x29])
 	expected_u16.append_array(value.to_byte_array())
 	assert_bytes_eq(
 		_variant_bytes_len(value, BinaryWriter.U16, BinaryWriter.BIG), expected_u16
@@ -1030,19 +1026,17 @@ func test_packed_array_big_endian_prefixes() -> void:
 	var strings := PackedStringArray(["ab"])
 	var string_expected: Array = [0x22]
 	string_expected.append_array(_count_prefix(1, BinaryWriter.U16, BinaryWriter.BIG))
-	string_expected.append_array([0x2D])
 	string_expected.append_array(_count_prefix(2, BinaryWriter.U16, BinaryWriter.BIG))
 	string_expected.append_array([0x61, 0x62])
 	assert_bytes_eq(
 		_variant_bytes_len(strings, BinaryWriter.U16, BinaryWriter.BIG),
-		string_expected
+	string_expected
 	)
 
 	# packed payloads stay host order even for a big-endian writer
 	var colors := PackedColorArray([Color(0.25, 0.5, 0.75, 1.0)])
 	var color_expected: Array = [0x25]
 	color_expected.append_array(_count_prefix(1, BinaryWriter.U64, BinaryWriter.BIG))
-	color_expected.append_array([0x30])
 	color_expected.append_array(colors.to_byte_array())
 	assert_bytes_eq(_variant_bytes(colors, BinaryWriter.BIG), color_expected)
 
@@ -1278,9 +1272,9 @@ func test_array_with_packed_and_color_elements() -> void:
 	packed_expected.append_array(_count_prefix(2, BinaryWriter.U64))
 	packed_expected.append_array([0x5D])
 	packed_expected.append_array(_count_prefix(2, BinaryWriter.U64))
-	packed_expected.append_array([0x28, 0x01, 0x02])
+	packed_expected.append_array([0x01, 0x02])
 	packed_expected.append_array(_count_prefix(1, BinaryWriter.U64))
-	packed_expected.append_array([0x28, 0x03])
+	packed_expected.append_array([0x03])
 	assert_bytes_eq(_variant_bytes(packed), packed_expected)
 
 	# mixed packed and color elements use per-element variant tags

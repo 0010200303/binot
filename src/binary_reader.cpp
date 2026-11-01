@@ -2,7 +2,7 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
-#include "enum_bindings.hpp"
+#include "bridges/enum_bindings.hpp"
 
 using namespace binot;
 

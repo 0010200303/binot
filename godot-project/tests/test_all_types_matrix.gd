@@ -250,36 +250,36 @@ func _cases() -> Array:
 
 	var pb := PackedByteArray([0, 1, 255])
 	c = {"name": "packed_byte", "value": pb, "id": TYPE_PACKED_BYTE_ARRAY,
-		"payload": _prefix(pb.size(), BinaryWriter.U32) + [PACKED_BYTE] + _raw(pb)}
+		"payload": _prefix(pb.size(), BinaryWriter.U32) + _raw(pb)}
 	c["direct"] = func(w): w.write_packed_byte_array(pb, BinaryWriter.U32)
 	cases.append(c)
 
 	var pi32 := PackedInt32Array([1, -2])
 	c = {"name": "packed_int32", "value": pi32, "id": TYPE_PACKED_INT32_ARRAY,
-		"payload": _prefix(pi32.size(), BinaryWriter.U32) + [PACKED_INT32] + _raw(pi32)}
+		"payload": _prefix(pi32.size(), BinaryWriter.U32) + _raw(pi32)}
 	c["direct"] = func(w): w.write_packed_int32_array(pi32, BinaryWriter.U32)
 	cases.append(c)
 
 	var pi64 := PackedInt64Array([1, -2])
 	c = {"name": "packed_int64", "value": pi64, "id": TYPE_PACKED_INT64_ARRAY,
-		"payload": _prefix(pi64.size(), BinaryWriter.U32) + [PACKED_INT64] + _raw(pi64)}
+		"payload": _prefix(pi64.size(), BinaryWriter.U32) + _raw(pi64)}
 	c["direct"] = func(w): w.write_packed_int64_array(pi64, BinaryWriter.U32)
 	cases.append(c)
 
 	var pf32 := PackedFloat32Array([1.5, -2.5])
 	c = {"name": "packed_float32", "value": pf32, "id": TYPE_PACKED_FLOAT32_ARRAY,
-		"payload": _prefix(pf32.size(), BinaryWriter.U32) + [PACKED_FLOAT32] + _raw(pf32)}
+		"payload": _prefix(pf32.size(), BinaryWriter.U32) + _raw(pf32)}
 	c["direct"] = func(w): w.write_packed_float32_array(pf32, BinaryWriter.U32)
 	cases.append(c)
 
 	var pf64 := PackedFloat64Array([1.5, -2.5])
 	c = {"name": "packed_float64", "value": pf64, "id": TYPE_PACKED_FLOAT64_ARRAY,
-		"payload": _prefix(pf64.size(), BinaryWriter.U32) + [PACKED_FLOAT64] + _raw(pf64)}
+		"payload": _prefix(pf64.size(), BinaryWriter.U32) + _raw(pf64)}
 	c["direct"] = func(w): w.write_packed_float64_array(pf64, BinaryWriter.U32)
 	cases.append(c)
 
 	var pstr := PackedStringArray(["a", "hé"])
-	var str_payload: Array = _prefix(pstr.size(), BinaryWriter.U32) + [PACKED_STRING]
+	var str_payload: Array = _prefix(pstr.size(), BinaryWriter.U32)
 	for text in pstr:
 		str_payload.append_array(_prefix(_utf8(text).size(), BinaryWriter.U32))
 		str_payload.append_array(_utf8(text))
@@ -290,25 +290,25 @@ func _cases() -> Array:
 
 	var pv2 := PackedVector2Array([Vector2(1.5, -2.5)])
 	c = {"name": "packed_vector2", "value": pv2, "id": TYPE_PACKED_VECTOR2_ARRAY,
-		"payload": _prefix(pv2.size(), BinaryWriter.U32) + [PACKED_VECTOR2] + _raw(pv2)}
+		"payload": _prefix(pv2.size(), BinaryWriter.U32) + _raw(pv2)}
 	c["direct"] = func(w): w.write_packed_vector2_array(pv2, BinaryWriter.U32)
 	cases.append(c)
 
 	var pv3 := PackedVector3Array([Vector3(1.5, 2.5, 3.5)])
 	c = {"name": "packed_vector3", "value": pv3, "id": TYPE_PACKED_VECTOR3_ARRAY,
-		"payload": _prefix(pv3.size(), BinaryWriter.U32) + [PACKED_VECTOR3] + _raw(pv3)}
+		"payload": _prefix(pv3.size(), BinaryWriter.U32) + _raw(pv3)}
 	c["direct"] = func(w): w.write_packed_vector3_array(pv3, BinaryWriter.U32)
 	cases.append(c)
 
 	var pcol := PackedColorArray([Color(0.25, 0.5, 0.75, 1.0)])
 	c = {"name": "packed_color", "value": pcol, "id": TYPE_PACKED_COLOR_ARRAY,
-		"payload": _prefix(pcol.size(), BinaryWriter.U32) + [PACKED_COLOR] + _raw(pcol)}
+		"payload": _prefix(pcol.size(), BinaryWriter.U32) + _raw(pcol)}
 	c["direct"] = func(w): w.write_packed_color_array(pcol, BinaryWriter.U32)
 	cases.append(c)
 
 	var pv4 := PackedVector4Array([Vector4(1.5, -2.5, 3.5, -4.5)])
 	c = {"name": "packed_vector4", "value": pv4, "id": TYPE_PACKED_VECTOR4_ARRAY,
-		"payload": _prefix(pv4.size(), BinaryWriter.U32) + [PACKED_VECTOR4] + _raw(pv4)}
+		"payload": _prefix(pv4.size(), BinaryWriter.U32) + _raw(pv4)}
 	c["direct"] = func(w): w.write_packed_vector4_array(pv4, BinaryWriter.U32)
 	cases.append(c)
 
