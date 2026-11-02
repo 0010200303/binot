@@ -92,6 +92,10 @@ void ObjectSchema::write_value(
       writer.write_string_utf8(value, field.length_kind);
       break;
 
+    case FieldKind::BOOL:
+      writer.write_int(value.booleanize() ? 1 : 0, false, IntFormat::FORMAT_U8);
+      break;
+
     case FieldKind::VARIANT:
       writer.write_variant(
         value, field.length_kind, field.truncate,
@@ -390,6 +394,10 @@ void ObjectSchema::_bind_methods() {
   ClassDB::bind_integer_constant(
     _class, "FieldKind", "UNKNOWN",
     static_cast<int64_t>(ObjectSchema::FieldKind::UNKNOWN)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "BOOL",
+    static_cast<int64_t>(ObjectSchema::FieldKind::BOOL)
   );
   ClassDB::bind_method(
     D_METHOD("add_field", "name", "kind", "options"),

@@ -1,26 +1,12 @@
 extends "res://tests/framework.gd"
 
-const K_I8 := 0
-const K_U8 := 1
-const K_I16 := 2
-const K_U16 := 3
-const K_I32 := 4
-const K_U32 := 5
-const K_I64 := 6
-const K_U64 := 7
-const K_F32 := 8
-const K_F64 := 9
-const K_STRING := 10
-const K_VECTOR3 := 15
-const K_PACKED_INT32 := 30
-const K_UNKNOWN := 39
 
 
 class Player extends BinaryBase:
 	func _init() -> void:
-		add_field("id", K_U64)
-		add_field("position", K_VECTOR3)
-		add_field("name", K_STRING)
+		add_field("id", ObjectSchema.U64)
+		add_field("position", ObjectSchema.VECTOR3)
+		add_field("name", ObjectSchema.STRING)
 
 
 func _direct(callable: Callable) -> PackedByteArray:
@@ -47,18 +33,18 @@ func test_class_registered_and_empty_base_writes_nothing() -> void:
 
 func test_add_field_tracks_count_and_duplicates() -> void:
 	var base := BinaryBase.new()
-	base.add_field("a", K_U8)
-	base.add_field("b", K_I32, {"truncate": true})
-	base.add_field("a", K_STRING)
+	base.add_field("a", ObjectSchema.U8)
+	base.add_field("b", ObjectSchema.I32, {"truncate": true})
+	base.add_field("a", ObjectSchema.STRING)
 	assert_eq(base.get_field_count(), 3)
 
 func test_field_storage_roundtrip_and_missing_fields() -> void:
 	var base := BinaryBase.new()
-	base.add_field("int", K_I64)
-	base.add_field("float", K_F64)
-	base.add_field("text", K_STRING)
-	base.add_field("vector", K_VECTOR3)
-	base.add_field("packed", K_PACKED_INT32)
+	base.add_field("int", ObjectSchema.I64)
+	base.add_field("float", ObjectSchema.F64)
+	base.add_field("text", ObjectSchema.STRING)
+	base.add_field("vector", ObjectSchema.VECTOR3)
+	base.add_field("packed", ObjectSchema.PACKED_INT32_ARRAY)
 
 	base.set_field("int", -42)
 	base.set_field("float", 1.5)
@@ -81,8 +67,8 @@ func test_field_storage_roundtrip_and_missing_fields() -> void:
 
 func test_set_field_overwrites_and_uses_first_duplicate() -> void:
 	var base := BinaryBase.new()
-	base.add_field("v", K_U8)
-	base.add_field("v", K_U8)
+	base.add_field("v", ObjectSchema.U8)
+	base.add_field("v", ObjectSchema.U8)
 	base.set_field("v", 1)
 	base.set_field("v", 2)
 	assert_eq(base.get_field("v"), 2)
@@ -91,9 +77,9 @@ func test_set_field_overwrites_and_uses_first_duplicate() -> void:
 
 func test_write_serializes_fields_in_order() -> void:
 	var base := BinaryBase.new()
-	base.add_field("a", K_U8)
-	base.add_field("b", K_I32)
-	base.add_field("c", K_STRING)
+	base.add_field("a", ObjectSchema.U8)
+	base.add_field("b", ObjectSchema.I32)
+	base.add_field("c", ObjectSchema.STRING)
 	base.set_field("a", 7)
 	base.set_field("b", -9)
 	base.set_field("c", "xy")
@@ -104,9 +90,9 @@ func test_write_serializes_fields_in_order() -> void:
 
 func test_write_honours_field_options() -> void:
 	var base := BinaryBase.new()
-	base.add_field("small", K_U8, {"truncate": true})
-	base.add_field("as_u8", K_U32, {"int_format": BinaryWriter.LENGTH_U8})
-	base.add_field("text", K_STRING, {"length_kind": BinaryWriter.LENGTH_U8})
+	base.add_field("small", ObjectSchema.U8, {"truncate": true})
+	base.add_field("as_u8", ObjectSchema.U32, {"int_format": BinaryWriter.LENGTH_U8})
+	base.add_field("text", ObjectSchema.STRING, {"length_kind": BinaryWriter.LENGTH_U8})
 	base.set_field("small", 300)
 	base.set_field("as_u8", 12)
 	base.set_field("text", "a")
@@ -117,8 +103,8 @@ func test_write_honours_field_options() -> void:
 
 func test_write_into_zero_and_tiny_buffers() -> void:
 	var base := BinaryBase.new()
-	base.add_field("a", K_U8)
-	base.add_field("b", K_STRING)
+	base.add_field("a", ObjectSchema.U8)
+	base.add_field("b", ObjectSchema.STRING)
 	base.set_field("a", 3)
 	base.set_field("b", "abc")
 	var expected := _direct(func(w):
@@ -142,9 +128,9 @@ func test_subclass_is_a_binary_base() -> void:
 
 func test_unknown_kind_reports_schema_error() -> void:
 	var base := BinaryBase.new()
-	base.add_field("ok", K_U8)
-	base.add_field("bad", K_UNKNOWN)
-	base.add_field("after", K_U8)
+	base.add_field("ok", ObjectSchema.U8)
+	base.add_field("bad", ObjectSchema.UNKNOWN)
+	base.add_field("after", ObjectSchema.U8)
 	base.set_field("ok", 1)
 	base.set_field("bad", 2)
 	base.set_field("after", 3)
@@ -156,8 +142,8 @@ func test_unknown_kind_reports_schema_error() -> void:
 
 func test_writer_errors_are_sticky() -> void:
 	var base := BinaryBase.new()
-	base.add_field("small", K_U8)
-	base.add_field("after", K_U8)
+	base.add_field("small", ObjectSchema.U8)
+	base.add_field("after", ObjectSchema.U8)
 	base.set_field("small", 300)
 	base.set_field("after", 1)
 	var writer = memory_writer(64)
@@ -167,8 +153,8 @@ func test_writer_errors_are_sticky() -> void:
 
 func test_big_endian_base_write() -> void:
 	var base := BinaryBase.new()
-	base.add_field("a", K_U16)
-	base.add_field("s", K_STRING, {"length_kind": BinaryWriter.LENGTH_U16})
+	base.add_field("a", ObjectSchema.U16)
+	base.add_field("s", ObjectSchema.STRING, {"length_kind": BinaryWriter.LENGTH_U16})
 	base.set_field("a", 0x1234)
 	base.set_field("s", "ab")
 	var writer = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
@@ -183,11 +169,11 @@ func test_big_endian_base_write() -> void:
 
 func test_writer_write_uses_binary_base_fast_path() -> void:
 	var base := BinaryBase.new()
-	base.add_field("x", K_U8)
+	base.add_field("x", ObjectSchema.U8)
 	base.set_field("x", 7)
 	# the schema is not consulted for a BinaryBase object
 	var foreign_schema := ObjectSchema.new()
-	foreign_schema.add_field("other", K_I32)
+	foreign_schema.add_field("other", ObjectSchema.I32)
 	assert_bytes_eq(
 		_base_bytes(base),
 		_direct(func(w): w.write_u8(7))
@@ -195,10 +181,10 @@ func test_writer_write_uses_binary_base_fast_path() -> void:
 
 func test_write_many_with_binary_base_objects() -> void:
 	var first := BinaryBase.new()
-	first.add_field("x", K_U8)
+	first.add_field("x", ObjectSchema.U8)
 	first.set_field("x", 1)
 	var second := BinaryBase.new()
-	second.add_field("x", K_U8)
+	second.add_field("x", ObjectSchema.U8)
 	second.set_field("x", 2)
 	var writer = memory_writer(64)
 	writer.write_many([first, second], ObjectSchema.new())
@@ -208,7 +194,7 @@ func test_write_many_with_binary_base_objects() -> void:
 
 func test_null_schema_is_rejected_for_binary_base() -> void:
 	var base := BinaryBase.new()
-	base.add_field("x", K_U8)
+	base.add_field("x", ObjectSchema.U8)
 	base.set_field("x", 1)
 	var writer = memory_writer(64)
 	writer.write(base, null)
@@ -219,8 +205,8 @@ func test_null_schema_is_rejected_for_binary_base() -> void:
 
 func test_dot_property_access_routes_to_fields() -> void:
 	var base := BinaryBase.new()
-	base.add_field("id", K_U8)
-	base.add_field("name", K_STRING)
+	base.add_field("id", ObjectSchema.U8)
+	base.add_field("name", ObjectSchema.STRING)
 	base.id = 7
 	base.name = "hero"
 	assert_eq(base.get_field("id"), 7)

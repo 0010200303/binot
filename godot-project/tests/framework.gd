@@ -1,4 +1,5 @@
-# each test suite extends this file and the runner (run_tests.gd) runs the test functions
+# each test suite extends this file and the
+# runner (run_tests.gd) runs the test functions
 extends RefCounted
 
 # array type tag masks (see BinaryWriter TYPED_MASK/HOMOGENEOUS_MASK)

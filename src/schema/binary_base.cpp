@@ -25,6 +25,8 @@ static godot::Variant::Type field_variant_type(
   const ObjectSchema::FieldKind kind
 ) {
   switch (kind) {
+    case ObjectSchema::FieldKind::BOOL:
+      return godot::Variant::BOOL;
     case ObjectSchema::FieldKind::I8:
     case ObjectSchema::FieldKind::U8:
     case ObjectSchema::FieldKind::I16:

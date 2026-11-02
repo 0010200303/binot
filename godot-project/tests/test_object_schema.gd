@@ -1,46 +1,6 @@
 extends "res://tests/framework.gd"
 
 # ObjectSchema field kind ids (matches ObjectSchema::FieldKind order)
-const K_I8 := 0
-const K_U8 := 1
-const K_I16 := 2
-const K_U16 := 3
-const K_I32 := 4
-const K_U32 := 5
-const K_I64 := 6
-const K_U64 := 7
-const K_F32 := 8
-const K_F64 := 9
-const K_STRING := 10
-const K_VARIANT := 11
-const K_ARRAY := 12
-const K_VECTOR2 := 13
-const K_VECTOR2I := 14
-const K_VECTOR3 := 15
-const K_VECTOR3I := 16
-const K_VECTOR4 := 17
-const K_VECTOR4I := 18
-const K_RECT2 := 19
-const K_RECT2I := 20
-const K_BASIS := 21
-const K_TRANSFORM2D := 22
-const K_TRANSFORM3D := 23
-const K_PLANE := 24
-const K_QUATERNION := 25
-const K_AABB := 26
-const K_PROJECTION := 27
-const K_COLOR := 28
-const K_PACKED_BYTE := 29
-const K_PACKED_INT32 := 30
-const K_PACKED_INT64 := 31
-const K_PACKED_FLOAT32 := 32
-const K_PACKED_FLOAT64 := 33
-const K_PACKED_STRING := 34
-const K_PACKED_VECTOR2 := 35
-const K_PACKED_VECTOR3 := 36
-const K_PACKED_VECTOR4 := 37
-const K_PACKED_COLOR := 38
-const K_UNKNOWN := 39
 
 
 class OneValue:
@@ -84,21 +44,21 @@ func test_class_is_concrete_and_empty_schema_writes_nothing() -> void:
 
 func test_add_field_increments_count_and_keeps_duplicates() -> void:
 	var schema := ObjectSchema.new()
-	schema.add_field("a", K_I8)
-	schema.add_field("b", K_U8, {"truncate": true})
-	schema.add_field("a", K_I16)
+	schema.add_field("a", ObjectSchema.I8)
+	schema.add_field("b", ObjectSchema.U8, {"truncate": true})
+	schema.add_field("a", ObjectSchema.I16)
 	assert_eq(schema.get_field_count(), 3)
 
 func test_integer_kind_mapping_and_default_formats() -> void:
 	var cases := [
-		[K_I8, -7, func(w): w.write_i8(-7)],
-		[K_U8, 7, func(w): w.write_u8(7)],
-		[K_I16, -7, func(w): w.write_i16(-7)],
-		[K_U16, 7, func(w): w.write_u16(7)],
-		[K_I32, -7, func(w): w.write_i32(-7)],
-		[K_U32, 7, func(w): w.write_u32(7)],
-		[K_I64, -7, func(w): w.write_i64(-7)],
-		[K_U64, 7, func(w): w.write_u64(7)],
+		[ObjectSchema.I8, -7, func(w): w.write_i8(-7)],
+		[ObjectSchema.U8, 7, func(w): w.write_u8(7)],
+		[ObjectSchema.I16, -7, func(w): w.write_i16(-7)],
+		[ObjectSchema.U16, 7, func(w): w.write_u16(7)],
+		[ObjectSchema.I32, -7, func(w): w.write_i32(-7)],
+		[ObjectSchema.U32, 7, func(w): w.write_u32(7)],
+		[ObjectSchema.I64, -7, func(w): w.write_i64(-7)],
+		[ObjectSchema.U64, 7, func(w): w.write_u64(7)],
 	]
 	for case in cases:
 		var schema := ObjectSchema.new()
@@ -110,13 +70,13 @@ func test_integer_kind_mapping_and_default_formats() -> void:
 
 func test_integer_truncate_and_int_format_options() -> void:
 	var truncating := ObjectSchema.new()
-	truncating.add_field("v", K_U8, {"truncate": true})
+	truncating.add_field("v", ObjectSchema.U8, {"truncate": true})
 	assert_bytes_eq(
 		_schema_value(truncating, 300),
 		_direct(func(w): w.write_int(300, true, BinaryWriter.LENGTH_U8))
 	)
 	var checked := ObjectSchema.new()
-	checked.add_field("v", K_U8)
+	checked.add_field("v", ObjectSchema.U8)
 	var object := OneValue.new()
 	object.v = 300
 	var writer = memory_writer(64)
@@ -126,7 +86,7 @@ func test_integer_truncate_and_int_format_options() -> void:
 	assert_bytes_eq(bytes, [])
 
 	var overridden := ObjectSchema.new()
-	overridden.add_field("v", K_U32, {"int_format": BinaryWriter.LENGTH_U8})
+	overridden.add_field("v", ObjectSchema.U32, {"int_format": BinaryWriter.LENGTH_U8})
 	assert_bytes_eq(
 		_schema_value(overridden, 9),
 		_direct(func(w): w.write_int(9, false, BinaryWriter.LENGTH_U8))
@@ -134,19 +94,19 @@ func test_integer_truncate_and_int_format_options() -> void:
 
 func test_float_kinds_and_float_format_options() -> void:
 	var f32_schema := ObjectSchema.new()
-	f32_schema.add_field("v", K_F32)
+	f32_schema.add_field("v", ObjectSchema.F32)
 	assert_bytes_eq(
 		_schema_value(f32_schema, 1.5),
 		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F32))
 	)
 	var f64_schema := ObjectSchema.new()
-	f64_schema.add_field("v", K_F64)
+	f64_schema.add_field("v", ObjectSchema.F64)
 	assert_bytes_eq(
 		_schema_value(f64_schema, 1.5),
 		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
 	)
 	var override := ObjectSchema.new()
-	override.add_field("v", K_F32, {"float_format": BinaryWriter.FORMAT_F64})
+	override.add_field("v", ObjectSchema.F32, {"float_format": BinaryWriter.FORMAT_F64})
 	assert_bytes_eq(
 		_schema_value(override, 1.5),
 		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
@@ -161,10 +121,10 @@ func test_string_kind_and_length_options() -> void:
 	]
 	for case in cases:
 		var schema := ObjectSchema.new()
-		schema.add_field("v", K_STRING, {"length_kind": case[0]})
+		schema.add_field("v", ObjectSchema.STRING, {"length_kind": case[0]})
 		assert_bytes_eq(_schema_value(schema, "hé"), _direct(case[1]))
 	var default_schema := ObjectSchema.new()
-	default_schema.add_field("v", K_STRING)
+	default_schema.add_field("v", ObjectSchema.STRING)
 	assert_bytes_eq(
 		_schema_value(default_schema, "hé"),
 		_direct(func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U64))
@@ -172,22 +132,22 @@ func test_string_kind_and_length_options() -> void:
 
 func test_geometry_and_color_kind_mapping() -> void:
 	var cases := [
-		[K_VECTOR2, Vector2(1.5, -2.5), func(w): w.write_vector2(Vector2(1.5, -2.5))],
-		[K_VECTOR2I, Vector2i(1, -2), func(w): w.write_vector2i(Vector2i(1, -2))],
-		[K_VECTOR3, Vector3(1.5, 2.5, 3.5), func(w): w.write_vector3(Vector3(1.5, 2.5, 3.5))],
-		[K_VECTOR3I, Vector3i(1, -2, 3), func(w): w.write_vector3i(Vector3i(1, -2, 3))],
-		[K_VECTOR4, Vector4(1.5, 2.5, 3.5, 4.5), func(w): w.write_vector4(Vector4(1.5, 2.5, 3.5, 4.5))],
-		[K_VECTOR4I, Vector4i(1, -2, 3, -4), func(w): w.write_vector4i(Vector4i(1, -2, 3, -4))],
-		[K_RECT2, Rect2(1.5, 2.5, 3.5, 4.5), func(w): w.write_rect2(Rect2(1.5, 2.5, 3.5, 4.5))],
-		[K_RECT2I, Rect2i(1, 2, 3, 4), func(w): w.write_rect2i(Rect2i(1, 2, 3, 4))],
-		[K_BASIS, Basis(), func(w): w.write_basis(Basis())],
-		[K_TRANSFORM2D, Transform2D(), func(w): w.write_transform2d(Transform2D())],
-		[K_TRANSFORM3D, Transform3D(), func(w): w.write_transform3d(Transform3D())],
-		[K_PLANE, Plane(Vector3(1, 2, 3), 4), func(w): w.write_plane(Plane(Vector3(1, 2, 3), 4))],
-		[K_QUATERNION, Quaternion(1, 2, 3, 4), func(w): w.write_quaternion(Quaternion(1, 2, 3, 4))],
-		[K_AABB, AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)), func(w): w.write_aabb(AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)))],
-		[K_PROJECTION, Projection(), func(w): w.write_projection(Projection())],
-		[K_COLOR, Color(0.25, 0.5, 0.75, 1.0), func(w): w.write_color(Color(0.25, 0.5, 0.75, 1.0))],
+		[ObjectSchema.VECTOR2, Vector2(1.5, -2.5), func(w): w.write_vector2(Vector2(1.5, -2.5))],
+		[ObjectSchema.VECTOR2I, Vector2i(1, -2), func(w): w.write_vector2i(Vector2i(1, -2))],
+		[ObjectSchema.VECTOR3, Vector3(1.5, 2.5, 3.5), func(w): w.write_vector3(Vector3(1.5, 2.5, 3.5))],
+		[ObjectSchema.VECTOR3I, Vector3i(1, -2, 3), func(w): w.write_vector3i(Vector3i(1, -2, 3))],
+		[ObjectSchema.VECTOR4, Vector4(1.5, 2.5, 3.5, 4.5), func(w): w.write_vector4(Vector4(1.5, 2.5, 3.5, 4.5))],
+		[ObjectSchema.VECTOR4I, Vector4i(1, -2, 3, -4), func(w): w.write_vector4i(Vector4i(1, -2, 3, -4))],
+		[ObjectSchema.RECT2, Rect2(1.5, 2.5, 3.5, 4.5), func(w): w.write_rect2(Rect2(1.5, 2.5, 3.5, 4.5))],
+		[ObjectSchema.RECT2I, Rect2i(1, 2, 3, 4), func(w): w.write_rect2i(Rect2i(1, 2, 3, 4))],
+		[ObjectSchema.BASIS, Basis(), func(w): w.write_basis(Basis())],
+		[ObjectSchema.TRANSFORM2D, Transform2D(), func(w): w.write_transform2d(Transform2D())],
+		[ObjectSchema.TRANSFORM3D, Transform3D(), func(w): w.write_transform3d(Transform3D())],
+		[ObjectSchema.PLANE, Plane(Vector3(1, 2, 3), 4), func(w): w.write_plane(Plane(Vector3(1, 2, 3), 4))],
+		[ObjectSchema.QUATERNION, Quaternion(1, 2, 3, 4), func(w): w.write_quaternion(Quaternion(1, 2, 3, 4))],
+		[ObjectSchema.AABB, AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)), func(w): w.write_aabb(AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)))],
+		[ObjectSchema.PROJECTION, Projection(), func(w): w.write_projection(Projection())],
+		[ObjectSchema.COLOR, Color(0.25, 0.5, 0.75, 1.0), func(w): w.write_color(Color(0.25, 0.5, 0.75, 1.0))],
 	]
 	for case in cases:
 		var schema := ObjectSchema.new()
@@ -199,16 +159,16 @@ func test_geometry_and_color_kind_mapping() -> void:
 
 func test_packed_kind_mapping() -> void:
 	var cases := [
-		[K_PACKED_BYTE, PackedByteArray([1, 2, 255]), func(w): w.write_packed_byte_array(PackedByteArray([1, 2, 255]))],
-		[K_PACKED_INT32, PackedInt32Array([1, -2]), func(w): w.write_packed_int32_array(PackedInt32Array([1, -2]))],
-		[K_PACKED_INT64, PackedInt64Array([1, -2]), func(w): w.write_packed_int64_array(PackedInt64Array([1, -2]))],
-		[K_PACKED_FLOAT32, PackedFloat32Array([1.5, -2.5]), func(w): w.write_packed_float32_array(PackedFloat32Array([1.5, -2.5]))],
-		[K_PACKED_FLOAT64, PackedFloat64Array([1.5, -2.5]), func(w): w.write_packed_float64_array(PackedFloat64Array([1.5, -2.5]))],
-		[K_PACKED_STRING, PackedStringArray(["a", "é"]), func(w): w.write_packed_string_utf8_array(PackedStringArray(["a", "é"]))],
-		[K_PACKED_VECTOR2, PackedVector2Array([Vector2(1, 2)]), func(w): w.write_packed_vector2_array(PackedVector2Array([Vector2(1, 2)]))],
-		[K_PACKED_VECTOR3, PackedVector3Array([Vector3(1, 2, 3)]), func(w): w.write_packed_vector3_array(PackedVector3Array([Vector3(1, 2, 3)]))],
-		[K_PACKED_VECTOR4, PackedVector4Array([Vector4(1, 2, 3, 4)]), func(w): w.write_packed_vector4_array(PackedVector4Array([Vector4(1, 2, 3, 4)]))],
-		[K_PACKED_COLOR, PackedColorArray([Color(1, 0, 0, 1)]), func(w): w.write_packed_color_array(PackedColorArray([Color(1, 0, 0, 1)]))],
+		[ObjectSchema.PACKED_BYTE_ARRAY, PackedByteArray([1, 2, 255]), func(w): w.write_packed_byte_array(PackedByteArray([1, 2, 255]))],
+		[ObjectSchema.PACKED_INT32_ARRAY, PackedInt32Array([1, -2]), func(w): w.write_packed_int32_array(PackedInt32Array([1, -2]))],
+		[ObjectSchema.PACKED_INT64_ARRAY, PackedInt64Array([1, -2]), func(w): w.write_packed_int64_array(PackedInt64Array([1, -2]))],
+		[ObjectSchema.PACKED_FLOAT32_ARRAY, PackedFloat32Array([1.5, -2.5]), func(w): w.write_packed_float32_array(PackedFloat32Array([1.5, -2.5]))],
+		[ObjectSchema.PACKED_FLOAT64_ARRAY, PackedFloat64Array([1.5, -2.5]), func(w): w.write_packed_float64_array(PackedFloat64Array([1.5, -2.5]))],
+		[ObjectSchema.PACKED_STRING_ARRAY, PackedStringArray(["a", "é"]), func(w): w.write_packed_string_utf8_array(PackedStringArray(["a", "é"]))],
+		[ObjectSchema.PACKED_VECTOR2_ARRAY, PackedVector2Array([Vector2(1, 2)]), func(w): w.write_packed_vector2_array(PackedVector2Array([Vector2(1, 2)]))],
+		[ObjectSchema.PACKED_VECTOR3_ARRAY, PackedVector3Array([Vector3(1, 2, 3)]), func(w): w.write_packed_vector3_array(PackedVector3Array([Vector3(1, 2, 3)]))],
+		[ObjectSchema.PACKED_VECTOR4_ARRAY, PackedVector4Array([Vector4(1, 2, 3, 4)]), func(w): w.write_packed_vector4_array(PackedVector4Array([Vector4(1, 2, 3, 4)]))],
+		[ObjectSchema.PACKED_COLOR_ARRAY, PackedColorArray([Color(1, 0, 0, 1)]), func(w): w.write_packed_color_array(PackedColorArray([Color(1, 0, 0, 1)]))],
 	]
 	for case in cases:
 		var schema := ObjectSchema.new()
@@ -220,7 +180,7 @@ func test_packed_kind_mapping() -> void:
 
 func test_packed_length_kind_option() -> void:
 	var schema := ObjectSchema.new()
-	schema.add_field("v", K_PACKED_BYTE, {"length_kind": BinaryWriter.LENGTH_U8})
+	schema.add_field("v", ObjectSchema.PACKED_BYTE_ARRAY, {"length_kind": BinaryWriter.LENGTH_U8})
 	assert_bytes_eq(
 		_schema_value(schema, PackedByteArray([1, 2])),
 		_direct(func(w): w.write_packed_byte_array(PackedByteArray([1, 2]), BinaryWriter.LENGTH_U8))
@@ -228,7 +188,7 @@ func test_packed_length_kind_option() -> void:
 
 func test_variant_and_array_kinds_with_options() -> void:
 	var variant_schema := ObjectSchema.new()
-	variant_schema.add_field("v", K_VARIANT, {
+	variant_schema.add_field("v", ObjectSchema.VARIANT, {
 		"length_kind": BinaryWriter.LENGTH_U8,
 		"allow_homogeneous": false,
 	})
@@ -237,7 +197,7 @@ func test_variant_and_array_kinds_with_options() -> void:
 		_direct(func(w): w.write_variant([1, 2], BinaryWriter.LENGTH_U8, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
 	)
 	var array_schema := ObjectSchema.new()
-	array_schema.add_field("v", K_ARRAY, {
+	array_schema.add_field("v", ObjectSchema.ARRAY, {
 		"length_kind": BinaryWriter.LENGTH_U16,
 		"allow_homogeneous": false,
 	})
@@ -251,8 +211,8 @@ func test_write_object_uses_property_names() -> void:
 	object.a = 7
 	object.s = "hero"
 	var schema := ObjectSchema.new()
-	schema.add_field("a", K_I32)
-	schema.add_field("s", K_STRING)
+	schema.add_field("a", ObjectSchema.I32)
+	schema.add_field("s", ObjectSchema.STRING)
 	assert_bytes_eq(
 		_schema_object_bytes(schema, object),
 		_direct(func(w): w.write_i32(7); w.write_string_utf8("hero", BinaryWriter.LENGTH_U64))
@@ -264,7 +224,7 @@ func test_write_many_writes_each_object_in_order() -> void:
 	var second := OneValue.new()
 	second.v = 2
 	var schema := ObjectSchema.new()
-	schema.add_field("v", K_U8)
+	schema.add_field("v", ObjectSchema.U8)
 	var writer = memory_writer(64)
 	writer.write_many([first, second], schema)
 	var bytes := finalize(writer)
@@ -275,7 +235,7 @@ func test_write_many_skips_non_objects_and_nulls() -> void:
 	var value := OneValue.new()
 	value.v = 5
 	var schema := ObjectSchema.new()
-	schema.add_field("v", K_U8)
+	schema.add_field("v", ObjectSchema.U8)
 	var writer = memory_writer(64)
 	writer.write_many([value, null, 42, value], schema)
 	var bytes := finalize(writer)
@@ -288,9 +248,9 @@ func test_unknown_field_kind_is_an_error() -> void:
 	object.bad = 2
 	object.after = 3
 	var schema := ObjectSchema.new()
-	schema.add_field("ok", K_U8)
-	schema.add_field("bad", K_UNKNOWN)
-	schema.add_field("after", K_U8)
+	schema.add_field("ok", ObjectSchema.U8)
+	schema.add_field("bad", ObjectSchema.UNKNOWN)
+	schema.add_field("after", ObjectSchema.U8)
 	var writer = memory_writer(64)
 	writer.write(object, schema)
 	var bytes := finalize(writer)
@@ -310,7 +270,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var object := NamedValues.new()
 	object.small = 300
 	var schema := ObjectSchema.new()
-	schema.add_field("small", K_I8)
+	schema.add_field("small", ObjectSchema.I8)
 	var writer = memory_writer(64)
 	writer.write(object, schema)
 	assert_eq(writer.get_error(), BinaryWriter.OUT_OF_RANGE_I8)
@@ -319,7 +279,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var nan_object := OneValue.new()
 	nan_object.v = NAN
 	var nan_schema := ObjectSchema.new()
-	nan_schema.add_field("v", K_F32)
+	nan_schema.add_field("v", ObjectSchema.F32)
 	var nan_writer = memory_writer(64)
 	nan_writer.write(nan_object, nan_schema)
 	assert_eq(nan_writer.get_error(), BinaryWriter.F32_NAN)
@@ -330,9 +290,16 @@ func test_big_endian_writer() -> void:
 	object.a = 0x1234
 	object.s = "ab"
 	var schema := ObjectSchema.new()
-	schema.add_field("a", K_U16)
-	schema.add_field("s", K_STRING, {"length_kind": BinaryWriter.LENGTH_U16})
+	schema.add_field("a", ObjectSchema.U16)
+	schema.add_field("s", ObjectSchema.STRING, {"length_kind": BinaryWriter.LENGTH_U16})
 	assert_bytes_eq(
 		_schema_object_bytes(schema, object, BinaryWriter.BIG),
 		_direct(func(w): w.write_u16(0x1234); w.write_string_utf8("ab", BinaryWriter.LENGTH_U16), BinaryWriter.BIG)
 	)
+
+
+func test_bool_kind_writes_u8() -> void:
+	var schema := ObjectSchema.new()
+	schema.add_field("v", ObjectSchema.BOOL)
+	assert_bytes_eq(_schema_value(schema, true), [1])
+	assert_bytes_eq(_schema_value(schema, false), [0])

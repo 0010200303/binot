@@ -26,6 +26,7 @@ namespace binot {
     public:
       enum class FieldKind : int8_t {
         I8, U8, I16, U16, I32, U32, I64, U64,
+        BOOL,
         F32, F64, STRING,
         VARIANT, ARRAY,
         VECTOR2, VECTOR2I, VECTOR3, VECTOR3I, VECTOR4, VECTOR4I,
