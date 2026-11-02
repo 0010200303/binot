@@ -511,16 +511,16 @@ func _write_player(writer, player: Player) -> void:
 func _write_entity(writer, index: int) -> void:
 	writer.write_u64(index + 1000)
 	writer.write_u8(index & 15)
-	writer.write_string_utf8(NAME_POOL[index & 7])
+	writer.write_string_utf8(NAME_POOL[index & 7], BinaryWriter.LENGTH_U8)
 	writer.write_vector3(Vector3(index * 0.5, -index * 0.25, index & 0xFF))
 	writer.write_quaternion(Quaternion(0, 0, 0, 1))
 	writer.write_float(100.0 - (index & 63))
 	writer.write_color(Color((index & 7) / 7.0, 0.5, 0.25, 1.0))
-	writer.write_u16(index & 0xFFFF)
+	writer.write_u8(index & 0xFF)
 	writer.write_u8(2)
 	for loot in 2:
 		writer.write_u32(index * 2 + loot)
-		writer.write_string_utf8("Loot_%d" % loot)
+		writer.write_string_utf8("Loot_%d" % loot, BinaryWriter.LENGTH_U8)
 		writer.write_u8(1 + loot)
 		writer.write_u8(loot & 7)
 
