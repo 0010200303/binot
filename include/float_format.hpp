@@ -7,8 +7,12 @@
 
 namespace binot {
   enum class FloatFormat : unsigned char {
-    FLOAT_F32_INF_NAN, FLOAT_F32_INF, FLOAT_F32,
-    FLOAT_F64_INF_NAN, FLOAT_F64_INF, FLOAT_F64,
+    FLOAT_F32_INF_NAN =  8,
+    FLOAT_F32_INF     =  9,
+    FLOAT_F32         = 10,
+    FLOAT_F64_INF_NAN = 11,
+    FLOAT_F64_INF     = 12,
+    FLOAT_F64         = 13,
   };
 
   constexpr FloatFormat DEFAULT_FLOAT_FORMAT =
