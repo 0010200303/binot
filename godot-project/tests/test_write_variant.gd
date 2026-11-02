@@ -11,7 +11,7 @@ func _endian_sequence(endian: int) -> PackedByteArray:
 	var writer = _variant_writer(64, endian)
 	writer.write_variant(42)
 	writer.write_variant(1.5)
-	writer.write_variant("ab", BinaryWriter.U16)
+	writer.write_variant("ab", BinaryWriter.LENGTH_U16)
 	writer.write_variant(true)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -51,7 +51,7 @@ func _variant_bytes(value, endian: int = 0) -> PackedByteArray:
 
 func _variant_bytes_custom(value, truncate: bool, int_format: int, float_format: int, endian: int = 0) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
-	writer.write_variant(value, BinaryWriter.U64, truncate, int_format, float_format)
+	writer.write_variant(value, BinaryWriter.LENGTH_U64, truncate, int_format, float_format)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -75,7 +75,7 @@ func _variant_bytes_allow(
 ) -> PackedByteArray:
 	var writer = _variant_writer(256, endian)
 	writer.write_variant(
-		value, length_kind, false, BinaryWriter.INT_I64,
+		value, length_kind, false, BinaryWriter.FORMAT_I64,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
 	)
 	assert_no_error(writer)
@@ -87,7 +87,7 @@ func _untagged_bytes_allow(
 ) -> PackedByteArray:
 	var writer = _variant_writer(256, endian)
 	writer.write_variant_untagged(
-		value, length_kind, false, BinaryWriter.INT_I64,
+		value, length_kind, false, BinaryWriter.FORMAT_I64,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
 	)
 	assert_no_error(writer)
@@ -102,13 +102,13 @@ func _f32_be(value: float) -> Array:
 func _count_prefix(count: int, length_kind: int, endian: int = 0) -> Array:
 	var width := 8
 	match length_kind:
-		BinaryWriter.U8:
+		BinaryWriter.LENGTH_U8:
 			width = 1
-		BinaryWriter.U16:
+		BinaryWriter.LENGTH_U16:
 			width = 2
-		BinaryWriter.U32:
+		BinaryWriter.LENGTH_U32:
 			width = 4
-		BinaryWriter.U64:
+		BinaryWriter.LENGTH_U64:
 			width = 8
 	var bytes: Array = []
 	for i in range(width):
@@ -400,18 +400,18 @@ func test_int_default_uses_i64() -> void:
 
 func test_int_formats_write_exact_payloads() -> void:
 	var cases := [
-		[BinaryWriter.INT_I8, 42, [0x2A]],
-		[BinaryWriter.INT_U8, 200, [0xC8]],
-		[BinaryWriter.INT_I16, -300, [0xD4, 0xFE]],
-		[BinaryWriter.INT_U16, 60000, [0x60, 0xEA]],
-		[BinaryWriter.INT_I32, -70000, [0x90, 0xEE, 0xFE, 0xFF]],
-		[BinaryWriter.INT_U32, 3000000000, [0x00, 0x5E, 0xD0, 0xB2]],
-		[BinaryWriter.INT_I64, -1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]],
-		[BinaryWriter.INT_U64, 1, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]],
+		[BinaryWriter.FORMAT_I8, 42, [0x2A]],
+		[BinaryWriter.LENGTH_U8, 200, [0xC8]],
+		[BinaryWriter.FORMAT_I16, -300, [0xD4, 0xFE]],
+		[BinaryWriter.LENGTH_U16, 60000, [0x60, 0xEA]],
+		[BinaryWriter.FORMAT_I32, -70000, [0x90, 0xEE, 0xFE, 0xFF]],
+		[BinaryWriter.LENGTH_U32, 3000000000, [0x00, 0x5E, 0xD0, 0xB2]],
+		[BinaryWriter.FORMAT_I64, -1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]],
+		[BinaryWriter.LENGTH_U64, 1, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.U64, false, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x02]
@@ -420,8 +420,8 @@ func test_int_formats_write_exact_payloads() -> void:
 
 func test_int_u64_reinterprets_negative_values() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(-1, BinaryWriter.U64, false, BinaryWriter.INT_U64)
-	writer.write_variant(-2, BinaryWriter.U64, false, BinaryWriter.INT_U64)
+	writer.write_variant(-1, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U64)
+	writer.write_variant(-2, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U64)
 	writer.close()
 	assert_bytes_eq(
 		writer.get_sink().get_data(),
@@ -433,13 +433,13 @@ func test_int_u64_reinterprets_negative_values() -> void:
 
 func test_int_truncate_skips_range_check() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(300, BinaryWriter.U64, true, BinaryWriter.INT_I8)
+	writer.write_variant(300, BinaryWriter.LENGTH_U64, true, BinaryWriter.FORMAT_I8)
 	assert_no_error(writer)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x02, 0x2C])
 
 	var unsigned_writer = _variant_writer()
-	unsigned_writer.write_variant(-1, BinaryWriter.U64, true, BinaryWriter.INT_U8)
+	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, true, BinaryWriter.LENGTH_U8)
 	assert_no_error(unsigned_writer)
 	unsigned_writer.close()
 	assert_bytes_eq(unsigned_writer.get_sink().get_data(), [0x02, 0xFF])
@@ -455,7 +455,7 @@ func test_omitted_float_format_matches_explicit_default() -> void:
 	omitted.write_variant(1.5)
 	var explicit = _variant_writer()
 	explicit.write_variant(
-		1.5, BinaryWriter.U64, false, BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
+		1.5, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	omitted.close()
 	explicit.close()
@@ -463,16 +463,16 @@ func test_omitted_float_format_matches_explicit_default() -> void:
 
 func test_float_formats_write_exact_payloads() -> void:
 	var cases := [
-		[BinaryWriter.FLOAT_F32_INF_NAN, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
-		[BinaryWriter.FLOAT_F32_INF, -2.5, [0x00, 0x00, 0x20, 0xC0]],
-		[BinaryWriter.FLOAT_F32, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
-		[BinaryWriter.FLOAT_F64_INF_NAN, 1.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]],
-		[BinaryWriter.FLOAT_F64_INF, -2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xC0]],
-		[BinaryWriter.FLOAT_F64, 2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40]],
+		[BinaryWriter.FORMAT_F32_INF_NAN, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
+		[BinaryWriter.FORMAT_F32_INF, -2.5, [0x00, 0x00, 0x20, 0xC0]],
+		[BinaryWriter.FORMAT_F32, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
+		[BinaryWriter.FORMAT_F64_INF_NAN, 1.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]],
+		[BinaryWriter.FORMAT_F64_INF, -2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xC0]],
+		[BinaryWriter.FORMAT_F64, 2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.U64, false, BinaryWriter.INT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x03]
@@ -481,16 +481,16 @@ func test_float_formats_write_exact_payloads() -> void:
 
 func test_float_inf_nan_accepts_special_values() -> void:
 	var cases := [
-		[BinaryWriter.FLOAT_F64_INF_NAN, NAN, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x7F]],
-		[BinaryWriter.FLOAT_F64_INF_NAN, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
-		[BinaryWriter.FLOAT_F64_INF, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
-		[BinaryWriter.FLOAT_F32_INF_NAN, NAN, [0x00, 0x00, 0xC0, 0x7F]],
-		[BinaryWriter.FLOAT_F32_INF_NAN, INF, [0x00, 0x00, 0x80, 0x7F]],
-		[BinaryWriter.FLOAT_F32_INF, INF, [0x00, 0x00, 0x80, 0x7F]],
+		[BinaryWriter.FORMAT_F64_INF_NAN, NAN, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x7F]],
+		[BinaryWriter.FORMAT_F64_INF_NAN, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
+		[BinaryWriter.FORMAT_F64_INF, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
+		[BinaryWriter.FORMAT_F32_INF_NAN, NAN, [0x00, 0x00, 0xC0, 0x7F]],
+		[BinaryWriter.FORMAT_F32_INF_NAN, INF, [0x00, 0x00, 0x80, 0x7F]],
+		[BinaryWriter.FORMAT_F32_INF, INF, [0x00, 0x00, 0x80, 0x7F]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.U64, false, BinaryWriter.INT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x03]
@@ -508,10 +508,10 @@ func test_string_default_uses_u64_length_prefix() -> void:
 
 func test_string_length_kinds_write_exact_prefixes() -> void:
 	var cases := [
-		[BinaryWriter.U8, [0x02]],
-		[BinaryWriter.U16, [0x02, 0x00]],
-		[BinaryWriter.U32, [0x02, 0x00, 0x00, 0x00]],
-		[BinaryWriter.U64, [0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]],
+		[BinaryWriter.LENGTH_U8, [0x02]],
+		[BinaryWriter.LENGTH_U16, [0x02, 0x00]],
+		[BinaryWriter.LENGTH_U32, [0x02, 0x00, 0x00, 0x00]],
+		[BinaryWriter.LENGTH_U64, [0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
@@ -533,7 +533,7 @@ func test_string_empty_uses_zero_length() -> void:
 	)
 
 	var u8_writer = _variant_writer()
-	u8_writer.write_variant("", BinaryWriter.U8)
+	u8_writer.write_variant("", BinaryWriter.LENGTH_U8)
 	u8_writer.close()
 	assert_bytes_eq(u8_writer.get_sink().get_data(), [0x04, 0x00])
 
@@ -545,7 +545,7 @@ func test_string_unicode_uses_utf8_byte_length() -> void:
 	var utf8 := text.to_utf8_buffer()
 	assert_eq(utf8.size(), 6)
 	var writer = _variant_writer()
-	writer.write_variant(text, BinaryWriter.U8)
+	writer.write_variant(text, BinaryWriter.LENGTH_U8)
 	assert_no_error(writer)
 	writer.close()
 	var expected := PackedByteArray([0x04, utf8.size()])
@@ -576,17 +576,17 @@ func test_inf_default_reports_after_tag() -> void:
 
 func test_float_format_reject_matrix() -> void:
 	var cases := [
-		[BinaryWriter.FLOAT_F64, NAN, BinaryWriter.F64_NAN],
-		[BinaryWriter.FLOAT_F64, INF, BinaryWriter.F64_INF],
-		[BinaryWriter.FLOAT_F64_INF, NAN, BinaryWriter.F64_NAN],
-		[BinaryWriter.FLOAT_F32, NAN, BinaryWriter.F32_NAN],
-		[BinaryWriter.FLOAT_F32, INF, BinaryWriter.F32_INF],
-		[BinaryWriter.FLOAT_F32, 1e39, BinaryWriter.F32_INF],
-		[BinaryWriter.FLOAT_F32_INF, NAN, BinaryWriter.F32_NAN],
+		[BinaryWriter.FORMAT_F64, NAN, BinaryWriter.F64_NAN],
+		[BinaryWriter.FORMAT_F64, INF, BinaryWriter.F64_INF],
+		[BinaryWriter.FORMAT_F64_INF, NAN, BinaryWriter.F64_NAN],
+		[BinaryWriter.FORMAT_F32, NAN, BinaryWriter.F32_NAN],
+		[BinaryWriter.FORMAT_F32, INF, BinaryWriter.F32_INF],
+		[BinaryWriter.FORMAT_F32, 1e39, BinaryWriter.F32_INF],
+		[BinaryWriter.FORMAT_F32_INF, NAN, BinaryWriter.F32_NAN],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.U64, false, BinaryWriter.INT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
 		assert_error(writer, entry[2], "float format %d" % entry[0])
 		assert_eq(writer.get_bytes_written(), 0)
 		assert_eq(writer.get_bytes_pending(), 1)
@@ -596,27 +596,27 @@ func test_float_format_reject_matrix() -> void:
 
 func test_int_range_error_after_tag() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(300, BinaryWriter.U64, false, BinaryWriter.INT_I8)
+	writer.write_variant(300, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x02])
 
 	var unsigned_writer = _variant_writer()
-	unsigned_writer.write_variant(-1, BinaryWriter.U64, false, BinaryWriter.INT_U8)
+	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U8)
 	assert_error(unsigned_writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(unsigned_writer.get_total_bytes(), 1)
 
 func test_string_prefix_overflow_after_tag() -> void:
 	var writer = _variant_writer()
-	writer.write_variant("a".repeat(256), BinaryWriter.U8)
+	writer.write_variant("a".repeat(256), BinaryWriter.LENGTH_U8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x04])
 
 	var u16_writer = _variant_writer()
-	u16_writer.write_variant("a".repeat(65536), BinaryWriter.U16)
+	u16_writer.write_variant("a".repeat(65536), BinaryWriter.LENGTH_U16)
 	assert_error(u16_writer, BinaryWriter.OUT_OF_RANGE_U16)
 	assert_eq(u16_writer.get_bytes_pending(), 1)
 	u16_writer.close()
@@ -769,7 +769,7 @@ func test_geometry_explicit_f64_format() -> void:
 	expected.append_array(_f64(-2.5))
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			Vector2(1.5, -2.5), false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+			Vector2(1.5, -2.5), false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 		),
 		expected
 	)
@@ -780,7 +780,7 @@ func test_geometry_explicit_f64_format() -> void:
 	assert_bytes_eq(
 		_variant_bytes_custom(
 			Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5)),
-			false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+			false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 		),
 		matrix_expected
 	)
@@ -788,22 +788,22 @@ func test_geometry_explicit_f64_format() -> void:
 func test_geometry_int_vector_explicit_int_format() -> void:
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			Vector2i(1, 2), false, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+			Vector2i(1, 2), false, BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
 		[0x06, 0x01, 0x02]
 	)
 	# truncate casts oversized components instead of failing
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			Vector2i(300, -1), true, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+			Vector2i(300, -1), true, BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
 		[0x06, 0x2C, 0xFF]
 	)
 	# without truncate the first out-of-range component fails after the tag
 	var writer = _variant_writer()
 	writer.write_variant(
-		Vector2i(300, 2), BinaryWriter.U64, false,
-		BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+		Vector2i(300, 2), BinaryWriter.LENGTH_U64, false,
+		BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_bytes_written(), 0)
@@ -820,7 +820,7 @@ func test_big_endian_geometry_payloads() -> void:
 	assert_bytes_eq(
 		_variant_bytes_custom(
 			Vector2i(0x0102, 0x0304), false,
-			BinaryWriter.INT_U16, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
+			BinaryWriter.LENGTH_U16, BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.BIG
 		),
 		[0x06, 0x01, 0x02, 0x03, 0x04]
 	)
@@ -853,7 +853,7 @@ func test_color_float_format_is_ignored() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)
 	var default_bytes := _variant_bytes(color)
 	var f64_bytes := _variant_bytes_custom(
-		color, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		color, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 	)
 	assert_bytes_eq(f64_bytes, default_bytes, "write_color always writes f32")
 
@@ -887,7 +887,7 @@ func test_packed_byte_array_variant_bytes() -> void:
 	var value := PackedByteArray([0, 1, 127, 255])
 	assert_bytes_eq(
 		_variant_bytes(value),
-		_packed_variant_bytes(value, 0x1D, 0x28, BinaryWriter.U64)
+		_packed_variant_bytes(value, 0x1D, 0x28, BinaryWriter.LENGTH_U64)
 	)
 	assert_eq(_variant_bytes(value).size(), 1 + 8 + 4)
 
@@ -895,13 +895,13 @@ func test_packed_int32_array_variant_bytes() -> void:
 	var value := PackedInt32Array([1, -2, 2147483647, -2147483648])
 	assert_bytes_eq(
 		_variant_bytes(value),
-		_packed_variant_bytes(value, 0x1E, 0x29, BinaryWriter.U64)
+		_packed_variant_bytes(value, 0x1E, 0x29, BinaryWriter.LENGTH_U64)
 	)
 
 func test_packed_int64_array_variant_bytes() -> void:
 	# int64 packed arrays used to miss their dispatch branch
 	var value := PackedInt64Array([1, -2, I64_MIN, I64_MAX])
-	var expected := _packed_variant_bytes(value, 0x1F, 0x2A, BinaryWriter.U64)
+	var expected := _packed_variant_bytes(value, 0x1F, 0x2A, BinaryWriter.LENGTH_U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 1 + 8 + 4 * 8)
 
@@ -909,44 +909,44 @@ func test_packed_float32_array_variant_bytes() -> void:
 	var value := PackedFloat32Array([1.5, -2.5, 0.0, 1e30])
 	assert_bytes_eq(
 		_variant_bytes(value),
-		_packed_variant_bytes(value, 0x20, 0x2B, BinaryWriter.U64)
+		_packed_variant_bytes(value, 0x20, 0x2B, BinaryWriter.LENGTH_U64)
 	)
 
 func test_packed_float64_array_variant_bytes() -> void:
 	var value := PackedFloat64Array([1.5, -2.5, INF])
 	assert_bytes_eq(
 		_variant_bytes(value),
-		_packed_variant_bytes(value, 0x21, 0x2C, BinaryWriter.U64)
+		_packed_variant_bytes(value, 0x21, 0x2C, BinaryWriter.LENGTH_U64)
 	)
 
 func test_packed_string_array_variant_bytes() -> void:
 	var value := PackedStringArray(["a", "bc", ""])
 	assert_bytes_eq(
 		_variant_bytes(value),
-		_packed_string_bytes(value, BinaryWriter.U64)
+		_packed_string_bytes(value, BinaryWriter.LENGTH_U64)
 	)
 
 func test_packed_vector2_array_variant_bytes() -> void:
 	var value := PackedVector2Array([Vector2(1.5, -2.5), Vector2(0.0, 1.0)])
-	var expected := _packed_variant_bytes(value, 0x23, 0x2E, BinaryWriter.U64)
+	var expected := _packed_variant_bytes(value, 0x23, 0x2E, BinaryWriter.LENGTH_U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 1 + 8 + 2 * 2 * default_float_width())
 	# float_format is validated but does not convert the raw payload
 	assert_bytes_eq(
-		_variant_bytes_custom(value, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64),
+		_variant_bytes_custom(value, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64),
 		_variant_bytes(value),
 		"packed vector payload stays raw"
 	)
 
 func test_packed_vector3_array_variant_bytes() -> void:
 	var value := PackedVector3Array([Vector3(1.5, -2.5, 3.5)])
-	var expected := _packed_variant_bytes(value, 0x24, 0x2F, BinaryWriter.U64)
+	var expected := _packed_variant_bytes(value, 0x24, 0x2F, BinaryWriter.LENGTH_U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 1 + 8 + 3 * default_float_width())
 
 func test_packed_vector4_array_variant_bytes() -> void:
 	var value := PackedVector4Array([Vector4(1.5, 2.5, 3.5, -4.5)])
-	var expected := _packed_variant_bytes(value, 0x26, 0x31, BinaryWriter.U64)
+	var expected := _packed_variant_bytes(value, 0x26, 0x31, BinaryWriter.LENGTH_U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 1 + 8 + 4 * default_float_width())
 
@@ -955,7 +955,7 @@ func test_packed_color_array_variant_bytes() -> void:
 		Color(0.25, 0.5, 0.75, 1.0),
 		Color(-0.5, 1.75, 0.0, 0.5),
 	])
-	var expected := _packed_variant_bytes(value, 0x25, 0x30, BinaryWriter.U64)
+	var expected := _packed_variant_bytes(value, 0x25, 0x30, BinaryWriter.LENGTH_U64)
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 1 + 8 + 2 * 4 * 4)
 
@@ -974,69 +974,69 @@ func test_packed_arrays_empty() -> void:
 	assert_eq(cases.size(), 9)
 	for entry in cases:
 		var expected := _packed_variant_bytes(
-			entry[0], entry[1], entry[2], BinaryWriter.U64
+			entry[0], entry[1], entry[2], BinaryWriter.LENGTH_U64
 		)
 		assert_eq(expected.size(), 1 + 8)
 		assert_bytes_eq(_variant_bytes(entry[0]), expected, "type id %d" % entry[1])
 	assert_bytes_eq(
 		_variant_bytes(PackedStringArray()),
-		_packed_string_bytes(PackedStringArray(), BinaryWriter.U64)
+		_packed_string_bytes(PackedStringArray(), BinaryWriter.LENGTH_U64)
 	)
 
 func test_packed_array_length_kinds() -> void:
 	var value := PackedInt32Array([1, -2])
 	for length_kind in [
-		BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64
+		BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U16, BinaryWriter.LENGTH_U32, BinaryWriter.LENGTH_U64
 	]:
 		assert_bytes_eq(
 			_variant_bytes_len(value, length_kind),
 			_packed_variant_bytes(value, 0x1E, 0x29, length_kind),
 			"length kind %d" % length_kind
 		)
-	var u8_bytes := _variant_bytes_len(value, BinaryWriter.U8)
-	var u64_bytes := _variant_bytes_len(value, BinaryWriter.U64)
+	var u8_bytes := _variant_bytes_len(value, BinaryWriter.LENGTH_U8)
+	var u64_bytes := _variant_bytes_len(value, BinaryWriter.LENGTH_U64)
 	assert_eq(u8_bytes.size() + 7, u64_bytes.size())
 
 	# packed string inner prefixes honour length_kind too
 	var strings := PackedStringArray(["a", "bc"])
 	assert_bytes_eq(
-		_variant_bytes_len(strings, BinaryWriter.U8),
-		_packed_string_bytes(strings, BinaryWriter.U8)
+		_variant_bytes_len(strings, BinaryWriter.LENGTH_U8),
+		_packed_string_bytes(strings, BinaryWriter.LENGTH_U8)
 	)
 	assert_bytes_eq(
-		_variant_bytes_len(strings, BinaryWriter.U32),
-		_packed_string_bytes(strings, BinaryWriter.U32)
+		_variant_bytes_len(strings, BinaryWriter.LENGTH_U32),
+		_packed_string_bytes(strings, BinaryWriter.LENGTH_U32)
 	)
 
 func test_packed_array_big_endian_prefixes() -> void:
 	var value := PackedInt32Array([1, 2])
 	var expected: Array = [0x1E]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64, BinaryWriter.BIG))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64, BinaryWriter.BIG))
 	expected.append_array(value.to_byte_array())
 	assert_bytes_eq(_variant_bytes(value, BinaryWriter.BIG), expected)
 
 	var expected_u16: Array = [0x1E]
-	expected_u16.append_array(_count_prefix(2, BinaryWriter.U16, BinaryWriter.BIG))
+	expected_u16.append_array(_count_prefix(2, BinaryWriter.LENGTH_U16, BinaryWriter.BIG))
 	expected_u16.append_array(value.to_byte_array())
 	assert_bytes_eq(
-		_variant_bytes_len(value, BinaryWriter.U16, BinaryWriter.BIG), expected_u16
+		_variant_bytes_len(value, BinaryWriter.LENGTH_U16, BinaryWriter.BIG), expected_u16
 	)
 
 	# packed string length prefixes are swapped, string bytes stay raw
 	var strings := PackedStringArray(["ab"])
 	var string_expected: Array = [0x22]
-	string_expected.append_array(_count_prefix(1, BinaryWriter.U16, BinaryWriter.BIG))
-	string_expected.append_array(_count_prefix(2, BinaryWriter.U16, BinaryWriter.BIG))
+	string_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U16, BinaryWriter.BIG))
+	string_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U16, BinaryWriter.BIG))
 	string_expected.append_array([0x61, 0x62])
 	assert_bytes_eq(
-		_variant_bytes_len(strings, BinaryWriter.U16, BinaryWriter.BIG),
+		_variant_bytes_len(strings, BinaryWriter.LENGTH_U16, BinaryWriter.BIG),
 	string_expected
 	)
 
 	# packed payloads stay host order even for a big-endian writer
 	var colors := PackedColorArray([Color(0.25, 0.5, 0.75, 1.0)])
 	var color_expected: Array = [0x25]
-	color_expected.append_array(_count_prefix(1, BinaryWriter.U64, BinaryWriter.BIG))
+	color_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64, BinaryWriter.BIG))
 	color_expected.append_array(colors.to_byte_array())
 	assert_bytes_eq(_variant_bytes(colors, BinaryWriter.BIG), color_expected)
 
@@ -1056,16 +1056,16 @@ func test_packed_and_color_tag_plus_untagged() -> void:
 	]
 	assert_eq(values.size(), 11)
 	for value in values:
-		var tagged := _variant_bytes_len(value, BinaryWriter.U64)
-		var untagged := _untagged_bytes_len(value, BinaryWriter.U64)
+		var tagged := _variant_bytes_len(value, BinaryWriter.LENGTH_U64)
+		var untagged := _untagged_bytes_len(value, BinaryWriter.LENGTH_U64)
 		assert_eq(tagged.size(), untagged.size() + 1)
 		assert_eq(tagged[0], typeof(value))
 		assert_bytes_eq(tagged.slice(1), untagged, "type id %d" % typeof(value))
 
 	# same check with a short prefix and big endian
 	for value in values:
-		var tagged := _variant_bytes_len(value, BinaryWriter.U16, BinaryWriter.BIG)
-		var untagged := _untagged_bytes_len(value, BinaryWriter.U16, BinaryWriter.BIG)
+		var tagged := _variant_bytes_len(value, BinaryWriter.LENGTH_U16, BinaryWriter.BIG)
+		var untagged := _untagged_bytes_len(value, BinaryWriter.LENGTH_U16, BinaryWriter.BIG)
 		assert_eq(tagged[0], typeof(value))
 		assert_bytes_eq(tagged.slice(1), untagged, "type id %d" % typeof(value))
 
@@ -1081,7 +1081,7 @@ func test_empty_typed_unsupported_array_variant_bytes() -> void:
 	writer.write_variant(nodes)
 	assert_no_error(writer)
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(0, BinaryWriter.U64))
+	expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 	expected.append_array([22 | 0x80])
 	assert_bytes_eq(finalize(writer), expected)
 
@@ -1100,7 +1100,7 @@ func test_variant_array_default_prefix_nuance() -> void:
 	assert_eq(tagged_bytes.size(), direct_bytes.size() + 4 + 1, "u64 vs u32 prefix")
 
 	var matched = _variant_writer()
-	matched.write_variant(value, BinaryWriter.U32)
+	matched.write_variant(value, BinaryWriter.LENGTH_U32)
 	assert_no_error(matched)
 	var matched_expected: Array = [0x1C]
 	matched_expected.append_array(Array(direct_bytes))
@@ -1110,21 +1110,21 @@ func test_array_empty_variant_bytes() -> void:
 	var value: Array = []
 	assert_eq(typeof(value), 28)
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(0, BinaryWriter.U64))
+	expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x27])
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_eq(expected.size(), 10)
 
 	var typed: Array[int] = []
 	var typed_expected: Array = [0x1C]
-	typed_expected.append_array(_count_prefix(0, BinaryWriter.U64))
+	typed_expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 	typed_expected.append_array([0x82])
 	assert_bytes_eq(_variant_bytes(typed), typed_expected)
 
 func test_array_homogeneous_variant_bytes() -> void:
 	var value := [1, 2]
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x42])
 	expected.append_array(_i64(1))
 	expected.append_array(_i64(2))
@@ -1133,12 +1133,12 @@ func test_array_homogeneous_variant_bytes() -> void:
 	# an array of arrays is homogeneous too
 	var nested := [[1], [2, 3]]
 	var nested_expected: Array = [0x1C]
-	nested_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	nested_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	nested_expected.append_array([0x5C])
-	nested_expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	nested_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	nested_expected.append_array([0x42])
 	nested_expected.append_array(_i64(1))
-	nested_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	nested_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	nested_expected.append_array([0x42])
 	nested_expected.append_array(_i64(2))
 	nested_expected.append_array(_i64(3))
@@ -1147,19 +1147,19 @@ func test_array_homogeneous_variant_bytes() -> void:
 func test_array_mixed_variant_bytes() -> void:
 	var value := [1, "a"]
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x27])
 	expected.append_array([0x02])
 	expected.append_array(_i64(1))
 	expected.append_array([0x04])
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x61])
 	assert_bytes_eq(_variant_bytes(value), expected)
 
 func test_typed_arrays_variant_bytes() -> void:
 	var ints: Array[int] = [1, 2]
 	var int_expected: Array = [0x1C]
-	int_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	int_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	int_expected.append_array([0x82])
 	int_expected.append_array(_i64(1))
 	int_expected.append_array(_i64(2))
@@ -1167,17 +1167,17 @@ func test_typed_arrays_variant_bytes() -> void:
 
 	var strings: Array[String] = ["a", "bc"]
 	var string_expected: Array = [0x1C]
-	string_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	string_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	string_expected.append_array([0x84])
-	string_expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	string_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	string_expected.append_array([0x61])
-	string_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	string_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	string_expected.append_array([0x62, 0x63])
 	assert_bytes_eq(_variant_bytes(strings), string_expected)
 
 	var floats: Array[float] = [1.5]
 	var float_expected: Array = [0x1C]
-	float_expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	float_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	float_expected.append_array([0x83])
 	float_expected.append_array(_default_float(1.5))
 	assert_bytes_eq(_variant_bytes(floats), float_expected)
@@ -1185,37 +1185,37 @@ func test_typed_arrays_variant_bytes() -> void:
 func test_array_allow_homogeneous_flag() -> void:
 	var value := [1, 2]
 	var default_bytes := _variant_bytes(value)
-	assert_bytes_eq(_variant_bytes_allow(value, BinaryWriter.U64, true), default_bytes)
+	assert_bytes_eq(_variant_bytes_allow(value, BinaryWriter.LENGTH_U64, true), default_bytes)
 
 	var disabled: Array = [0x1C]
-	disabled.append_array(_count_prefix(2, BinaryWriter.U64))
+	disabled.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	disabled.append_array([0x27])
 	disabled.append_array([0x02])
 	disabled.append_array(_i64(1))
 	disabled.append_array([0x02])
 	disabled.append_array(_i64(2))
-	var disabled_bytes := _variant_bytes_allow(value, BinaryWriter.U64, false)
+	var disabled_bytes := _variant_bytes_allow(value, BinaryWriter.LENGTH_U64, false)
 	assert_bytes_eq(disabled_bytes, disabled)
 	assert_true(disabled_bytes.size() > default_bytes.size())
 
 	# the flag only affects the top-level array, nested arrays keep homogeneous tags
 	var nested := [[1], [2]]
 	var nested_expected: Array = [0x1C]
-	nested_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	nested_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	nested_expected.append_array([0x27])
 	for number in [1, 2]:
 		nested_expected.append_array([0x1C])
-		nested_expected.append_array(_count_prefix(1, BinaryWriter.U64))
+		nested_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 		nested_expected.append_array([0x42])
 		nested_expected.append_array(_i64(number))
 	assert_bytes_eq(
-		_variant_bytes_allow(nested, BinaryWriter.U64, false), nested_expected
+		_variant_bytes_allow(nested, BinaryWriter.LENGTH_U64, false), nested_expected
 	)
 
 func test_array_length_kind_propagation() -> void:
 	var value := [1, 2]
 	for length_kind in [
-		BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64
+		BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U16, BinaryWriter.LENGTH_U32, BinaryWriter.LENGTH_U64
 	]:
 		var expected: Array = [0x1C]
 		expected.append_array(_count_prefix(2, length_kind))
@@ -1230,24 +1230,24 @@ func test_array_length_kind_propagation() -> void:
 	# string elements use the propagated length kind for their prefixes too
 	var mixed := [1, "ab"]
 	var mixed_expected: Array = [0x1C]
-	mixed_expected.append_array(_count_prefix(2, BinaryWriter.U8))
+	mixed_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U8))
 	mixed_expected.append_array([0x27])
 	mixed_expected.append_array([0x02])
 	mixed_expected.append_array(_i64(1))
 	mixed_expected.append_array([0x04])
-	mixed_expected.append_array(_count_prefix(2, BinaryWriter.U8))
+	mixed_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U8))
 	mixed_expected.append_array([0x61, 0x62])
-	assert_bytes_eq(_variant_bytes_len(mixed, BinaryWriter.U8), mixed_expected)
+	assert_bytes_eq(_variant_bytes_len(mixed, BinaryWriter.LENGTH_U8), mixed_expected)
 
 func test_array_mixed_nested_variant_bytes() -> void:
 	var value := [1, [2, 3]]
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x27])
 	expected.append_array([0x02])
 	expected.append_array(_i64(1))
 	expected.append_array([0x1C])
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x42])
 	expected.append_array(_i64(2))
 	expected.append_array(_i64(3))
@@ -1256,11 +1256,11 @@ func test_array_mixed_nested_variant_bytes() -> void:
 func test_array_three_nesting_levels() -> void:
 	var value := [[[1]]]
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x5C])
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x5C])
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x42])
 	expected.append_array(_i64(1))
 	assert_bytes_eq(_variant_bytes(value), expected)
@@ -1269,11 +1269,11 @@ func test_array_with_packed_and_color_elements() -> void:
 	# homogeneous packed byte arrays share one type tag and untagged payloads
 	var packed := [PackedByteArray([1, 2]), PackedByteArray([3])]
 	var packed_expected: Array = [0x1C]
-	packed_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	packed_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	packed_expected.append_array([0x5D])
-	packed_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	packed_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	packed_expected.append_array([0x01, 0x02])
-	packed_expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	packed_expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	packed_expected.append_array([0x03])
 	assert_bytes_eq(_variant_bytes(packed), packed_expected)
 
@@ -1282,9 +1282,9 @@ func test_array_with_packed_and_color_elements() -> void:
 	var ints := PackedInt32Array([1, -2])
 	var mixed := [ints, color]
 	var mixed_expected: Array = [0x1C]
-	mixed_expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	mixed_expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	mixed_expected.append_array([0x27])
-	mixed_expected.append_array(_packed_variant_bytes(ints, 0x1E, 0x29, BinaryWriter.U64))
+	mixed_expected.append_array(_packed_variant_bytes(ints, 0x1E, 0x29, BinaryWriter.LENGTH_U64))
 	mixed_expected.append_array([0x14])
 	mixed_expected.append_array(_f32(0.25))
 	mixed_expected.append_array(_f32(0.5))
@@ -1304,21 +1304,21 @@ func test_array_tagged_matches_untagged() -> void:
 	]
 	assert_eq(arrays.size(), 7)
 	for value in arrays:
-		var tagged := _variant_bytes_len(value, BinaryWriter.U64)
-		var untagged := _untagged_bytes_len(value, BinaryWriter.U64)
+		var tagged := _variant_bytes_len(value, BinaryWriter.LENGTH_U64)
+		var untagged := _untagged_bytes_len(value, BinaryWriter.LENGTH_U64)
 		assert_eq(tagged.size(), untagged.size() + 1)
 		assert_eq(tagged[0], 28)
 		assert_bytes_eq(tagged.slice(1), untagged)
 
-		var tagged_disabled := _variant_bytes_allow(value, BinaryWriter.U64, false)
-		var untagged_disabled := _untagged_bytes_allow(value, BinaryWriter.U64, false)
+		var tagged_disabled := _variant_bytes_allow(value, BinaryWriter.LENGTH_U64, false)
+		var untagged_disabled := _untagged_bytes_allow(value, BinaryWriter.LENGTH_U64, false)
 		assert_eq(tagged_disabled.size(), untagged_disabled.size() + 1)
 		assert_bytes_eq(tagged_disabled.slice(1), untagged_disabled)
 
 	var typed: Array[int] = [1, 2]
 	var typed_tagged := _variant_bytes(typed)
 	assert_eq(typed_tagged[0], 28)
-	assert_bytes_eq(typed_tagged.slice(1), _untagged_bytes_len(typed, BinaryWriter.U64))
+	assert_bytes_eq(typed_tagged.slice(1), _untagged_bytes_len(typed, BinaryWriter.LENGTH_U64))
 
 func test_array_unsupported_element_error() -> void:
 	var value := [1, StringName("name")]
@@ -1348,9 +1348,9 @@ func test_array_deep_error_partial_bytes() -> void:
 	assert_eq(writer.get_bytes_pending(), 27)
 	writer.close()
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x5C])
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([0x42])
 	expected.append_array(_i64(1))
 	assert_bytes_eq(writer.get_sink().get_data(), expected)
@@ -1389,12 +1389,12 @@ func test_typed_array_every_supported_builtin() -> void:
 		assert_true(typed.is_typed())
 		assert_eq(typed.size(), 1)
 		var expected: Array = [0x1C]
-		expected.append_array(_count_prefix(1, BinaryWriter.U64))
+		expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 		expected.append_array([entry[2] | ARRAY_TYPED_MASK])
-		expected.append_array(_untagged_bytes_len(entry[1], BinaryWriter.U64))
+		expected.append_array(_untagged_bytes_len(entry[1], BinaryWriter.LENGTH_U64))
 		assert_bytes_eq(_variant_bytes(typed), expected, "typed builtin %d" % entry[2])
 		assert_bytes_eq(
-			_untagged_bytes_len(typed, BinaryWriter.U64),
+			_untagged_bytes_len(typed, BinaryWriter.LENGTH_U64),
 			PackedByteArray(expected.slice(1)),
 			"untagged typed builtin %d" % entry[2]
 		)
@@ -1448,24 +1448,24 @@ func test_all_types_mixed_array_variant_bytes() -> void:
 	for element in elements:
 		payload.append_array(_variant_bytes(element))
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(elements.size(), BinaryWriter.U64))
+	expected.append_array(_count_prefix(elements.size(), BinaryWriter.LENGTH_U64))
 	expected.append_array([0x27])
 	expected.append_array(payload)
 	assert_bytes_eq(_variant_bytes(elements), expected)
 	assert_bytes_eq(
-		_untagged_bytes_len(elements, BinaryWriter.U64),
+		_untagged_bytes_len(elements, BinaryWriter.LENGTH_U64),
 		PackedByteArray(expected.slice(1))
 	)
 
 func test_deep_array_nesting_5_10_20_levels() -> void:
 	for depth in [5, 10, 20]:
 		var value := _deep_array(depth)
-		var expected := _deep_expected(depth, BinaryWriter.U64, _i64(1))
+		var expected := _deep_expected(depth, BinaryWriter.LENGTH_U64, _i64(1))
 		var tagged := _variant_bytes(value)
 		assert_bytes_eq(tagged, expected, "depth %d" % depth)
 		assert_eq(tagged.size(), 9 * depth + 9, "depth %d size" % depth)
 		assert_bytes_eq(
-			_untagged_bytes_len(value, BinaryWriter.U64),
+			_untagged_bytes_len(value, BinaryWriter.LENGTH_U64),
 			PackedByteArray(expected.slice(1)),
 			"depth %d untagged" % depth
 		)
@@ -1481,14 +1481,14 @@ func test_typed_array_of_arrays_variant_bytes() -> void:
 	assert_eq(value.size(), 3)
 
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(3, BinaryWriter.U64))
+	expected.append_array(_count_prefix(3, BinaryWriter.LENGTH_U64))
 	expected.append_array([28 | ARRAY_TYPED_MASK])
-	expected.append_array(_untagged_bytes_len(mixed, BinaryWriter.U64))
-	expected.append_array(_untagged_bytes_len(typed_ints, BinaryWriter.U64))
-	expected.append_array(_untagged_bytes_len(nested, BinaryWriter.U64))
+	expected.append_array(_untagged_bytes_len(mixed, BinaryWriter.LENGTH_U64))
+	expected.append_array(_untagged_bytes_len(typed_ints, BinaryWriter.LENGTH_U64))
+	expected.append_array(_untagged_bytes_len(nested, BinaryWriter.LENGTH_U64))
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_bytes_eq(
-		_untagged_bytes_len(value, BinaryWriter.U64),
+		_untagged_bytes_len(value, BinaryWriter.LENGTH_U64),
 		PackedByteArray(expected.slice(1))
 	)
 
@@ -1501,74 +1501,74 @@ func test_array_of_empty_typed_arrays_all_builtins() -> void:
 	assert_eq(outer.size(), 31)
 
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(31, BinaryWriter.U64))
+	expected.append_array(_count_prefix(31, BinaryWriter.LENGTH_U64))
 	expected.append_array([28 | ARRAY_HOMOGENEOUS_MASK])
 	for entry in cases:
-		expected.append_array(_count_prefix(0, BinaryWriter.U64))
+		expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 		expected.append_array([entry[1] | ARRAY_TYPED_MASK])
 	assert_bytes_eq(_variant_bytes(outer), expected)
 	assert_bytes_eq(
-		_untagged_bytes_len(outer, BinaryWriter.U64),
+		_untagged_bytes_len(outer, BinaryWriter.LENGTH_U64),
 		PackedByteArray(expected.slice(1))
 	)
 
 func test_nested_length_kind_and_endian_propagation() -> void:
 	var two_levels := [[1]]
 	assert_bytes_eq(
-		_variant_bytes_len(two_levels, BinaryWriter.U8),
-		_deep_expected(2, BinaryWriter.U8, _i64(1))
+		_variant_bytes_len(two_levels, BinaryWriter.LENGTH_U8),
+		_deep_expected(2, BinaryWriter.LENGTH_U8, _i64(1))
 	)
 	assert_bytes_eq(
-		_variant_bytes_len(two_levels, BinaryWriter.U16),
-		_deep_expected(2, BinaryWriter.U16, _i64(1))
+		_variant_bytes_len(two_levels, BinaryWriter.LENGTH_U16),
+		_deep_expected(2, BinaryWriter.LENGTH_U16, _i64(1))
 	)
 	assert_bytes_eq(
-		_variant_bytes_len(two_levels, BinaryWriter.U16, BinaryWriter.BIG),
-		_deep_expected(2, BinaryWriter.U16, _i64_be(1), BinaryWriter.BIG)
+		_variant_bytes_len(two_levels, BinaryWriter.LENGTH_U16, BinaryWriter.BIG),
+		_deep_expected(2, BinaryWriter.LENGTH_U16, _i64_be(1), BinaryWriter.BIG)
 	)
 	var three_levels := [[[1]]]
 	assert_bytes_eq(
-		_variant_bytes_len(three_levels, BinaryWriter.U8),
-		_deep_expected(3, BinaryWriter.U8, _i64(1))
+		_variant_bytes_len(three_levels, BinaryWriter.LENGTH_U8),
+		_deep_expected(3, BinaryWriter.LENGTH_U8, _i64(1))
 	)
-	var u64_bytes := _variant_bytes_len(three_levels, BinaryWriter.U64)
-	var u32_bytes := _variant_bytes_len(three_levels, BinaryWriter.U32)
+	var u64_bytes := _variant_bytes_len(three_levels, BinaryWriter.LENGTH_U64)
+	var u32_bytes := _variant_bytes_len(three_levels, BinaryWriter.LENGTH_U32)
 	assert_eq(u64_bytes.size() - u32_bytes.size(), 3 * 4, "all three prefixes are u64")
 
 func test_nested_int_format_propagation() -> void:
 	var value := [[1]]
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			value, false, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+			value, false, BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_deep_expected(2, BinaryWriter.U64, [0x01])
+		_deep_expected(2, BinaryWriter.LENGTH_U64, [0x01])
 	)
 	var truncated := [[300]]
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			truncated, true, BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+			truncated, true, BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
-		_deep_expected(2, BinaryWriter.U64, [0x2C])
+		_deep_expected(2, BinaryWriter.LENGTH_U64, [0x2C])
 	)
 
 	# an out-of-range nested element fails after the heads and leaves no payload
 	var writer = _variant_writer()
 	writer.write_variant(
-		truncated, BinaryWriter.U64, false,
-		BinaryWriter.INT_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
+		truncated, BinaryWriter.LENGTH_U64, false,
+		BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_bytes_pending(), 1 + 8 + 1 + 8 + 1)
 	writer.close()
-	assert_bytes_eq(writer.get_sink().get_data(), _deep_expected(2, BinaryWriter.U64, []))
+	assert_bytes_eq(writer.get_sink().get_data(), _deep_expected(2, BinaryWriter.LENGTH_U64, []))
 
 func test_nested_float_format_propagation() -> void:
 	var value := [[1.5]]
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			value, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+			value, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 		),
-		_deep_expected(2, BinaryWriter.U64, _f64(1.5), 0, 0x43)
+		_deep_expected(2, BinaryWriter.LENGTH_U64, _f64(1.5), 0, 0x43)
 	)
 
 func test_nested_error_partial_bytes_depth_three() -> void:
@@ -1579,11 +1579,11 @@ func test_nested_error_partial_bytes_depth_three() -> void:
 	assert_eq(writer.get_bytes_pending(), 36)
 	writer.close()
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([28 | ARRAY_HOMOGENEOUS_MASK])
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([28 | ARRAY_HOMOGENEOUS_MASK])
-	expected.append_array(_count_prefix(1, BinaryWriter.U64))
+	expected.append_array(_count_prefix(1, BinaryWriter.LENGTH_U64))
 	expected.append_array([2 | ARRAY_HOMOGENEOUS_MASK])
 	expected.append_array(_i64(1))
 	assert_bytes_eq(writer.get_sink().get_data(), expected)
@@ -1598,22 +1598,22 @@ func test_nested_empty_unsupported_typed_arrays() -> void:
 	var names: Array[StringName] = []
 	var value := [nodes, names]
 	var expected: Array = [0x1C]
-	expected.append_array(_count_prefix(2, BinaryWriter.U64))
+	expected.append_array(_count_prefix(2, BinaryWriter.LENGTH_U64))
 	expected.append_array([28 | ARRAY_HOMOGENEOUS_MASK])
-	expected.append_array(_count_prefix(0, BinaryWriter.U64))
+	expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 	expected.append_array([22 | ARRAY_TYPED_MASK])
-	expected.append_array(_count_prefix(0, BinaryWriter.U64))
+	expected.append_array(_count_prefix(0, BinaryWriter.LENGTH_U64))
 	expected.append_array([21 | ARRAY_TYPED_MASK])
 	assert_bytes_eq(_variant_bytes(value), expected)
 	assert_bytes_eq(
-		_untagged_bytes_len(value, BinaryWriter.U64),
+		_untagged_bytes_len(value, BinaryWriter.LENGTH_U64),
 		PackedByteArray(expected.slice(1))
 	)
 
 func test_untagged_array_equals_write_array() -> void:
 	var value := [1, [2, 3]]
 	for length_kind in [
-		BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64
+		BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U16, BinaryWriter.LENGTH_U32, BinaryWriter.LENGTH_U64
 	]:
 		var writer = _variant_writer()
 		writer.write_array(value, length_kind)
@@ -1696,14 +1696,14 @@ func test_invalid_length_kind_is_rejected() -> void:
 func test_invalid_int_format_is_rejected() -> void:
 	for bad in [-1, 8, 100]:
 		var writer = _variant_writer()
-		writer.write_variant(42, BinaryWriter.U64, false, bad)
+		writer.write_variant(42, BinaryWriter.LENGTH_U64, false, bad)
 		assert_error(writer, BinaryWriter.UNKNOWN_INT_FORMAT, "int format %d" % bad)
 		assert_eq(writer.get_total_bytes(), 0)
 
 func test_invalid_float_format_is_rejected() -> void:
 	for bad in [-1, 6, 100]:
 		var writer = _variant_writer()
-		writer.write_variant(1.5, BinaryWriter.U64, false, BinaryWriter.INT_I64, bad)
+		writer.write_variant(1.5, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, bad)
 		assert_error(writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT, "float format %d" % bad)
 		assert_eq(writer.get_total_bytes(), 0)
 
@@ -1714,13 +1714,13 @@ func test_format_validation_precedes_variant_checks() -> void:
 	assert_eq(length_writer.get_total_bytes(), 0)
 
 	var int_writer = _variant_writer()
-	int_writer.write_variant(StringName("name"), BinaryWriter.U64, false, 99)
+	int_writer.write_variant(StringName("name"), BinaryWriter.LENGTH_U64, false, 99)
 	assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(int_writer.get_total_bytes(), 0)
 
 	var float_writer = _variant_writer()
 	float_writer.write_variant(
-		StringName("name"), BinaryWriter.U64, false, BinaryWriter.INT_I64, 99
+		StringName("name"), BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, 99
 	)
 	assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(float_writer.get_total_bytes(), 0)
@@ -1742,8 +1742,8 @@ func test_omitted_arguments_match_explicit_defaults() -> void:
 
 		var explicit_writer = _variant_writer()
 		explicit_writer.write_variant(
-			value, BinaryWriter.U64, false,
-				BinaryWriter.INT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
+			value, BinaryWriter.LENGTH_U64, false,
+				BinaryWriter.FORMAT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
 		)
 		explicit_writer.close()
 		assert_bytes_eq(
@@ -1756,57 +1756,57 @@ func test_partial_argument_lists_keep_defaults() -> void:
 	var expected := [0x02, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
 
 	var w2 = _variant_writer()
-	w2.write_variant(42, BinaryWriter.U8)
+	w2.write_variant(42, BinaryWriter.LENGTH_U8)
 	w2.close()
 	assert_bytes_eq(w2.get_sink().get_data(), expected)
 
 	var w3 = _variant_writer()
-	w3.write_variant(42, BinaryWriter.U8, false)
+	w3.write_variant(42, BinaryWriter.LENGTH_U8, false)
 	w3.close()
 	assert_bytes_eq(w3.get_sink().get_data(), expected)
 
 	var w4 = _variant_writer()
-	w4.write_variant(42, BinaryWriter.U8, false, BinaryWriter.INT_I64)
+	w4.write_variant(42, BinaryWriter.LENGTH_U8, false, BinaryWriter.FORMAT_I64)
 	w4.close()
 	assert_bytes_eq(w4.get_sink().get_data(), expected)
 
 	var w5 = _variant_writer()
-	w5.write_variant(42, BinaryWriter.U8, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F32)
+	w5.write_variant(42, BinaryWriter.LENGTH_U8, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F32)
 	w5.close()
 	assert_bytes_eq(w5.get_sink().get_data(), expected)
 
 func test_options_are_independent_per_variant_type() -> void:
 	var null_writer = _variant_writer()
 	null_writer.write_variant(
-		null, BinaryWriter.U8, true, BinaryWriter.INT_I8, BinaryWriter.FLOAT_F32
+		null, BinaryWriter.LENGTH_U8, true, BinaryWriter.FORMAT_I8, BinaryWriter.FORMAT_F32
 	)
 	null_writer.close()
 	assert_bytes_eq(null_writer.get_sink().get_data(), [0x00])
 
 	var bool_writer = _variant_writer()
 	bool_writer.write_variant(
-		true, BinaryWriter.U16, true, BinaryWriter.INT_U8, BinaryWriter.FLOAT_F32
+		true, BinaryWriter.LENGTH_U16, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
 	)
 	bool_writer.close()
 	assert_bytes_eq(bool_writer.get_sink().get_data(), [0x01, 0x01])
 
 	var int_writer = _variant_writer()
 	int_writer.write_variant(
-		300, BinaryWriter.U8, true, BinaryWriter.INT_I8, BinaryWriter.FLOAT_F32
+		300, BinaryWriter.LENGTH_U8, true, BinaryWriter.FORMAT_I8, BinaryWriter.FORMAT_F32
 	)
 	int_writer.close()
 	assert_bytes_eq(int_writer.get_sink().get_data(), [0x02, 0x2C])
 
 	var float_writer = _variant_writer()
 	float_writer.write_variant(
-		1.5, BinaryWriter.U8, true, BinaryWriter.INT_U8, BinaryWriter.FLOAT_F32
+		1.5, BinaryWriter.LENGTH_U8, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
 	)
 	float_writer.close()
 	assert_bytes_eq(float_writer.get_sink().get_data(), [0x03, 0x00, 0x00, 0xC0, 0x3F])
 
 	var string_writer = _variant_writer()
 	string_writer.write_variant(
-		"ab", BinaryWriter.U8, true, BinaryWriter.INT_U8, BinaryWriter.FLOAT_F32
+		"ab", BinaryWriter.LENGTH_U8, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
 	)
 	string_writer.close()
 	assert_bytes_eq(string_writer.get_sink().get_data(), [0x04, 0x02, 0x61, 0x62])
@@ -1818,9 +1818,9 @@ func test_big_endian_applies_to_payloads_and_prefixes() -> void:
 	var default_be := _default_float(1.5)
 	default_be.reverse()
 	var writer = _variant_writer(64, BinaryWriter.BIG)
-	writer.write_variant(0x01020304, BinaryWriter.U64, false, BinaryWriter.INT_I32)
+	writer.write_variant(0x01020304, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I32)
 	writer.write_variant(1.5)
-	writer.write_variant("ab", BinaryWriter.U16)
+	writer.write_variant("ab", BinaryWriter.LENGTH_U16)
 	writer.write_variant(null)
 	writer.close()
 	assert_bytes_eq(
@@ -1893,10 +1893,10 @@ func test_accounting_with_small_buffer() -> void:
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.write_variant(true)
 	assert_eq(writer.get_bytes_pending(), 3)
-	writer.write_variant("ab", BinaryWriter.U8)
+	writer.write_variant("ab", BinaryWriter.LENGTH_U8)
 	assert_eq(writer.get_bytes_pending(), 7)
 	# the tag alone overflows, so the 7 pending bytes are flushed first
-	writer.write_variant("x", BinaryWriter.U32)
+	writer.write_variant("x", BinaryWriter.LENGTH_U32)
 	assert_eq(writer.get_bytes_written(), 8)
 	assert_eq(writer.get_bytes_pending(), 5)
 	assert_eq(writer.get_total_bytes(), 13)

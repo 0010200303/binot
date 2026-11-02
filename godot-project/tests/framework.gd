@@ -110,7 +110,7 @@ func memory_writer(buffer_size: int = 1024, endian: int = 0):
 # write_float, write_variant, write_array and the vector writers default to
 # DEFAULT_FLOAT_FORMAT, which follows the engine's real_t precision
 func default_float_is_f32() -> bool:
-	return BinaryWriter.DEFAULT_FLOAT_FORMAT == BinaryWriter.FLOAT_F32
+	return BinaryWriter.DEFAULT_FLOAT_FORMAT == BinaryWriter.FORMAT_F32
 
 func default_float_width() -> int:
 	return 4 if default_float_is_f32() else 8

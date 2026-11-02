@@ -159,7 +159,7 @@ func test_string_prefix_flush_failure_aborts_payload() -> void:
 	assert_eq(writer.get_bytes_pending(), 1)
 
 	sink.get_file().close()
-	writer.write_string_utf8("x", BinaryWriter.U16) # 1 + 2 > 2
+	writer.write_string_utf8("x", BinaryWriter.LENGTH_U16) # 1 + 2 > 2
 	assert_error(writer, BinaryWriter.SINK_WRITE_FAILED)
 	assert_eq(writer.get_bytes_pending(), 1, "the body must not be appended after a failed prefix")
 	assert_eq(writer.get_total_bytes(), 1)
@@ -173,7 +173,7 @@ func test_string_direct_body_failure_after_buffered_prefix() -> void:
 	assert_eq(writer.get_bytes_pending(), 2)
 
 	sink.get_file().close()
-	writer.write_string_utf8("abcdef", BinaryWriter.U8) # prefix fits (3 pending), body 6 > 4
+	writer.write_string_utf8("abcdef", BinaryWriter.LENGTH_U8) # prefix fits (3 pending), body 6 > 4
 	assert_error(writer, BinaryWriter.SINK_WRITE_FAILED)
 	assert_eq(writer.get_bytes_pending(), 3, "pending prefix bytes survive the failed flush")
 	assert_eq(writer.get_bytes_written(), 0)
@@ -311,8 +311,8 @@ func test_new_defaults_match_explicit_memory_factory() -> void:
 	assert_true(default_writer.get_sink() is MemorySink)
 	assert_true(explicit_writer.get_sink() is MemorySink)
 
-	default_writer.write_string_utf8(body, BinaryWriter.U32)
-	explicit_writer.write_string_utf8(body, BinaryWriter.U32)
+	default_writer.write_string_utf8(body, BinaryWriter.LENGTH_U32)
+	explicit_writer.write_string_utf8(body, BinaryWriter.LENGTH_U32)
 	assert_no_error(default_writer)
 	assert_no_error(explicit_writer)
 	assert_eq(default_writer.get_bytes_pending(), DEFAULT_BUFFER_BODY + 4)
@@ -340,7 +340,7 @@ func test_native_endian_matches_little_for_mixed_wire_bytes() -> void:
 		writer.write_u32(0x89ABCDEF)
 		writer.write_f32(1.0)
 		writer.write_f64(-1.0)
-		writer.write_string_utf8("hi", BinaryWriter.U16)
+		writer.write_string_utf8("hi", BinaryWriter.LENGTH_U16)
 		writer.write_u64(-1)
 		assert_no_error(writer)
 	assert_eq(native.get_endian(), BinaryWriter.NATIVE)
@@ -358,7 +358,7 @@ func test_interleaved_int_float_string_wire_bytes() -> void:
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.write_f32(1.0)
 	assert_eq(writer.get_bytes_pending(), 5)
-	writer.write_string_utf8("hi", BinaryWriter.U8)
+	writer.write_string_utf8("hi", BinaryWriter.LENGTH_U8)
 	assert_eq(writer.get_bytes_pending(), 8, "a u8 prefix + 2 body bytes exactly fills the buffer")
 
 	writer.write_f64(-1.0) # 8 + 8 > 8 -> flush exact fill, then buffer the f64
@@ -398,7 +398,7 @@ func test_pending_plus_write_one_past_buffer_flushes_then_exactly_fills() -> voi
 func test_zero_buffer_empty_payloads_go_direct() -> void:
 	var writer := BinaryWriter.create_to_memory()
 	assert_eq(writer.get_endian(), BinaryWriter.LITTLE)
-	writer.write_string_utf8("", BinaryWriter.U32)
+	writer.write_string_utf8("", BinaryWriter.LENGTH_U32)
 	assert_eq(writer.get_bytes_written(), 4)
 	assert_eq(writer.get_bytes_pending(), 0)
 
@@ -477,7 +477,7 @@ func _channel_error(channel: String) -> int:
 		"i32": return BinaryWriter.OUT_OF_RANGE_I32
 		"u32": return BinaryWriter.OUT_OF_RANGE_U32
 		"f32_nan": return BinaryWriter.F32_NAN
-		"f32_inf": return BinaryWriter.F32_INF
+		"f32_inf": return BinaryWriter.FORMAT_F32_INF
 		"f64_nan": return BinaryWriter.F64_NAN
 		"f64_inf": return BinaryWriter.F64_INF
 		"length_kind": return BinaryWriter.UNKNOWN_LENGTH_KIND
@@ -838,7 +838,7 @@ func test_direct_enum_constants_match_int_arguments() -> void:
 		for writer in [direct, converted]:
 			writer.write_u16(0x1234)
 			writer.write_f32(1.0)
-			writer.write_string_utf8("hi", BinaryWriter.U16)
+			writer.write_string_utf8("hi", BinaryWriter.LENGTH_U16)
 			assert_no_error(writer)
 		assert_bytes_eq(finalize(direct), finalize(converted), "endian %d direct vs int()" % endian)
 
@@ -852,7 +852,7 @@ func test_direct_enum_constants_match_int_arguments() -> void:
 		assert_no_error(writer)
 	assert_bytes_eq(sink_a.get_data(), sink_b.get_data(), "create_with_sink direct vs int()")
 
-	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
+	for kind in [BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U16, BinaryWriter.LENGTH_U32, BinaryWriter.LENGTH_U64]:
 		var direct_writer = BinaryWriter.create_to_memory(64)
 		var converted_writer = BinaryWriter.create_to_memory(64)
 		direct_writer.write_string_utf8("hé", kind)
@@ -865,13 +865,19 @@ func test_direct_enum_constants_match_int_arguments() -> void:
 		)
 
 func test_invalid_length_kind_boundaries_rejected() -> void:
-	for kind in [BinaryWriter.U8, BinaryWriter.U16, BinaryWriter.U32, BinaryWriter.U64]:
+	var widths := {
+		BinaryWriter.LENGTH_U8: 1,
+		BinaryWriter.LENGTH_U16: 2,
+		BinaryWriter.LENGTH_U32: 4,
+		BinaryWriter.LENGTH_U64: 8,
+	}
+	for kind in widths:
 		var writer = BinaryWriter.create_to_memory(64)
 		writer.write_string_utf8("x", kind)
 		assert_no_error(writer)
-		assert_eq(writer.get_total_bytes(), 1 + [1, 2, 4, 8][kind], "kind %d prefix width" % kind)
+		assert_eq(writer.get_total_bytes(), 1 + widths[kind], "kind %d prefix width" % kind)
 
-	var invalid_kinds := [-1, 4, 5, 15, 255, 1099511627776]
+	var invalid_kinds := [-1, 4, 6, 15, 255, 1099511627776]
 	for bad_kind in invalid_kinds:
 		var writer = BinaryWriter.create_to_memory(64)
 		writer.write_string_utf8("x", bad_kind)
@@ -904,7 +910,7 @@ func _apply_lazy_sequence_step(writer, step: int) -> void:
 		1: writer.write_u16(0x2233)
 		2: writer.write_u32(0x44556677)
 		3: writer.write_u64(0x0102030405060708)
-		4: writer.write_string_utf8("ab", BinaryWriter.U8)
+		4: writer.write_string_utf8("ab", BinaryWriter.LENGTH_U8)
 		5: writer.write_string_utf8_null("z")
 		6: writer.write_f32(1.0)
 		7: writer.write_f64(-1.0)
@@ -1022,7 +1028,7 @@ func test_large_buffer_sizes_are_allocated_lazily() -> void:
 	assert_eq(writer.get_bytes_pending(), 1)
 
 	var body := "a".repeat(100000)
-	writer.write_string_utf8(body, BinaryWriter.U32) # grows only to what is needed
+	writer.write_string_utf8(body, BinaryWriter.LENGTH_U32) # grows only to what is needed
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_pending(), 100005)
 	assert_eq(writer.get_bytes_written(), 0)
@@ -1189,13 +1195,13 @@ func test_lazy_buffer_exact_fill_and_one_past_at_many_sizes() -> void:
 
 	var writer255 = memory_writer(255)
 	assert_eq(writer255.get_buffer_size(), 255)
-	writer255.write_string_utf8("a".repeat(254), BinaryWriter.U8) # 1 prefix + 254
+	writer255.write_string_utf8("a".repeat(254), BinaryWriter.LENGTH_U8) # 1 prefix + 254
 	assert_eq(writer255.get_bytes_pending(), 255)
 	assert_bytes_eq(finalize(writer255).slice(0, 1), [0xFE])
 
 	var writer257 = memory_writer(257)
 	assert_eq(writer257.get_buffer_size(), 257)
-	writer257.write_string_utf8("a".repeat(255), BinaryWriter.U16) # 2 + 255
+	writer257.write_string_utf8("a".repeat(255), BinaryWriter.LENGTH_U16) # 2 + 255
 	assert_eq(writer257.get_bytes_pending(), 257)
 	assert_bytes_eq(finalize(writer257).slice(0, 2), [0xFF, 0x00])
 
@@ -1211,7 +1217,7 @@ func test_lazy_buffer_direct_write_after_partial_growth() -> void:
 	assert_eq(writer.get_bytes_written(), 0)
 
 	var body := "z".repeat(3001)
-	writer.write_string_utf8(body, BinaryWriter.U16) # u16 prefix fits, body 3001 > 3000
+	writer.write_string_utf8(body, BinaryWriter.LENGTH_U16) # u16 prefix fits, body 3001 > 3000
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_written(), prefix_bytes + 2 + 3001)
 	assert_eq(writer.get_bytes_pending(), 0)
@@ -1220,7 +1226,7 @@ func test_lazy_buffer_direct_write_after_partial_growth() -> void:
 	var reference = memory_writer(8192)
 	for i in prefix_bytes:
 		reference.write_u8(i % 251)
-	reference.write_string_utf8(body, BinaryWriter.U16)
+	reference.write_string_utf8(body, BinaryWriter.LENGTH_U16)
 	var expected := finalize(reference)
 	assert_eq(expected.size(), prefix_bytes + 2 + 3001)
 	assert_bytes_eq(finalize(writer), expected)
@@ -1233,7 +1239,7 @@ func test_lazy_buffer_flush_close_and_set_sink_with_grown_buffer() -> void:
 	var old_sink = writer.get_sink()
 
 	var first_body := "x".repeat(3000)
-	writer.write_string_utf8(first_body, BinaryWriter.U16) # 2 + 3000 pending, grows 4096
+	writer.write_string_utf8(first_body, BinaryWriter.LENGTH_U16) # 2 + 3000 pending, grows 4096
 	assert_eq(writer.get_bytes_pending(), 3002)
 	writer.flush()
 	assert_eq(writer.get_bytes_pending(), 0)
@@ -1245,7 +1251,7 @@ func test_lazy_buffer_flush_close_and_set_sink_with_grown_buffer() -> void:
 	assert_bytes_eq(old_sink.get_data(), expected_first)
 
 	var second_body := "y".repeat(700)
-	writer.write_string_utf8(second_body, BinaryWriter.U16) # 2 + 700 pending
+	writer.write_string_utf8(second_body, BinaryWriter.LENGTH_U16) # 2 + 700 pending
 	assert_eq(writer.get_bytes_pending(), 702)
 	assert_eq(old_sink.get_size(), 3002, "pending bytes stay buffered until the swap")
 
@@ -1274,7 +1280,7 @@ func test_lazy_buffer_flush_close_and_set_sink_with_grown_buffer() -> void:
 	var null_writer = memory_writer(buffer_size)
 	var null_old_sink = null_writer.get_sink()
 	var null_body := "q".repeat(5000)
-	null_writer.write_string_utf8(null_body, BinaryWriter.U16)
+	null_writer.write_string_utf8(null_body, BinaryWriter.LENGTH_U16)
 	assert_eq(null_writer.get_bytes_pending(), 5002)
 	null_writer.set_sink(null)
 	assert_no_error(null_writer)

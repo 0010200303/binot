@@ -42,7 +42,7 @@ func _expect_unknown_format(value: int, int_format: int) -> void:
 	assert_eq(int(writer.get_endian()), BIG, "the invalid format must not change the endian")
 	assert_true(writer.has_error())
 	# failed writer keeps ignoring later writes
-	writer.write_int(1, false, BinaryWriter.INT_I8)
+	writer.write_int(1, false, BinaryWriter.FORMAT_I8)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_error(writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 
@@ -66,7 +66,7 @@ func test_default_format_matches_explicit_i64() -> void:
 	var omitted_bytes: PackedByteArray = finalize(omitted)
 
 	var explicit = memory_writer(64)
-	explicit.write_int(0x0102030405060708, false, BinaryWriter.INT_I64)
+	explicit.write_int(0x0102030405060708, false, BinaryWriter.FORMAT_I64)
 	assert_no_error(explicit)
 	assert_bytes_eq(omitted_bytes, finalize(explicit))
 	assert_bytes_eq(omitted_bytes, [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
@@ -81,109 +81,109 @@ func test_default_format_matches_explicit_i64() -> void:
 
 # exact bytes
 func test_i8_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_I8, [0x00])
-	_assert_bytes(1, BinaryWriter.INT_I8, [0x01])
-	_assert_bytes(-1, BinaryWriter.INT_I8, [0xFF])
-	_assert_bytes(42, BinaryWriter.INT_I8, [0x2A])
-	_assert_bytes(127, BinaryWriter.INT_I8, [0x7F])
-	_assert_bytes(-128, BinaryWriter.INT_I8, [0x80])
+	_assert_bytes(0, BinaryWriter.FORMAT_I8, [0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_I8, [0x01])
+	_assert_bytes(-1, BinaryWriter.FORMAT_I8, [0xFF])
+	_assert_bytes(42, BinaryWriter.FORMAT_I8, [0x2A])
+	_assert_bytes(127, BinaryWriter.FORMAT_I8, [0x7F])
+	_assert_bytes(-128, BinaryWriter.FORMAT_I8, [0x80])
 
 func test_u8_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U8, [0x00])
-	_assert_bytes(1, BinaryWriter.INT_U8, [0x01])
-	_assert_bytes(128, BinaryWriter.INT_U8, [0x80])
-	_assert_bytes(200, BinaryWriter.INT_U8, [0xC8])
-	_assert_bytes(255, BinaryWriter.INT_U8, [0xFF])
+	_assert_bytes(0, BinaryWriter.FORMAT_U8, [0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_U8, [0x01])
+	_assert_bytes(128, BinaryWriter.FORMAT_U8, [0x80])
+	_assert_bytes(200, BinaryWriter.FORMAT_U8, [0xC8])
+	_assert_bytes(255, BinaryWriter.FORMAT_U8, [0xFF])
 
 func test_i16_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_I16, [0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_I16, [0x01, 0x00])
-	_assert_bytes(-1, BinaryWriter.INT_I16, [0xFF, 0xFF])
-	_assert_bytes(-2, BinaryWriter.INT_I16, [0xFE, 0xFF])
-	_assert_bytes(0x1234, BinaryWriter.INT_I16, [0x34, 0x12])
-	_assert_bytes(32767, BinaryWriter.INT_I16, [0xFF, 0x7F])
-	_assert_bytes(-32768, BinaryWriter.INT_I16, [0x00, 0x80])
+	_assert_bytes(0, BinaryWriter.FORMAT_I16, [0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_I16, [0x01, 0x00])
+	_assert_bytes(-1, BinaryWriter.FORMAT_I16, [0xFF, 0xFF])
+	_assert_bytes(-2, BinaryWriter.FORMAT_I16, [0xFE, 0xFF])
+	_assert_bytes(0x1234, BinaryWriter.FORMAT_I16, [0x34, 0x12])
+	_assert_bytes(32767, BinaryWriter.FORMAT_I16, [0xFF, 0x7F])
+	_assert_bytes(-32768, BinaryWriter.FORMAT_I16, [0x00, 0x80])
 
 func test_u16_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U16, [0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_U16, [0x01, 0x00])
-	_assert_bytes(0x1234, BinaryWriter.INT_U16, [0x34, 0x12])
-	_assert_bytes(32768, BinaryWriter.INT_U16, [0x00, 0x80])
-	_assert_bytes(0xBEEF, BinaryWriter.INT_U16, [0xEF, 0xBE])
-	_assert_bytes(65535, BinaryWriter.INT_U16, [0xFF, 0xFF])
+	_assert_bytes(0, BinaryWriter.FORMAT_U16, [0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_U16, [0x01, 0x00])
+	_assert_bytes(0x1234, BinaryWriter.FORMAT_U16, [0x34, 0x12])
+	_assert_bytes(32768, BinaryWriter.FORMAT_U16, [0x00, 0x80])
+	_assert_bytes(0xBEEF, BinaryWriter.FORMAT_U16, [0xEF, 0xBE])
+	_assert_bytes(65535, BinaryWriter.FORMAT_U16, [0xFF, 0xFF])
 
 func test_i32_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_I32, [0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_I32, [0x01, 0x00, 0x00, 0x00])
-	_assert_bytes(-1, BinaryWriter.INT_I32, [0xFF, 0xFF, 0xFF, 0xFF])
-	_assert_bytes(0x12345678, BinaryWriter.INT_I32, [0x78, 0x56, 0x34, 0x12])
-	_assert_bytes(2147483647, BinaryWriter.INT_I32, [0xFF, 0xFF, 0xFF, 0x7F])
-	_assert_bytes(-2147483648, BinaryWriter.INT_I32, [0x00, 0x00, 0x00, 0x80])
+	_assert_bytes(0, BinaryWriter.FORMAT_I32, [0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_I32, [0x01, 0x00, 0x00, 0x00])
+	_assert_bytes(-1, BinaryWriter.FORMAT_I32, [0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes(0x12345678, BinaryWriter.FORMAT_I32, [0x78, 0x56, 0x34, 0x12])
+	_assert_bytes(2147483647, BinaryWriter.FORMAT_I32, [0xFF, 0xFF, 0xFF, 0x7F])
+	_assert_bytes(-2147483648, BinaryWriter.FORMAT_I32, [0x00, 0x00, 0x00, 0x80])
 
 func test_u32_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U32, [0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_U32, [0x01, 0x00, 0x00, 0x00])
-	_assert_bytes(0x12345678, BinaryWriter.INT_U32, [0x78, 0x56, 0x34, 0x12])
-	_assert_bytes(0x80000000, BinaryWriter.INT_U32, [0x00, 0x00, 0x00, 0x80])
-	_assert_bytes(4294967295, BinaryWriter.INT_U32, [0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes(0, BinaryWriter.FORMAT_U32, [0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_U32, [0x01, 0x00, 0x00, 0x00])
+	_assert_bytes(0x12345678, BinaryWriter.FORMAT_U32, [0x78, 0x56, 0x34, 0x12])
+	_assert_bytes(0x80000000, BinaryWriter.FORMAT_U32, [0x00, 0x00, 0x00, 0x80])
+	_assert_bytes(4294967295, BinaryWriter.FORMAT_U32, [0xFF, 0xFF, 0xFF, 0xFF])
 
 func test_i64_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_I64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_I64, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(-1, BinaryWriter.INT_I64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
-	_assert_bytes(0x0102030405060708, BinaryWriter.INT_I64, [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
-	_assert_bytes(I64_MIN, BinaryWriter.INT_I64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80])
-	_assert_bytes(I64_MAX, BinaryWriter.INT_I64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F])
+	_assert_bytes(0, BinaryWriter.FORMAT_I64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_I64, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(-1, BinaryWriter.FORMAT_I64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes(0x0102030405060708, BinaryWriter.FORMAT_I64, [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
+	_assert_bytes(I64_MIN, BinaryWriter.FORMAT_I64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80])
+	_assert_bytes(I64_MAX, BinaryWriter.FORMAT_I64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F])
 
 func test_u64_exact_bytes() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(1, BinaryWriter.INT_U64, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(0x0102030405060708, BinaryWriter.INT_U64, [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
-	_assert_bytes(I64_MAX, BinaryWriter.INT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F])
+	_assert_bytes(0, BinaryWriter.FORMAT_U64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(1, BinaryWriter.FORMAT_U64, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(0x0102030405060708, BinaryWriter.FORMAT_U64, [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
+	_assert_bytes(I64_MAX, BinaryWriter.FORMAT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F])
 
 
 
 # range checks
 func test_i8_range_validation() -> void:
-	_assert_bytes(-128, BinaryWriter.INT_I8, [0x80])
-	_assert_bytes(127, BinaryWriter.INT_I8, [0x7F])
-	_rejected(128, BinaryWriter.INT_I8, BinaryWriter.OUT_OF_RANGE_I8)
-	_rejected(-129, BinaryWriter.INT_I8, BinaryWriter.OUT_OF_RANGE_I8)
+	_assert_bytes(-128, BinaryWriter.FORMAT_I8, [0x80])
+	_assert_bytes(127, BinaryWriter.FORMAT_I8, [0x7F])
+	_rejected(128, BinaryWriter.FORMAT_I8, BinaryWriter.OUT_OF_RANGE_I8)
+	_rejected(-129, BinaryWriter.FORMAT_I8, BinaryWriter.OUT_OF_RANGE_I8)
 
 func test_u8_range_validation() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U8, [0x00])
-	_assert_bytes(255, BinaryWriter.INT_U8, [0xFF])
-	_rejected(-1, BinaryWriter.INT_U8, BinaryWriter.OUT_OF_RANGE_U8)
-	_rejected(256, BinaryWriter.INT_U8, BinaryWriter.OUT_OF_RANGE_U8)
+	_assert_bytes(0, BinaryWriter.FORMAT_U8, [0x00])
+	_assert_bytes(255, BinaryWriter.FORMAT_U8, [0xFF])
+	_rejected(-1, BinaryWriter.FORMAT_U8, BinaryWriter.OUT_OF_RANGE_U8)
+	_rejected(256, BinaryWriter.FORMAT_U8, BinaryWriter.OUT_OF_RANGE_U8)
 
 func test_i16_range_validation() -> void:
-	_assert_bytes(-32768, BinaryWriter.INT_I16, [0x00, 0x80])
-	_assert_bytes(32767, BinaryWriter.INT_I16, [0xFF, 0x7F])
-	_rejected(32768, BinaryWriter.INT_I16, BinaryWriter.OUT_OF_RANGE_I16)
-	_rejected(-32769, BinaryWriter.INT_I16, BinaryWriter.OUT_OF_RANGE_I16)
+	_assert_bytes(-32768, BinaryWriter.FORMAT_I16, [0x00, 0x80])
+	_assert_bytes(32767, BinaryWriter.FORMAT_I16, [0xFF, 0x7F])
+	_rejected(32768, BinaryWriter.FORMAT_I16, BinaryWriter.OUT_OF_RANGE_I16)
+	_rejected(-32769, BinaryWriter.FORMAT_I16, BinaryWriter.OUT_OF_RANGE_I16)
 
 func test_u16_range_validation() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U16, [0x00, 0x00])
-	_assert_bytes(65535, BinaryWriter.INT_U16, [0xFF, 0xFF])
-	_rejected(-1, BinaryWriter.INT_U16, BinaryWriter.OUT_OF_RANGE_U16)
-	_rejected(65536, BinaryWriter.INT_U16, BinaryWriter.OUT_OF_RANGE_U16)
+	_assert_bytes(0, BinaryWriter.FORMAT_U16, [0x00, 0x00])
+	_assert_bytes(65535, BinaryWriter.FORMAT_U16, [0xFF, 0xFF])
+	_rejected(-1, BinaryWriter.FORMAT_U16, BinaryWriter.OUT_OF_RANGE_U16)
+	_rejected(65536, BinaryWriter.FORMAT_U16, BinaryWriter.OUT_OF_RANGE_U16)
 
 func test_i32_range_validation() -> void:
-	_assert_bytes(-2147483648, BinaryWriter.INT_I32, [0x00, 0x00, 0x00, 0x80])
-	_assert_bytes(2147483647, BinaryWriter.INT_I32, [0xFF, 0xFF, 0xFF, 0x7F])
-	_rejected(2147483648, BinaryWriter.INT_I32, BinaryWriter.OUT_OF_RANGE_I32)
-	_rejected(-2147483649, BinaryWriter.INT_I32, BinaryWriter.OUT_OF_RANGE_I32)
+	_assert_bytes(-2147483648, BinaryWriter.FORMAT_I32, [0x00, 0x00, 0x00, 0x80])
+	_assert_bytes(2147483647, BinaryWriter.FORMAT_I32, [0xFF, 0xFF, 0xFF, 0x7F])
+	_rejected(2147483648, BinaryWriter.FORMAT_I32, BinaryWriter.OUT_OF_RANGE_I32)
+	_rejected(-2147483649, BinaryWriter.FORMAT_I32, BinaryWriter.OUT_OF_RANGE_I32)
 
 func test_u32_range_validation() -> void:
-	_assert_bytes(0, BinaryWriter.INT_U32, [0x00, 0x00, 0x00, 0x00])
-	_assert_bytes(4294967295, BinaryWriter.INT_U32, [0xFF, 0xFF, 0xFF, 0xFF])
-	_rejected(-1, BinaryWriter.INT_U32, BinaryWriter.OUT_OF_RANGE_U32)
-	_rejected(4294967296, BinaryWriter.INT_U32, BinaryWriter.OUT_OF_RANGE_U32)
+	_assert_bytes(0, BinaryWriter.FORMAT_U32, [0x00, 0x00, 0x00, 0x00])
+	_assert_bytes(4294967295, BinaryWriter.FORMAT_U32, [0xFF, 0xFF, 0xFF, 0xFF])
+	_rejected(-1, BinaryWriter.FORMAT_U32, BinaryWriter.OUT_OF_RANGE_U32)
+	_rejected(4294967296, BinaryWriter.FORMAT_U32, BinaryWriter.OUT_OF_RANGE_U32)
 
 func test_i64_accepts_full_int64_range() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(I64_MIN, false, BinaryWriter.INT_I64)
-	writer.write_int(I64_MAX, false, BinaryWriter.INT_I64)
+	writer.write_int(I64_MIN, false, BinaryWriter.FORMAT_I64)
+	writer.write_int(I64_MAX, false, BinaryWriter.FORMAT_I64)
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_pending(), 16)
 	assert_bytes_eq(
@@ -196,9 +196,9 @@ func test_i64_accepts_full_int64_range() -> void:
 
 func test_u64_accepts_any_int64_input() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(-1, false, BinaryWriter.INT_U64)
-	writer.write_int(-2, false, BinaryWriter.INT_U64)
-	writer.write_int(I64_MIN, false, BinaryWriter.INT_U64)
+	writer.write_int(-1, false, BinaryWriter.FORMAT_U64)
+	writer.write_int(-2, false, BinaryWriter.FORMAT_U64)
+	writer.write_int(I64_MIN, false, BinaryWriter.FORMAT_U64)
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_pending(), 24)
 
@@ -206,37 +206,37 @@ func test_u64_accepts_any_int64_input() -> void:
 
 # truncating writes
 func test_truncate_casts_every_width() -> void:
-	_assert_bytes(200, BinaryWriter.INT_I8, [0xC8], true)
-	_assert_bytes(-129, BinaryWriter.INT_I8, [0x7F], true)
-	_assert_bytes(300, BinaryWriter.INT_U8, [0x2C], true)
-	_assert_bytes(-1, BinaryWriter.INT_U8, [0xFF], true)
-	_assert_bytes(0x12345, BinaryWriter.INT_I16, [0x45, 0x23], true)
-	_assert_bytes(-32769, BinaryWriter.INT_I16, [0xFF, 0x7F], true)
-	_assert_bytes(65535, BinaryWriter.INT_I16, [0xFF, 0xFF], true)
-	_assert_bytes(-1, BinaryWriter.INT_U16, [0xFF, 0xFF], true)
-	_assert_bytes(65536, BinaryWriter.INT_U16, [0x00, 0x00], true)
-	_assert_bytes(0x1ABCD, BinaryWriter.INT_U16, [0xCD, 0xAB], true)
-	_assert_bytes(0x100000001, BinaryWriter.INT_I32, [0x01, 0x00, 0x00, 0x00], true)
-	_assert_bytes(4294967296, BinaryWriter.INT_I32, [0x00, 0x00, 0x00, 0x00], true)
-	_assert_bytes(-2147483649, BinaryWriter.INT_I32, [0xFF, 0xFF, 0xFF, 0x7F], true)
-	_assert_bytes(-1, BinaryWriter.INT_U32, [0xFF, 0xFF, 0xFF, 0xFF], true)
-	_assert_bytes(4294967296, BinaryWriter.INT_U32, [0x00, 0x00, 0x00, 0x00], true)
-	_assert_bytes(0x1000000FF, BinaryWriter.INT_U32, [0xFF, 0x00, 0x00, 0x00], true)
+	_assert_bytes(200, BinaryWriter.FORMAT_I8, [0xC8], true)
+	_assert_bytes(-129, BinaryWriter.FORMAT_I8, [0x7F], true)
+	_assert_bytes(300, BinaryWriter.FORMAT_U8, [0x2C], true)
+	_assert_bytes(-1, BinaryWriter.FORMAT_U8, [0xFF], true)
+	_assert_bytes(0x12345, BinaryWriter.FORMAT_I16, [0x45, 0x23], true)
+	_assert_bytes(-32769, BinaryWriter.FORMAT_I16, [0xFF, 0x7F], true)
+	_assert_bytes(65535, BinaryWriter.FORMAT_I16, [0xFF, 0xFF], true)
+	_assert_bytes(-1, BinaryWriter.FORMAT_U16, [0xFF, 0xFF], true)
+	_assert_bytes(65536, BinaryWriter.FORMAT_U16, [0x00, 0x00], true)
+	_assert_bytes(0x1ABCD, BinaryWriter.FORMAT_U16, [0xCD, 0xAB], true)
+	_assert_bytes(0x100000001, BinaryWriter.FORMAT_I32, [0x01, 0x00, 0x00, 0x00], true)
+	_assert_bytes(4294967296, BinaryWriter.FORMAT_I32, [0x00, 0x00, 0x00, 0x00], true)
+	_assert_bytes(-2147483649, BinaryWriter.FORMAT_I32, [0xFF, 0xFF, 0xFF, 0x7F], true)
+	_assert_bytes(-1, BinaryWriter.FORMAT_U32, [0xFF, 0xFF, 0xFF, 0xFF], true)
+	_assert_bytes(4294967296, BinaryWriter.FORMAT_U32, [0x00, 0x00, 0x00, 0x00], true)
+	_assert_bytes(0x1000000FF, BinaryWriter.FORMAT_U32, [0xFF, 0x00, 0x00, 0x00], true)
 
 func test_truncate_64bit_is_noop() -> void:
-	_assert_bytes(-5, BinaryWriter.INT_I64, [0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], true)
-	_assert_bytes(-1, BinaryWriter.INT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], true)
+	_assert_bytes(-5, BinaryWriter.FORMAT_I64, [0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], true)
+	_assert_bytes(-1, BinaryWriter.FORMAT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], true)
 
 func test_truncate_true_sets_no_error_for_all_formats() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(200, true, BinaryWriter.INT_I8)
-	writer.write_int(-1, true, BinaryWriter.INT_U8)
-	writer.write_int(40000, true, BinaryWriter.INT_I16)
-	writer.write_int(-1, true, BinaryWriter.INT_U16)
-	writer.write_int(4294967296, true, BinaryWriter.INT_I32)
-	writer.write_int(-1, true, BinaryWriter.INT_U32)
-	writer.write_int(-5, true, BinaryWriter.INT_I64)
-	writer.write_int(-1, true, BinaryWriter.INT_U64)
+	writer.write_int(200, true, BinaryWriter.FORMAT_I8)
+	writer.write_int(-1, true, BinaryWriter.FORMAT_U8)
+	writer.write_int(40000, true, BinaryWriter.FORMAT_I16)
+	writer.write_int(-1, true, BinaryWriter.FORMAT_U16)
+	writer.write_int(4294967296, true, BinaryWriter.FORMAT_I32)
+	writer.write_int(-1, true, BinaryWriter.FORMAT_U32)
+	writer.write_int(-5, true, BinaryWriter.FORMAT_I64)
+	writer.write_int(-1, true, BinaryWriter.FORMAT_U64)
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_pending(), 1 + 1 + 2 + 2 + 4 + 4 + 8 + 8)
 	assert_eq(writer.get_total_bytes(), 30)
@@ -246,14 +246,14 @@ func test_truncate_true_sets_no_error_for_all_formats() -> void:
 # endianness
 func test_big_endian_multi_width_bytes() -> void:
 	var writer = memory_writer(64, BIG)
-	writer.write_int(0x1234, false, BinaryWriter.INT_I16)
-	writer.write_int(0xABCD, false, BinaryWriter.INT_U16)
-	writer.write_int(0x12345678, false, BinaryWriter.INT_I32)
-	writer.write_int(0x89ABCDEF, false, BinaryWriter.INT_U32)
-	writer.write_int(0x0102030405060708, false, BinaryWriter.INT_I64)
-	writer.write_int(-2, false, BinaryWriter.INT_U64)
-	writer.write_int(-1, false, BinaryWriter.INT_I8)
-	writer.write_int(0x7F, false, BinaryWriter.INT_U8)
+	writer.write_int(0x1234, false, BinaryWriter.FORMAT_I16)
+	writer.write_int(0xABCD, false, BinaryWriter.FORMAT_U16)
+	writer.write_int(0x12345678, false, BinaryWriter.FORMAT_I32)
+	writer.write_int(0x89ABCDEF, false, BinaryWriter.FORMAT_U32)
+	writer.write_int(0x0102030405060708, false, BinaryWriter.FORMAT_I64)
+	writer.write_int(-2, false, BinaryWriter.FORMAT_U64)
+	writer.write_int(-1, false, BinaryWriter.FORMAT_I8)
+	writer.write_int(0x7F, false, BinaryWriter.FORMAT_U8)
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
@@ -274,9 +274,9 @@ func test_native_endian_matches_little() -> void:
 	var native = memory_writer(64, NATIVE)
 	var little = memory_writer(64, LITTLE)
 	for writer in [native, little]:
-		writer.write_int(0x1234, false, BinaryWriter.INT_I16)
-		writer.write_int(0x11223344, false, BinaryWriter.INT_U32)
-		writer.write_int(-2, false, BinaryWriter.INT_I64)
+		writer.write_int(0x1234, false, BinaryWriter.FORMAT_I16)
+		writer.write_int(0x11223344, false, BinaryWriter.FORMAT_U32)
+		writer.write_int(-2, false, BinaryWriter.FORMAT_I64)
 		assert_no_error(writer)
 	assert_eq(int(native.get_endian()), NATIVE)
 	var native_bytes: PackedByteArray = finalize(native)
@@ -291,14 +291,14 @@ func test_native_endian_matches_little() -> void:
 	)
 
 func test_u64_negative_twos_complement_little_endian() -> void:
-	_assert_bytes(-1, BinaryWriter.INT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
-	_assert_bytes(-2, BinaryWriter.INT_U64, [0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
-	_assert_bytes(I64_MIN, BinaryWriter.INT_U64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80])
+	_assert_bytes(-1, BinaryWriter.FORMAT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes(-2, BinaryWriter.FORMAT_U64, [0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes(I64_MIN, BinaryWriter.FORMAT_U64, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80])
 
 func test_u64_negative_twos_complement_big_endian() -> void:
-	_assert_bytes_be(-1, BinaryWriter.INT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
-	_assert_bytes_be(-2, BinaryWriter.INT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE])
-	_assert_bytes_be(I64_MIN, BinaryWriter.INT_U64, [0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+	_assert_bytes_be(-1, BinaryWriter.FORMAT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+	_assert_bytes_be(-2, BinaryWriter.FORMAT_U64, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE])
+	_assert_bytes_be(I64_MIN, BinaryWriter.FORMAT_U64, [0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
 
 
 
@@ -309,7 +309,7 @@ func test_invalid_int_formats_are_rejected() -> void:
 
 func test_invalid_format_after_error_keeps_first_error() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(128, false, BinaryWriter.INT_I8)
+	writer.write_int(128, false, BinaryWriter.FORMAT_I8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	writer.write_int(1, false, 8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8, "the first error is kept")
@@ -322,19 +322,19 @@ func test_invalid_format_after_error_keeps_first_error() -> void:
 # error state
 func test_sticky_range_errors() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(128, false, BinaryWriter.INT_I8)
+	writer.write_int(128, false, BinaryWriter.FORMAT_I8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
-	writer.write_int(70000, false, BinaryWriter.INT_U16)
+	writer.write_int(70000, false, BinaryWriter.FORMAT_U16)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8, "a later failure must not overwrite the first error")
-	writer.write_int(4294967296, false, BinaryWriter.INT_I32)
+	writer.write_int(4294967296, false, BinaryWriter.FORMAT_I32)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
-	writer.write_int(-1, false, BinaryWriter.INT_U8)
+	writer.write_int(-1, false, BinaryWriter.FORMAT_U8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_valid_write_after_error_is_ignored() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(-129, false, BinaryWriter.INT_I8)
+	writer.write_int(-129, false, BinaryWriter.FORMAT_I8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	writer.write_int(1)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
@@ -343,12 +343,12 @@ func test_valid_write_after_error_is_ignored() -> void:
 
 func test_pending_bytes_before_error_still_flush() -> void:
 	var writer = memory_writer(64)
-	writer.write_int(0xAA, false, BinaryWriter.INT_U8)
+	writer.write_int(0xAA, false, BinaryWriter.FORMAT_U8)
 	assert_eq(writer.get_bytes_pending(), 1)
-	writer.write_int(128, false, BinaryWriter.INT_I8)
+	writer.write_int(128, false, BinaryWriter.FORMAT_I8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_bytes_pending(), 1)
-	writer.write_int(0xBB, false, BinaryWriter.INT_U8)
+	writer.write_int(0xBB, false, BinaryWriter.FORMAT_U8)
 	assert_eq(writer.get_bytes_pending(), 1, "writes after the error are ignored")
 	assert_bytes_eq(finalize(writer), [0xAA])
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
@@ -358,13 +358,13 @@ func test_pending_bytes_before_error_still_flush() -> void:
 # buffer accounting
 func test_small_buffer_accounting() -> void:
 	var writer = memory_writer(4)
-	writer.write_int(0x11223344, false, BinaryWriter.INT_U32)
+	writer.write_int(0x11223344, false, BinaryWriter.FORMAT_U32)
 	assert_eq(writer.get_bytes_pending(), 4, "an exact buffer fill stays pending")
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_total_bytes(), 4)
 	assert_eq(writer.get_sink().get_size(), 0)
 
-	writer.write_int(0x55, false, BinaryWriter.INT_U8)
+	writer.write_int(0x55, false, BinaryWriter.FORMAT_U8)
 	assert_eq(writer.get_bytes_written(), 4)
 	assert_eq(writer.get_bytes_pending(), 1)
 	assert_eq(writer.get_total_bytes(), 5)
@@ -375,25 +375,25 @@ func test_small_buffer_accounting() -> void:
 
 func test_oversized_write_goes_directly_to_sink() -> void:
 	var writer = memory_writer(2)
-	writer.write_int(0x11223344, false, BinaryWriter.INT_U32)
+	writer.write_int(0x11223344, false, BinaryWriter.FORMAT_U32)
 	assert_eq(writer.get_bytes_pending(), 0, "a write larger than the buffer is not buffered")
 	assert_eq(writer.get_bytes_written(), 4)
 	assert_eq(writer.get_total_bytes(), 4)
 	assert_bytes_eq(writer.get_sink().get_data(), [0x44, 0x33, 0x22, 0x11])
 
-	writer.write_int(0xBEEF, false, BinaryWriter.INT_U16)
+	writer.write_int(0xBEEF, false, BinaryWriter.FORMAT_U16)
 	assert_eq(writer.get_bytes_pending(), 2)
 	assert_bytes_eq(finalize(writer), [0x44, 0x33, 0x22, 0x11, 0xEF, 0xBE])
 	assert_eq(writer.get_bytes_written(), 6)
 
 func test_zero_buffer_writes_directly() -> void:
 	var writer = memory_writer(0)
-	writer.write_int(-1, false, BinaryWriter.INT_U64)
+	writer.write_int(-1, false, BinaryWriter.FORMAT_U64)
 	assert_eq(writer.get_bytes_pending(), 0)
 	assert_eq(writer.get_bytes_written(), 8)
 	assert_bytes_eq(writer.get_sink().get_data(), [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
 
-	writer.write_int(0x7F, false, BinaryWriter.INT_U8)
+	writer.write_int(0x7F, false, BinaryWriter.FORMAT_U8)
 	assert_eq(writer.get_bytes_pending(), 0)
 	assert_eq(writer.get_bytes_written(), 9)
 	assert_bytes_eq(writer.get_sink().get_data(), [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F])

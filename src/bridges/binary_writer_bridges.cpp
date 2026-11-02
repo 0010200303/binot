@@ -73,23 +73,35 @@ godot::Ref<BinaryWriter> BinaryWriter::create_to_file_bound(
 
 
 // bridges
+static bool is_valid_length_kind(const int64_t kind) {
+  switch (static_cast<LengthKind>(kind)) {
+    case LengthKind::LENGTH_U8:
+    case LengthKind::LENGTH_U16:
+    case LengthKind::LENGTH_U32:
+    case LengthKind::LENGTH_U64:
+      return true;
+    default:
+      return false;
+  }
+}
+
 bool BinaryWriter::validate_formats(
   const int64_t length_kind,
   const int64_t int_format,
   const int64_t float_format
 ) {
-  if (length_kind < 0 || length_kind > static_cast<int64_t>(LengthKind::U64)) {
+  if (is_valid_length_kind(length_kind) == false) {
     this->set_error(Error::UnknownLengthKind);
     return false;
   }
 
-  if (int_format < 0 || int_format > static_cast<int64_t>(IntFormat::INT_U64)) {
+  if (int_format < 0 || int_format > static_cast<int64_t>(IntFormat::FORMAT_U64)) {
     this->set_error(Error::UnknownIntFormat);
     return false;
   }
 
-  if (float_format < 0 ||
-      float_format > static_cast<int64_t>(FloatFormat::FLOAT_F64)) {
+  if (float_format < static_cast<int64_t>(FloatFormat::FORMAT_F32_INF_NAN) ||
+      float_format > static_cast<int64_t>(FloatFormat::FORMAT_F64)) {
     this->set_error(Error::UnknownFloatFormat);
     return false;
   }
@@ -101,7 +113,7 @@ void BinaryWriter::write_string_utf8_bound(
   const godot::String& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_string_utf8(value, static_cast<LengthKind>(length_kind));
@@ -112,7 +124,7 @@ void BinaryWriter::write_int_bound(
   const bool truncate,
   const int64_t int_format
 ) {
-  if (this->validate_formats(0, int_format, 0) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_int(value, truncate, static_cast<IntFormat>(int_format));
@@ -122,7 +134,7 @@ void BinaryWriter::write_float_bound(
   const double value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_float(value, static_cast<FloatFormat>(float_format));
@@ -132,7 +144,7 @@ void BinaryWriter::write_vector2_bound(
   const godot::Vector2& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_vector2(value, static_cast<FloatFormat>(float_format));
@@ -142,7 +154,7 @@ void BinaryWriter::write_vector3_bound(
   const godot::Vector3& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_vector3(value, static_cast<FloatFormat>(float_format));
@@ -152,7 +164,7 @@ void BinaryWriter::write_vector4_bound(
   const godot::Vector4& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_vector4(value, static_cast<FloatFormat>(float_format));
@@ -162,7 +174,7 @@ void BinaryWriter::write_rect2_bound(
   const godot::Rect2& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_rect2(value, static_cast<FloatFormat>(float_format));
@@ -172,7 +184,7 @@ void BinaryWriter::write_basis_bound(
   const godot::Basis& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_basis(value, static_cast<FloatFormat>(float_format));
@@ -182,7 +194,7 @@ void BinaryWriter::write_transform2d_bound(
   const godot::Transform2D& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_transform2d(value, static_cast<FloatFormat>(float_format));
@@ -192,7 +204,7 @@ void BinaryWriter::write_transform3d_bound(
   const godot::Transform3D& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_transform3d(value, static_cast<FloatFormat>(float_format));
@@ -202,7 +214,7 @@ void BinaryWriter::write_plane_bound(
   const godot::Plane& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_plane(value, static_cast<FloatFormat>(float_format));
@@ -212,7 +224,7 @@ void BinaryWriter::write_quaternion_bound(
   const godot::Quaternion& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_quaternion(value, static_cast<FloatFormat>(float_format));
@@ -222,7 +234,7 @@ void BinaryWriter::write_aabb_bound(
   const godot::AABB& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_aabb(value, static_cast<FloatFormat>(float_format));
@@ -232,7 +244,7 @@ void BinaryWriter::write_projection_bound(
   const godot::Projection& value,
   const int64_t float_format
 ) {
-  if (this->validate_formats(0, 0, float_format) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_projection(value, static_cast<FloatFormat>(float_format));
@@ -243,7 +255,7 @@ void BinaryWriter::write_vector2i_bound(
   const bool truncate,
   const int64_t int_format
 ) {
-  if (this->validate_formats(0, int_format, 0) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_vector2i(value, truncate, static_cast<IntFormat>(int_format));
@@ -254,7 +266,7 @@ void BinaryWriter::write_vector3i_bound(
   const bool truncate,
   const int64_t int_format
 ) {
-  if (this->validate_formats(0, int_format, 0) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_vector3i(value, truncate, static_cast<IntFormat>(int_format));
@@ -265,7 +277,7 @@ void BinaryWriter::write_vector4i_bound(
   const bool truncate,
   const int64_t int_format
 ) {
-  if (this->validate_formats(0, int_format, 0) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_vector4i(value, truncate, static_cast<IntFormat>(int_format));
@@ -276,7 +288,7 @@ void BinaryWriter::write_rect2i_bound(
   const bool truncate,
   const int64_t int_format
 ) {
-  if (this->validate_formats(0, int_format, 0) == false)
+  if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_rect2i(value, truncate, static_cast<IntFormat>(int_format));
@@ -307,7 +319,7 @@ void BinaryWriter::write_packed_byte_array_bound(
   const godot::PackedByteArray& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_byte_array(
@@ -319,7 +331,7 @@ void BinaryWriter::write_packed_int32_array_bound(
   const godot::PackedInt32Array& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_int32_array(
@@ -331,7 +343,7 @@ void BinaryWriter::write_packed_int64_array_bound(
   const godot::PackedInt64Array& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_int64_array(
@@ -343,7 +355,7 @@ void BinaryWriter::write_packed_float32_array_bound(
   const godot::PackedFloat32Array& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_float32_array(
@@ -355,7 +367,7 @@ void BinaryWriter::write_packed_float64_array_bound(
   const godot::PackedFloat64Array& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_float64_array(
@@ -367,7 +379,7 @@ void BinaryWriter::write_packed_string_utf8_array_bound(
   const godot::PackedStringArray& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_string_utf8_array(
@@ -380,7 +392,7 @@ void BinaryWriter::write_packed_vector2_array_bound(
   const int64_t length_kind,
   const int64_t float_format
 ) {
-  if (this->validate_formats(length_kind, 0, float_format) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_packed_vector2_array(
@@ -395,7 +407,7 @@ void BinaryWriter::write_packed_vector3_array_bound(
   const int64_t length_kind,
   const int64_t float_format
 ) {
-  if (this->validate_formats(length_kind, 0, float_format) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_packed_vector3_array(
@@ -410,7 +422,7 @@ void BinaryWriter::write_packed_vector4_array_bound(
   const int64_t length_kind,
   const int64_t float_format
 ) {
-  if (this->validate_formats(length_kind, 0, float_format) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
   this->write_packed_vector4_array(
@@ -424,7 +436,7 @@ void BinaryWriter::write_packed_color_array_bound(
   const godot::PackedColorArray& value,
   const int64_t length_kind
 ) {
-  if (this->validate_formats(length_kind, 0, 0) == false)
+  if (this->validate_formats(length_kind, static_cast<int64_t>(DEFAULT_INT_FORMAT), static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
   this->write_packed_color_array(

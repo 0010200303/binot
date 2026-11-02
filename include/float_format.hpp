@@ -7,18 +7,18 @@
 
 namespace binot {
   enum class FloatFormat : unsigned char {
-    FLOAT_F32_INF_NAN =  8,
-    FLOAT_F32_INF     =  9,
-    FLOAT_F32         = 10,
-    FLOAT_F64_INF_NAN = 11,
-    FLOAT_F64_INF     = 12,
-    FLOAT_F64         = 13,
+    FORMAT_F32_INF_NAN =  8,
+    FORMAT_F32_INF     =  9,
+    FORMAT_F32         = 10,
+    FORMAT_F64_INF_NAN = 11,
+    FORMAT_F64_INF     = 12,
+    FORMAT_F64         = 13,
   };
 
   constexpr FloatFormat DEFAULT_FLOAT_FORMAT =
     std::is_same_v<godot::real_t, float>
-      ? FloatFormat::FLOAT_F32
-      : FloatFormat::FLOAT_F64;
+      ? FloatFormat::FORMAT_F32
+      : FloatFormat::FORMAT_F64;
 }
 
 #endif // BINOT_FLOAT_FORMAT_HPP

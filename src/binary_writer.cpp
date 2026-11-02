@@ -203,22 +203,22 @@ void BinaryWriter::ensure_buffer_capacity(const size_t required) {
 }
 
 void BinaryWriter::write_length_prefix(const size_t byte_length, const LengthKind length_kind) {
-  if (length_kind == LengthKind::U64) {
+  if (length_kind == LengthKind::LENGTH_U64) {
     this->write_u64(static_cast<uint64_t>(byte_length));
   }
   else {
     const int64_t length = static_cast<int64_t>(byte_length);
     switch (length_kind) {
-      case LengthKind::U8:
+      case LengthKind::LENGTH_U8:
         this->write_u8(length);
         break;
-      case LengthKind::U16:
+      case LengthKind::LENGTH_U16:
         this->write_u16(length);
         break;
-      case LengthKind::U32:
+      case LengthKind::LENGTH_U32:
         this->write_u32(length);
         break;
-      case LengthKind::U64:
+      case LengthKind::LENGTH_U64:
         // handled above
         break;
       default:
@@ -235,7 +235,7 @@ void BinaryWriter::write_f32_inf_nan(const double value) {
 void BinaryWriter::write_f32_inf(const double value) {
   const float f = static_cast<float>(value);
   if (std::isnan(f) == true) {
-    this->set_error(Error::F32NaN);
+    this->set_error(Error::F32IsNaN);
     return;
   }
   this->raw(f);
@@ -244,11 +244,11 @@ void BinaryWriter::write_f32_inf(const double value) {
 void BinaryWriter::write_f32(const double value) {
   const float f = static_cast<float>(value);
   if (std::isnan(f) == true) {
-    this->set_error(Error::F32NaN);
+    this->set_error(Error::F32IsNaN);
     return;
   }
   if (std::isinf(f) == true) {
-    this->set_error(Error::F32Inf);
+    this->set_error(Error::F32IsInf);
     return;
   }
   this->raw(f);
@@ -260,7 +260,7 @@ void BinaryWriter::write_f64_inf_nan(const double value) {
 
 void BinaryWriter::write_f64_inf(const double value) {
   if (std::isnan(value) == true) {
-    this->set_error(Error::F64NaN);
+    this->set_error(Error::F64IsNaN);
     return;
   }
   this->raw(value);
@@ -268,11 +268,11 @@ void BinaryWriter::write_f64_inf(const double value) {
 
 void BinaryWriter::write_f64(const double value) {
   if (std::isnan(value) == true) {
-    this->set_error(Error::F64NaN);
+    this->set_error(Error::F64IsNaN);
     return;
   }
   if (std::isinf(value) == true) {
-    this->set_error(Error::F64Inf);
+    this->set_error(Error::F64IsInf);
     return;
   }
   this->raw(value);
@@ -303,28 +303,28 @@ void BinaryWriter::write_int(
   const IntFormat int_format
 ) {
   switch (int_format) {
-    case IntFormat::INT_I8:
+    case IntFormat::FORMAT_I8:
       this->write_i8(value, truncate);
       break;
-    case IntFormat::INT_U8:
+    case IntFormat::FORMAT_U8:
       this->write_u8(value, truncate);
       break;
-    case IntFormat::INT_I16:
+    case IntFormat::FORMAT_I16:
       this->write_i16(value, truncate);
       break;
-    case IntFormat::INT_U16:
+    case IntFormat::FORMAT_U16:
       this->write_u16(value, truncate);
       break;
-    case IntFormat::INT_I32:
+    case IntFormat::FORMAT_I32:
       this->write_i32(value, truncate);
       break;
-    case IntFormat::INT_U32:
+    case IntFormat::FORMAT_U32:
       this->write_u32(value, truncate);
       break;
-    case IntFormat::INT_I64:
+    case IntFormat::FORMAT_I64:
       this->write_i64(value, truncate);
       break;
-    case IntFormat::INT_U64:
+    case IntFormat::FORMAT_U64:
       this->write_u64(static_cast<uint64_t>(value), truncate);
       break;
     default:
@@ -338,22 +338,22 @@ void BinaryWriter::write_float(
   const FloatFormat float_format
 ) {
   switch (float_format) {
-    case FloatFormat::FLOAT_F32_INF_NAN:
+    case FloatFormat::FORMAT_F32_INF_NAN:
       this->write_f32_inf_nan(value);
       break;
-    case FloatFormat::FLOAT_F32_INF:
+    case FloatFormat::FORMAT_F32_INF:
       this->write_f32_inf(value);
       break;
-    case FloatFormat::FLOAT_F32:
+    case FloatFormat::FORMAT_F32:
       this->write_f32(value);
       break;
-    case FloatFormat::FLOAT_F64_INF_NAN:
+    case FloatFormat::FORMAT_F64_INF_NAN:
       this->write_f64_inf_nan(value);
       break;
-    case FloatFormat::FLOAT_F64_INF:
+    case FloatFormat::FORMAT_F64_INF:
       this->write_f64_inf(value);
       break;
-    case FloatFormat::FLOAT_F64:
+    case FloatFormat::FORMAT_F64:
       this->write_f64(value);
       break;
     default:
@@ -910,16 +910,16 @@ void BinaryWriter::_bind_methods() {
     _class, "Error", "OUT_OF_RANGE", static_cast<int64_t>(Error::OutOfRange)
   );
   ClassDB::bind_integer_constant(
-    _class, "Error", "F32_NAN", static_cast<int64_t>(Error::F32NaN)
+    _class, "Error", "F32_NAN", static_cast<int64_t>(Error::F32IsNaN)
   );
   ClassDB::bind_integer_constant(
-    _class, "Error", "F32_INF", static_cast<int64_t>(Error::F32Inf)
+    _class, "Error", "F32_INF", static_cast<int64_t>(Error::F32IsInf)
   );
   ClassDB::bind_integer_constant(
-    _class, "Error", "F64_NAN", static_cast<int64_t>(Error::F64NaN)
+    _class, "Error", "F64_NAN", static_cast<int64_t>(Error::F64IsNaN)
   );
   ClassDB::bind_integer_constant(
-    _class, "Error", "F64_INF", static_cast<int64_t>(Error::F64Inf)
+    _class, "Error", "F64_INF", static_cast<int64_t>(Error::F64IsInf)
   );
   ClassDB::bind_integer_constant(
     _class, "Error", "UNKNOWN_LENGTH_KIND",
@@ -1041,7 +1041,7 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("write_string_utf8", "value", "length_kind"),
     &BinaryWriter::write_string_utf8_bound,
-    static_cast<int64_t>(LengthKind::U32)
+    static_cast<int64_t>(LengthKind::LENGTH_U32)
   );
   ClassDB::bind_method(
     D_METHOD("write_string_utf8_null", "value"),
@@ -1157,64 +1157,64 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("write_packed_byte_array", "value", "length_kind"),
     &BinaryWriter::write_packed_byte_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_int32_array", "value", "length_kind"),
     &BinaryWriter::write_packed_int32_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_int64_array", "value", "length_kind"),
     &BinaryWriter::write_packed_int64_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_float32_array", "value", "length_kind"),
     &BinaryWriter::write_packed_float32_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_float64_array", "value", "length_kind"),
     &BinaryWriter::write_packed_float64_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_string_utf8_array", "value", "length_kind"),
     &BinaryWriter::write_packed_string_utf8_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector2_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector2_array_bound,
-    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(LengthKind::LENGTH_U64),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector3_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector3_array_bound,
-    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(LengthKind::LENGTH_U64),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector4_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector4_array_bound,
-    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(LengthKind::LENGTH_U64),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_color_array", "value", "length_kind"),
     &BinaryWriter::write_packed_color_array_bound,
-    static_cast<int64_t>(LengthKind::U64)
+    static_cast<int64_t>(LengthKind::LENGTH_U64)
   );
 
   ClassDB::bind_method(
@@ -1228,7 +1228,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_bound,
-    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(LengthKind::LENGTH_U64),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
@@ -1241,7 +1241,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_untagged_bound,
-    static_cast<int64_t>(LengthKind::U64),
+    static_cast<int64_t>(LengthKind::LENGTH_U64),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
@@ -1254,7 +1254,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_array_bound,
-    static_cast<int64_t>(LengthKind::U32),
+    static_cast<int64_t>(LengthKind::LENGTH_U32),
     false,
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),

@@ -57,7 +57,7 @@ namespace binot {
     GDCLASS(BinaryWriter, RefCounted)
 
   public:
-    static constexpr uint8_t TYPED_MASK             = 128; // 0b1000_0000
+    static constexpr uint8_t TYPED_MASK       = 128; // 0b1000_0000
     static constexpr uint8_t HOMOGENEOUS_MASK =  64; // 0b0100_0000
 
     enum Error : unsigned char {
@@ -69,10 +69,10 @@ namespace binot {
       OutOfRangeI32          =  5,
       OutOfRangeU32          =  6,
       OutOfRange             =  7,
-      F32NaN                 =  8,
-      F32Inf                 =  9,
-      F64NaN                 = 10,
-      F64Inf                 = 11,
+      F32IsNaN               =  8,
+      F32IsInf               =  9,
+      F64IsNaN               = 10,
+      F64IsInf               = 11,
       UnknownLengthKind      = 12,
       UnknownIntFormat       = 13,
       UnknownFloatFormat     = 14,

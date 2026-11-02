@@ -113,7 +113,7 @@ func test_integer_truncate_and_int_format_options() -> void:
 	truncating.add_field("v", K_U8, {"truncate": true})
 	assert_bytes_eq(
 		_schema_value(truncating, 300),
-		_direct(func(w): w.write_int(300, true, BinaryWriter.INT_U8))
+		_direct(func(w): w.write_int(300, true, BinaryWriter.LENGTH_U8))
 	)
 	var checked := ObjectSchema.new()
 	checked.add_field("v", K_U8)
@@ -126,10 +126,10 @@ func test_integer_truncate_and_int_format_options() -> void:
 	assert_bytes_eq(bytes, [])
 
 	var overridden := ObjectSchema.new()
-	overridden.add_field("v", K_U32, {"int_format": BinaryWriter.INT_U8})
+	overridden.add_field("v", K_U32, {"int_format": BinaryWriter.LENGTH_U8})
 	assert_bytes_eq(
 		_schema_value(overridden, 9),
-		_direct(func(w): w.write_int(9, false, BinaryWriter.INT_U8))
+		_direct(func(w): w.write_int(9, false, BinaryWriter.LENGTH_U8))
 	)
 
 func test_float_kinds_and_float_format_options() -> void:
@@ -137,27 +137,27 @@ func test_float_kinds_and_float_format_options() -> void:
 	f32_schema.add_field("v", K_F32)
 	assert_bytes_eq(
 		_schema_value(f32_schema, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FLOAT_F32))
+		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F32))
 	)
 	var f64_schema := ObjectSchema.new()
 	f64_schema.add_field("v", K_F64)
 	assert_bytes_eq(
 		_schema_value(f64_schema, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FLOAT_F64))
+		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
 	)
 	var override := ObjectSchema.new()
-	override.add_field("v", K_F32, {"float_format": BinaryWriter.FLOAT_F64})
+	override.add_field("v", K_F32, {"float_format": BinaryWriter.FORMAT_F64})
 	assert_bytes_eq(
 		_schema_value(override, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FLOAT_F64))
+		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
 	)
 
 func test_string_kind_and_length_options() -> void:
 	var cases := [
-		[BinaryWriter.U8, func(w): w.write_string_utf8("hé", BinaryWriter.U8)],
-		[BinaryWriter.U16, func(w): w.write_string_utf8("hé", BinaryWriter.U16)],
-		[BinaryWriter.U32, func(w): w.write_string_utf8("hé", BinaryWriter.U32)],
-		[BinaryWriter.U64, func(w): w.write_string_utf8("hé", BinaryWriter.U64)],
+		[BinaryWriter.LENGTH_U8, func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U8)],
+		[BinaryWriter.LENGTH_U16, func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U16)],
+		[BinaryWriter.LENGTH_U32, func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U32)],
+		[BinaryWriter.LENGTH_U64, func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U64)],
 	]
 	for case in cases:
 		var schema := ObjectSchema.new()
@@ -167,7 +167,7 @@ func test_string_kind_and_length_options() -> void:
 	default_schema.add_field("v", K_STRING)
 	assert_bytes_eq(
 		_schema_value(default_schema, "hé"),
-		_direct(func(w): w.write_string_utf8("hé", BinaryWriter.U64))
+		_direct(func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U64))
 	)
 
 func test_geometry_and_color_kind_mapping() -> void:
@@ -220,30 +220,30 @@ func test_packed_kind_mapping() -> void:
 
 func test_packed_length_kind_option() -> void:
 	var schema := ObjectSchema.new()
-	schema.add_field("v", K_PACKED_BYTE, {"length_kind": BinaryWriter.U8})
+	schema.add_field("v", K_PACKED_BYTE, {"length_kind": BinaryWriter.LENGTH_U8})
 	assert_bytes_eq(
 		_schema_value(schema, PackedByteArray([1, 2])),
-		_direct(func(w): w.write_packed_byte_array(PackedByteArray([1, 2]), BinaryWriter.U8))
+		_direct(func(w): w.write_packed_byte_array(PackedByteArray([1, 2]), BinaryWriter.LENGTH_U8))
 	)
 
 func test_variant_and_array_kinds_with_options() -> void:
 	var variant_schema := ObjectSchema.new()
 	variant_schema.add_field("v", K_VARIANT, {
-		"length_kind": BinaryWriter.U8,
+		"length_kind": BinaryWriter.LENGTH_U8,
 		"allow_homogeneous": false,
 	})
 	assert_bytes_eq(
 		_schema_value(variant_schema, [1, 2]),
-		_direct(func(w): w.write_variant([1, 2], BinaryWriter.U8, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
+		_direct(func(w): w.write_variant([1, 2], BinaryWriter.LENGTH_U8, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
 	)
 	var array_schema := ObjectSchema.new()
 	array_schema.add_field("v", K_ARRAY, {
-		"length_kind": BinaryWriter.U16,
+		"length_kind": BinaryWriter.LENGTH_U16,
 		"allow_homogeneous": false,
 	})
 	assert_bytes_eq(
 		_schema_value(array_schema, [1, 2]),
-		_direct(func(w): w.write_array([1, 2], BinaryWriter.U16, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
+		_direct(func(w): w.write_array([1, 2], BinaryWriter.LENGTH_U16, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
 	)
 
 func test_write_object_uses_property_names() -> void:
@@ -255,7 +255,7 @@ func test_write_object_uses_property_names() -> void:
 	schema.add_field("s", K_STRING)
 	assert_bytes_eq(
 		_schema_object_bytes(schema, object),
-		_direct(func(w): w.write_i32(7); w.write_string_utf8("hero", BinaryWriter.U64))
+		_direct(func(w): w.write_i32(7); w.write_string_utf8("hero", BinaryWriter.LENGTH_U64))
 	)
 
 func test_write_many_writes_each_object_in_order() -> void:
@@ -331,8 +331,8 @@ func test_big_endian_writer() -> void:
 	object.s = "ab"
 	var schema := ObjectSchema.new()
 	schema.add_field("a", K_U16)
-	schema.add_field("s", K_STRING, {"length_kind": BinaryWriter.U16})
+	schema.add_field("s", K_STRING, {"length_kind": BinaryWriter.LENGTH_U16})
 	assert_bytes_eq(
 		_schema_object_bytes(schema, object, BinaryWriter.BIG),
-		_direct(func(w): w.write_u16(0x1234); w.write_string_utf8("ab", BinaryWriter.U16), BinaryWriter.BIG)
+		_direct(func(w): w.write_u16(0x1234); w.write_string_utf8("ab", BinaryWriter.LENGTH_U16), BinaryWriter.BIG)
 	)

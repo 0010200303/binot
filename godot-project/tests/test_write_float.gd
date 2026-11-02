@@ -22,16 +22,16 @@ func _negative_zero() -> float:
 
 func _f32_formats() -> Array:
 	return [
-		BinaryWriter.FLOAT_F32_INF_NAN,
-		BinaryWriter.FLOAT_F32_INF,
-		BinaryWriter.FLOAT_F32,
+		BinaryWriter.FORMAT_F32_INF_NAN,
+		BinaryWriter.FORMAT_F32_INF,
+		BinaryWriter.FORMAT_F32,
 	]
 
 func _f64_formats() -> Array:
 	return [
-		BinaryWriter.FLOAT_F64_INF_NAN,
-		BinaryWriter.FLOAT_F64_INF,
-		BinaryWriter.FLOAT_F64,
+		BinaryWriter.FORMAT_F64_INF_NAN,
+		BinaryWriter.FORMAT_F64_INF,
+		BinaryWriter.FORMAT_F64,
 	]
 
 func _f64_bytes(value: float) -> Array:
@@ -119,7 +119,7 @@ func test_default_format_follows_engine_precision() -> void:
 	var writer = memory_writer(1024)
 	writer.write_float(1.5) # omitted float_format -> DEFAULT_FLOAT_FORMAT
 	assert_eq(writer.get_total_bytes(), default_float_width())
-	writer.write_float(1.5, BinaryWriter.FLOAT_F64)
+	writer.write_float(1.5, BinaryWriter.FORMAT_F64)
 	assert_eq(writer.get_total_bytes(), default_float_width() + 8)
 	assert_no_error(writer)
 	assert_bytes_eq(finalize(writer), _default_float(1.5) + _f64_bytes(1.5))
@@ -139,10 +139,10 @@ func test_omitted_format_matches_explicit_default() -> void:
 func test_default_float_format_matches_build() -> void:
 	# this build uses f32 as godot real_t, so the default format is f32
 	assert_true(default_float_is_f32())
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F32)
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F32)
 	assert_eq(default_float_width(), 4)
 	assert_eq(default_float_nan_error(), BinaryWriter.F32_NAN)
-	assert_eq(default_float_inf_error(), BinaryWriter.F32_INF)
+	assert_eq(default_float_inf_error(), BinaryWriter.FORMAT_F32_INF)
 
 func test_omitted_format_rejects_nan_and_infinity() -> void:
 	var nan_writer = memory_writer(64)
@@ -168,9 +168,9 @@ func test_omitted_format_rejects_nan_and_infinity() -> void:
 # special values
 func test_f32_inf_nan_accepts_special_values() -> void:
 	var writer = memory_writer(64)
-	writer.write_float(NAN, BinaryWriter.FLOAT_F32_INF_NAN)
-	writer.write_float(INF, BinaryWriter.FLOAT_F32_INF_NAN)
-	writer.write_float(-INF, BinaryWriter.FLOAT_F32_INF_NAN)
+	writer.write_float(NAN, BinaryWriter.FORMAT_F32_INF_NAN)
+	writer.write_float(INF, BinaryWriter.FORMAT_F32_INF_NAN)
+	writer.write_float(-INF, BinaryWriter.FORMAT_F32_INF_NAN)
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), 12)
 	var expected := _concat([
@@ -182,8 +182,8 @@ func test_f32_inf_nan_accepts_special_values() -> void:
 
 func test_f32_inf_accepts_infinity_rejects_nan() -> void:
 	var writer = memory_writer(64)
-	writer.write_float(INF, BinaryWriter.FLOAT_F32_INF)
-	writer.write_float(-INF, BinaryWriter.FLOAT_F32_INF)
+	writer.write_float(INF, BinaryWriter.FORMAT_F32_INF)
+	writer.write_float(-INF, BinaryWriter.FORMAT_F32_INF)
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), 8)
 	assert_bytes_eq(finalize(writer), [
@@ -192,35 +192,35 @@ func test_f32_inf_accepts_infinity_rejects_nan() -> void:
 	])
 
 	var rejected = memory_writer(64)
-	rejected.write_float(NAN, BinaryWriter.FLOAT_F32_INF)
+	rejected.write_float(NAN, BinaryWriter.FORMAT_F32_INF)
 	assert_error(rejected, BinaryWriter.F32_NAN)
 	assert_eq(rejected.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(rejected), [])
 
 func test_f32_rejects_nan_and_infinity() -> void:
 	var nan_writer = memory_writer(64)
-	nan_writer.write_float(NAN, BinaryWriter.FLOAT_F32)
+	nan_writer.write_float(NAN, BinaryWriter.FORMAT_F32)
 	assert_error(nan_writer, BinaryWriter.F32_NAN)
 	assert_eq(nan_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(nan_writer), [])
 
 	var inf_writer = memory_writer(64)
-	inf_writer.write_float(INF, BinaryWriter.FLOAT_F32)
-	assert_error(inf_writer, BinaryWriter.F32_INF)
+	inf_writer.write_float(INF, BinaryWriter.FORMAT_F32)
+	assert_error(inf_writer, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(inf_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(inf_writer), [])
 
 	var negative_inf_writer = memory_writer(64)
-	negative_inf_writer.write_float(-INF, BinaryWriter.FLOAT_F32)
-	assert_error(negative_inf_writer, BinaryWriter.F32_INF)
+	negative_inf_writer.write_float(-INF, BinaryWriter.FORMAT_F32)
+	assert_error(negative_inf_writer, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(negative_inf_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(negative_inf_writer), [])
 
 func test_f64_inf_nan_accepts_special_values() -> void:
 	var writer = memory_writer(64)
-	writer.write_float(NAN, BinaryWriter.FLOAT_F64_INF_NAN)
-	writer.write_float(INF, BinaryWriter.FLOAT_F64_INF_NAN)
-	writer.write_float(-INF, BinaryWriter.FLOAT_F64_INF_NAN)
+	writer.write_float(NAN, BinaryWriter.FORMAT_F64_INF_NAN)
+	writer.write_float(INF, BinaryWriter.FORMAT_F64_INF_NAN)
+	writer.write_float(-INF, BinaryWriter.FORMAT_F64_INF_NAN)
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), 24)
 	var expected := _concat([
@@ -232,8 +232,8 @@ func test_f64_inf_nan_accepts_special_values() -> void:
 
 func test_f64_inf_accepts_infinity_rejects_nan() -> void:
 	var writer = memory_writer(64)
-	writer.write_float(INF, BinaryWriter.FLOAT_F64_INF)
-	writer.write_float(-INF, BinaryWriter.FLOAT_F64_INF)
+	writer.write_float(INF, BinaryWriter.FORMAT_F64_INF)
+	writer.write_float(-INF, BinaryWriter.FORMAT_F64_INF)
 	assert_no_error(writer)
 	assert_eq(writer.get_total_bytes(), 16)
 	assert_bytes_eq(finalize(writer), [
@@ -242,26 +242,26 @@ func test_f64_inf_accepts_infinity_rejects_nan() -> void:
 	])
 
 	var rejected = memory_writer(64)
-	rejected.write_float(NAN, BinaryWriter.FLOAT_F64_INF)
+	rejected.write_float(NAN, BinaryWriter.FORMAT_F64_INF)
 	assert_error(rejected, BinaryWriter.F64_NAN)
 	assert_eq(rejected.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(rejected), [])
 
 func test_f64_rejects_nan_and_infinity() -> void:
 	var nan_writer = memory_writer(64)
-	nan_writer.write_float(NAN, BinaryWriter.FLOAT_F64)
+	nan_writer.write_float(NAN, BinaryWriter.FORMAT_F64)
 	assert_error(nan_writer, BinaryWriter.F64_NAN)
 	assert_eq(nan_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(nan_writer), [])
 
 	var inf_writer = memory_writer(64)
-	inf_writer.write_float(INF, BinaryWriter.FLOAT_F64)
+	inf_writer.write_float(INF, BinaryWriter.FORMAT_F64)
 	assert_error(inf_writer, BinaryWriter.F64_INF)
 	assert_eq(inf_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(inf_writer), [])
 
 	var negative_inf_writer = memory_writer(64)
-	negative_inf_writer.write_float(-INF, BinaryWriter.FLOAT_F64)
+	negative_inf_writer.write_float(-INF, BinaryWriter.FORMAT_F64)
 	assert_error(negative_inf_writer, BinaryWriter.F64_INF)
 	assert_eq(negative_inf_writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(negative_inf_writer), [])
@@ -269,24 +269,24 @@ func test_f64_rejects_nan_and_infinity() -> void:
 func test_oversized_double_across_f32_formats() -> void:
 	# 1e39 overflows f32 -> +inf, so only the inf and inf_nan variants accept it
 	var plain = memory_writer(64)
-	plain.write_float(1.0e39, BinaryWriter.FLOAT_F32)
-	assert_error(plain, BinaryWriter.F32_INF)
+	plain.write_float(1.0e39, BinaryWriter.FORMAT_F32)
+	assert_error(plain, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(plain.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(plain), [])
 
 	var negative_plain = memory_writer(64)
-	negative_plain.write_float(-1.0e39, BinaryWriter.FLOAT_F32)
-	assert_error(negative_plain, BinaryWriter.F32_INF)
+	negative_plain.write_float(-1.0e39, BinaryWriter.FORMAT_F32)
+	assert_error(negative_plain, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(negative_plain.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(negative_plain), [])
 
 	var inf_ok = memory_writer(64)
-	inf_ok.write_float(1.0e39, BinaryWriter.FLOAT_F32_INF)
+	inf_ok.write_float(1.0e39, BinaryWriter.FORMAT_F32_INF)
 	assert_no_error(inf_ok)
 	assert_bytes_eq(finalize(inf_ok), [0x00, 0x00, 0x80, 0x7f]) # +inf
 
 	var inf_nan_ok = memory_writer(64)
-	inf_nan_ok.write_float(1.0e39, BinaryWriter.FLOAT_F32_INF_NAN)
+	inf_nan_ok.write_float(1.0e39, BinaryWriter.FORMAT_F32_INF_NAN)
 	assert_no_error(inf_nan_ok)
 	assert_bytes_eq(finalize(inf_nan_ok), [0x00, 0x00, 0x80, 0x7f]) # +inf
 
@@ -359,7 +359,7 @@ func test_f64_formats_native_endian() -> void:
 
 # invalid formats
 func test_invalid_float_formats_rejected() -> void:
-	for float_format in [6, 9, 255, -1]:
+	for float_format in [6, 14, 255, -1]:
 		var writer = memory_writer(1024)
 		writer.write_float(1.5, float_format)
 		assert_error(writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
@@ -389,11 +389,11 @@ func test_write_float_byte_accounting() -> void:
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_total_bytes(), default_width)
 
-	writer.write_float(-1.5, BinaryWriter.FLOAT_F32) # 4 bytes
+	writer.write_float(-1.5, BinaryWriter.FORMAT_F32) # 4 bytes
 	assert_eq(writer.get_bytes_pending(), default_width + 4)
 	assert_eq(writer.get_total_bytes(), default_width + 4)
 
-	writer.write_float(2.0, BinaryWriter.FLOAT_F32_INF_NAN) # 4 bytes
+	writer.write_float(2.0, BinaryWriter.FORMAT_F32_INF_NAN) # 4 bytes
 	assert_eq(writer.get_bytes_pending(), default_width + 8)
 	assert_eq(writer.get_total_bytes(), default_width + 8)
 
@@ -411,7 +411,7 @@ func test_small_buffer_flushes_before_default_float() -> void:
 	# so the pending bytes flush first
 	var default_width := default_float_width()
 	var writer = memory_writer(4 + default_width - 1)
-	writer.write_float(1.5, BinaryWriter.FLOAT_F32)
+	writer.write_float(1.5, BinaryWriter.FORMAT_F32)
 	writer.write_float(1.5)
 	assert_no_error(writer)
 	assert_eq(writer.get_bytes_written(), 4)
@@ -424,7 +424,7 @@ func test_small_buffer_flushes_before_default_float() -> void:
 
 func test_direct_sink_write_with_zero_buffer() -> void:
 	var writer = BinaryWriter.create_to_memory() # buffer_size 0
-	writer.write_float(1.5, BinaryWriter.FLOAT_F32_INF_NAN)
+	writer.write_float(1.5, BinaryWriter.FORMAT_F32_INF_NAN)
 	assert_no_error(writer)
 	assert_eq(writer.get_buffer_size(), 0)
 	assert_eq(writer.get_bytes_written(), 4)
@@ -434,11 +434,11 @@ func test_direct_sink_write_with_zero_buffer() -> void:
 
 func test_write_float_error_is_sticky() -> void:
 	var writer = memory_writer(64)
-	writer.write_float(NAN, BinaryWriter.FLOAT_F32)
+	writer.write_float(NAN, BinaryWriter.FORMAT_F32)
 	assert_error(writer, BinaryWriter.F32_NAN)
 
 	# later failures and valid writes do not replace the first error
-	writer.write_float(INF, BinaryWriter.FLOAT_F32)
+	writer.write_float(INF, BinaryWriter.FORMAT_F32)
 	assert_error(writer, BinaryWriter.F32_NAN)
 	writer.write_float(1.5)
 	assert_error(writer, BinaryWriter.F32_NAN)

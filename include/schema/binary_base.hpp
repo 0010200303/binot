@@ -4,12 +4,15 @@
 #include <cstdint>
 #include <vector>
 
+#include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/string_name.hpp>
+#include <godot_cpp/core/property_info.hpp>
+#include <godot_cpp/templates/list.hpp>
 #include <godot_cpp/variant/variant.hpp>
 
 #include "schema/object_schema.hpp"
@@ -27,6 +30,18 @@ namespace binot {
 
     protected:
       static void _bind_methods();
+
+      bool _set(
+        const godot::StringName& name,
+        const godot::Variant& value
+      );
+      bool _get(
+        const godot::StringName& name,
+        godot::Variant& value
+      ) const;
+      void _get_property_list(
+        godot::List<godot::PropertyInfo>* properties
+      ) const;
 
     public:
       BinaryBase() = default;

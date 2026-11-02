@@ -34,10 +34,10 @@ func _le(value: int, width: int) -> Array:
 
 func _prefix(count: int, kind: int, big: bool = false) -> Array:
 	var widths := {
-		BinaryWriter.U8: 1,
-		BinaryWriter.U16: 2,
-		BinaryWriter.U32: 4,
-		BinaryWriter.U64: 8,
+		BinaryWriter.LENGTH_U8: 1,
+		BinaryWriter.LENGTH_U16: 2,
+		BinaryWriter.LENGTH_U32: 4,
+		BinaryWriter.LENGTH_U64: 8,
 	}
 	var out := _le(count, widths[kind])
 	if big:
@@ -86,8 +86,8 @@ func test_write_color_channel_error_matrix() -> void:
 		[Color(0.0, NAN, 0.0, 1.0), 4, BinaryWriter.F32_NAN],
 		[Color(0.0, 0.0, NAN, 1.0), 8, BinaryWriter.F32_NAN],
 		[Color(0.0, 0.0, 0.0, NAN), 12, BinaryWriter.F32_NAN],
-		[Color(INF, 0.0, 0.0, 1.0), 0, BinaryWriter.F32_INF],
-		[Color(0.0, -INF, 0.0, 1.0), 4, BinaryWriter.F32_INF],
+		[Color(INF, 0.0, 0.0, 1.0), 0, BinaryWriter.FORMAT_F32_INF],
+		[Color(0.0, -INF, 0.0, 1.0), 4, BinaryWriter.FORMAT_F32_INF],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
@@ -134,7 +134,7 @@ func test_write_color_interleaves_with_other_writes() -> void:
 	var writer = memory_writer(64)
 	writer.write_u8(0xAA)
 	writer.write_color(color)
-	writer.write_int(300, false, BinaryWriter.INT_U16)
+	writer.write_int(300, false, BinaryWriter.LENGTH_U16)
 	assert_no_error(writer)
 	var expected := _bytes([
 		[0xAA], _color_bytes(color), _le(300, 2),
@@ -176,8 +176,8 @@ func test_variant_color_float_format_is_ignored() -> void:
 	default_writer.write_variant(color)
 	var f64_writer = memory_writer(64)
 	f64_writer.write_variant(
-		color, BinaryWriter.U64, false, BinaryWriter.INT_I64,
-		BinaryWriter.FLOAT_F64
+		color, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64,
+		BinaryWriter.FORMAT_F64
 	)
 	assert_no_error(default_writer)
 	assert_no_error(f64_writer)
@@ -201,7 +201,7 @@ func test_color_in_homogeneous_array_matches_direct_payload() -> void:
 	var direct = memory_writer(64)
 	direct.write_color(color)
 	var writer = memory_writer(64)
-	writer.write_array([color], BinaryWriter.U8)
+	writer.write_array([color], BinaryWriter.LENGTH_U8)
 	assert_no_error(writer)
 	var data := finalize(writer)
 	assert_eq(data[0], 1)
@@ -228,7 +228,7 @@ func test_color_in_typed_array_matches_direct_payload() -> void:
 func test_color_in_mixed_array_carries_unknown_tag() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)
 	var writer = memory_writer(64)
-	writer.write_array([1, color], BinaryWriter.U8)
+	writer.write_array([1, color], BinaryWriter.LENGTH_U8)
 	assert_no_error(writer)
 	var expected := _bytes([
 		[2], [ARRAY_UNKNOWN_TYPE], [2], _le(1, 8), [TAG_COLOR],

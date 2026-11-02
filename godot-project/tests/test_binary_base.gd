@@ -99,20 +99,20 @@ func test_write_serializes_fields_in_order() -> void:
 	base.set_field("c", "xy")
 	assert_bytes_eq(
 		_base_bytes(base),
-		_direct(func(w): w.write_u8(7); w.write_i32(-9); w.write_string_utf8("xy", BinaryWriter.U64))
+		_direct(func(w): w.write_u8(7); w.write_i32(-9); w.write_string_utf8("xy", BinaryWriter.LENGTH_U64))
 	)
 
 func test_write_honours_field_options() -> void:
 	var base := BinaryBase.new()
 	base.add_field("small", K_U8, {"truncate": true})
-	base.add_field("as_u8", K_U32, {"int_format": BinaryWriter.INT_U8})
-	base.add_field("text", K_STRING, {"length_kind": BinaryWriter.U8})
+	base.add_field("as_u8", K_U32, {"int_format": BinaryWriter.LENGTH_U8})
+	base.add_field("text", K_STRING, {"length_kind": BinaryWriter.LENGTH_U8})
 	base.set_field("small", 300)
 	base.set_field("as_u8", 12)
 	base.set_field("text", "a")
 	assert_bytes_eq(
 		_base_bytes(base),
-		_direct(func(w): w.write_int(300, true, BinaryWriter.INT_U8); w.write_int(12, false, BinaryWriter.INT_U8); w.write_string_utf8("a", BinaryWriter.U8))
+		_direct(func(w): w.write_int(300, true, BinaryWriter.LENGTH_U8); w.write_int(12, false, BinaryWriter.LENGTH_U8); w.write_string_utf8("a", BinaryWriter.LENGTH_U8))
 	)
 
 func test_write_into_zero_and_tiny_buffers() -> void:
@@ -123,7 +123,7 @@ func test_write_into_zero_and_tiny_buffers() -> void:
 	base.set_field("b", "abc")
 	var expected := _direct(func(w):
 		w.write_u8(3)
-		w.write_string_utf8("abc", BinaryWriter.U64)
+		w.write_string_utf8("abc", BinaryWriter.LENGTH_U64)
 	)
 	assert_bytes_eq(_base_bytes(base, 0), expected)
 	assert_bytes_eq(_base_bytes(base, 1), expected)
@@ -137,7 +137,7 @@ func test_subclass_is_a_binary_base() -> void:
 	assert_eq(player.get_field_count(), 3)
 	assert_bytes_eq(
 		_base_bytes(player),
-		_direct(func(w): w.write_u64(12); w.write_vector3(Vector3(1, 2, 3)); w.write_string_utf8("hero", BinaryWriter.U64))
+		_direct(func(w): w.write_u64(12); w.write_vector3(Vector3(1, 2, 3)); w.write_string_utf8("hero", BinaryWriter.LENGTH_U64))
 	)
 
 func test_unknown_kind_reports_schema_error() -> void:
@@ -168,7 +168,7 @@ func test_writer_errors_are_sticky() -> void:
 func test_big_endian_base_write() -> void:
 	var base := BinaryBase.new()
 	base.add_field("a", K_U16)
-	base.add_field("s", K_STRING, {"length_kind": BinaryWriter.U16})
+	base.add_field("s", K_STRING, {"length_kind": BinaryWriter.LENGTH_U16})
 	base.set_field("a", 0x1234)
 	base.set_field("s", "ab")
 	var writer = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
@@ -177,7 +177,7 @@ func test_big_endian_base_write() -> void:
 	assert_no_error(writer)
 	var expected = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
 	expected.write_u16(0x1234)
-	expected.write_string_utf8("ab", BinaryWriter.U16)
+	expected.write_string_utf8("ab", BinaryWriter.LENGTH_U16)
 	assert_bytes_eq(bytes, finalize(expected))
 
 
@@ -214,3 +214,25 @@ func test_null_schema_is_rejected_for_binary_base() -> void:
 	writer.write(base, null)
 	assert_eq(writer.get_error(), BinaryWriter.SCHEMA_IS_NULL)
 	assert_bytes_eq(finalize(writer), [])
+
+
+
+func test_dot_property_access_routes_to_fields() -> void:
+	var base := BinaryBase.new()
+	base.add_field("id", K_U8)
+	base.add_field("name", K_STRING)
+	base.id = 7
+	base.name = "hero"
+	assert_eq(base.get_field("id"), 7)
+	assert_eq(base.get_field("name"), "hero")
+	base.set_field("id", 9)
+	assert_eq(base.id, 9)
+	assert_bytes_eq(
+		_base_bytes(base),
+		_direct(func(w): w.write_u8(9); w.write_string_utf8("hero", BinaryWriter.LENGTH_U64))
+	)
+	var names: Array[String] = []
+	for property in base.get_property_list():
+		if property.name == "id" or property.name == "name":
+			names.append(property.name)
+	assert_eq(names, ["id", "name"])

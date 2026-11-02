@@ -74,6 +74,10 @@ namespace binot {
         return static_cast<int64_t>(this->fields.size());
       }
 
+      FieldKind get_field_kind(const int64_t index) const {
+        return this->fields[static_cast<size_t>(index)].kind;
+      }
+
       void write_value(
         BinaryWriter& writer,
         const godot::Variant& value,

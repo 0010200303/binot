@@ -3,17 +3,17 @@
 
 namespace binot {
   enum class IntFormat : unsigned char {
-    INT_I8  = 0,
-    INT_U8  = 1,
-    INT_I16 = 2,
-    INT_U16 = 3,
-    INT_I32 = 4,
-    INT_U32 = 5,
-    INT_I64 = 6,
-    INT_U64 = 7,
+    FORMAT_I8  = 0,
+    FORMAT_U8  = 1,
+    FORMAT_I16 = 2,
+    FORMAT_U16 = 3,
+    FORMAT_I32 = 4,
+    FORMAT_U32 = 5,
+    FORMAT_I64 = 6,
+    FORMAT_U64 = 7,
   };
 
-  constexpr IntFormat DEFAULT_INT_FORMAT = IntFormat::INT_I64;
+  constexpr IntFormat DEFAULT_INT_FORMAT = IntFormat::FORMAT_I64;
 }
 
 #endif // BINOT_INT_FORMAT_HPP

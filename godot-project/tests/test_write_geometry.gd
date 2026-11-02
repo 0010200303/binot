@@ -25,7 +25,7 @@ func _f64(value: float) -> Array:
 	return Array(PackedFloat64Array([value]).to_byte_array())
 
 func _float_bytes(value: float, float_format: int) -> Array:
-	if float_format <= BinaryWriter.FLOAT_F32:
+	if float_format <= BinaryWriter.FORMAT_F32:
 		return _f32(value)
 	return _f64(value)
 
@@ -171,8 +171,8 @@ func _int_payload(method: String, width: int) -> Array:
 
 # defaults
 func test_default_formats_are_f32_and_i64() -> void:
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F32)
-	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.INT_I64)
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F32)
+	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.FORMAT_I64)
 	assert_true(default_float_is_f32())
 	assert_eq(default_float_width(), 4)
 
@@ -224,9 +224,9 @@ func test_int_methods_default_bytes() -> void:
 func test_float_methods_f64_explicit() -> void:
 	for method in FLOAT_METHODS:
 		var writer = memory_writer(256)
-		_write_float(writer, method, BinaryWriter.FLOAT_F64)
+		_write_float(writer, method, BinaryWriter.FORMAT_F64)
 		assert_no_error(writer, "method %s" % method)
-		var expected := _bytes([_float_payload(method, BinaryWriter.FLOAT_F64)])
+		var expected := _bytes([_float_payload(method, BinaryWriter.FORMAT_F64)])
 		assert_bytes_eq(finalize(writer), expected, "f64 bytes %s" % method)
 		assert_eq(
 			writer.get_total_bytes(),
@@ -243,17 +243,17 @@ func test_basis_constructor_columns_are_written_as_rows() -> void:
 	assert_eq(Vector3(basis.x.y, basis.y.y, basis.z.y), Vector3(4.5, 5.5, 6.5))
 	assert_eq(Vector3(basis.x.z, basis.y.z, basis.z.z), Vector3(7.5, 8.5, 9.5))
 	var writer = memory_writer(256)
-	writer.write_basis(basis, BinaryWriter.FLOAT_F64)
+	writer.write_basis(basis, BinaryWriter.FORMAT_F64)
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
-		_bytes([_float_payload("basis", BinaryWriter.FLOAT_F64)])
+		_bytes([_float_payload("basis", BinaryWriter.FORMAT_F64)])
 	)
 
 func test_int_methods_formats() -> void:
 	var signed_formats := {
-		BinaryWriter.INT_I8: 1, BinaryWriter.INT_I16: 2,
-		BinaryWriter.INT_I32: 4, BinaryWriter.INT_I64: 8,
+		BinaryWriter.FORMAT_I8: 1, BinaryWriter.FORMAT_I16: 2,
+		BinaryWriter.FORMAT_I32: 4, BinaryWriter.FORMAT_I64: 8,
 	}
 	for method in INT_METHODS:
 		for int_format in signed_formats:
@@ -265,8 +265,8 @@ func test_int_methods_formats() -> void:
 
 	var positive := [1, 2, 3, 4]
 	var unsigned_formats := {
-		BinaryWriter.INT_U8: 1, BinaryWriter.INT_U16: 2,
-		BinaryWriter.INT_U32: 4, BinaryWriter.INT_U64: 8,
+		BinaryWriter.LENGTH_U8: 1, BinaryWriter.LENGTH_U16: 2,
+		BinaryWriter.LENGTH_U32: 4, BinaryWriter.LENGTH_U64: 8,
 	}
 	for method in INT_METHODS:
 		for int_format in unsigned_formats:
@@ -291,7 +291,7 @@ func test_int_methods_formats() -> void:
 
 func test_int_methods_truncate() -> void:
 	var truncated := {
-		BinaryWriter.INT_I8: 1, BinaryWriter.INT_U8: 1,
+		BinaryWriter.FORMAT_I8: 1, BinaryWriter.LENGTH_U8: 1,
 	}
 	var values := [300, -129, 511, -300]
 	for method in INT_METHODS:
@@ -320,7 +320,7 @@ func test_int_methods_truncate() -> void:
 func test_float_methods_big_endian_f64() -> void:
 	for method in FLOAT_METHODS:
 		var writer = BinaryWriter.create_to_memory(256, BinaryWriter.BIG)
-		_write_float(writer, method, BinaryWriter.FLOAT_F64)
+		_write_float(writer, method, BinaryWriter.FORMAT_F64)
 		assert_no_error(writer, "method %s" % method)
 		var expected := PackedByteArray()
 		for value in _float_components(method):
@@ -353,10 +353,10 @@ func test_int_methods_big_endian() -> void:
 
 func test_native_endian_matches_little() -> void:
 	var cases := [
-		["vector3", BinaryWriter.FLOAT_F64],
-		["basis", BinaryWriter.FLOAT_F64],
+		["vector3", BinaryWriter.FORMAT_F64],
+		["basis", BinaryWriter.FORMAT_F64],
 		["transform3d", BinaryWriter.DEFAULT_FLOAT_FORMAT],
-		["projection", BinaryWriter.FLOAT_F64],
+		["projection", BinaryWriter.FORMAT_F64],
 	]
 	for case in cases:
 		var native = BinaryWriter.create_to_memory(256, BinaryWriter.NATIVE)
@@ -392,20 +392,20 @@ func test_float_component_errors_partial() -> void:
 	assert_bytes_eq(finalize(inf_vector), expected_inf)
 
 	var f64_vector = memory_writer(128)
-	f64_vector.write_vector4(Vector4(1.0, 2.0, NAN, 4.0), BinaryWriter.FLOAT_F64)
+	f64_vector.write_vector4(Vector4(1.0, 2.0, NAN, 4.0), BinaryWriter.FORMAT_F64)
 	assert_error(f64_vector, BinaryWriter.F64_NAN)
 	var expected_f64 := _bytes([_f64(1.0), _f64(2.0)])
 	assert_bytes_eq(finalize(f64_vector), expected_f64)
 
 	var plane_writer = memory_writer(128)
-	plane_writer.write_plane(Plane(Vector3(1.0, 2.0, NAN), 4.5), BinaryWriter.FLOAT_F32)
+	plane_writer.write_plane(Plane(Vector3(1.0, 2.0, NAN), 4.5), BinaryWriter.FORMAT_F32)
 	assert_error(plane_writer, BinaryWriter.F32_NAN)
 	assert_bytes_eq(finalize(plane_writer), _bytes([_f32(1.0), _f32(2.0)]))
 
 	var transform = memory_writer(128)
 	transform.write_transform2d(
 		Transform2D(Vector2(1.0, 2.0), Vector2(3.0, 4.0), Vector2(5.0, NAN)),
-		BinaryWriter.FLOAT_F32
+		BinaryWriter.FORMAT_F32
 	)
 	assert_error(transform, BinaryWriter.F32_NAN)
 	assert_bytes_eq(
@@ -421,7 +421,7 @@ func test_float_component_errors_partial() -> void:
 			Vector4(9.0, 10.0, 11.0, 12.0),
 			Vector4(13.0, 14.0, 15.0, NAN)
 		),
-		BinaryWriter.FLOAT_F32
+		BinaryWriter.FORMAT_F32
 	)
 	assert_error(projection, BinaryWriter.F32_NAN)
 	var expected_projection := PackedByteArray()
@@ -432,12 +432,12 @@ func test_float_component_errors_partial() -> void:
 
 func test_int_component_errors_partial() -> void:
 	var vector = memory_writer(128)
-	vector.write_vector2i(Vector2i(1, 300), false, BinaryWriter.INT_U8)
+	vector.write_vector2i(Vector2i(1, 300), false, BinaryWriter.LENGTH_U8)
 	assert_error(vector, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_bytes_eq(finalize(vector), [0x01])
 
 	var rect = memory_writer(128)
-	rect.write_rect2i(Rect2i(1, 2, 300, 4), false, BinaryWriter.INT_I8)
+	rect.write_rect2i(Rect2i(1, 2, 300, 4), false, BinaryWriter.FORMAT_I8)
 	assert_error(rect, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_bytes_eq(finalize(rect), [0x01, 0x02])
 
@@ -449,28 +449,28 @@ func test_oversized_double_becomes_f32_inf() -> void:
 	assert_bytes_eq(finalize(writer), [])
 
 	var explicit = memory_writer(128)
-	explicit.write_vector2(Vector2(1e39, 0.0), BinaryWriter.FLOAT_F32)
-	assert_error(explicit, BinaryWriter.F32_INF)
+	explicit.write_vector2(Vector2(1e39, 0.0), BinaryWriter.FORMAT_F32)
+	assert_error(explicit, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(explicit.get_total_bytes(), 0)
 
 	var allowed = memory_writer(128)
-	allowed.write_vector2(Vector2(1e39, 0.0), BinaryWriter.FLOAT_F32_INF)
+	allowed.write_vector2(Vector2(1e39, 0.0), BinaryWriter.FORMAT_F32_INF)
 	assert_no_error(allowed)
 	assert_bytes_eq(finalize(allowed), _bytes([_f32(INF), _f32(0.0)]))
 
 func test_inf_and_nan_variants() -> void:
 	var inf_writer = memory_writer(128)
-	inf_writer.write_vector2(Vector2(INF, -INF), BinaryWriter.FLOAT_F32_INF)
+	inf_writer.write_vector2(Vector2(INF, -INF), BinaryWriter.FORMAT_F32_INF)
 	assert_no_error(inf_writer)
 	assert_bytes_eq(finalize(inf_writer), _bytes([_f32(INF), _f32(-INF)]))
 
 	var nan_writer = memory_writer(128)
-	nan_writer.write_vector2(Vector2(NAN, INF), BinaryWriter.FLOAT_F32_INF_NAN)
+	nan_writer.write_vector2(Vector2(NAN, INF), BinaryWriter.FORMAT_F32_INF_NAN)
 	assert_no_error(nan_writer)
 	assert_bytes_eq(finalize(nan_writer), _bytes([_f32(NAN), _f32(INF)]))
 
 	var rejected = memory_writer(128)
-	rejected.write_vector2(Vector2(1.0, NAN), BinaryWriter.FLOAT_F32_INF)
+	rejected.write_vector2(Vector2(1.0, NAN), BinaryWriter.FORMAT_F32_INF)
 	assert_error(rejected, BinaryWriter.F32_NAN)
 	assert_bytes_eq(finalize(rejected), _bytes([_f32(1.0)]))
 
@@ -478,7 +478,7 @@ func test_inf_and_nan_variants() -> void:
 
 # invalid formats
 func test_invalid_float_formats_all_methods() -> void:
-	for float_format in [6, 9, 255, -1]:
+	for float_format in [6, 14, 255, -1]:
 		for method in FLOAT_METHODS:
 			var writer = memory_writer(128)
 			_write_float(writer, method, float_format)
@@ -491,7 +491,7 @@ func test_invalid_float_formats_all_methods() -> void:
 
 	# format validation wins over a component payload error
 	var nan_value = memory_writer(128)
-	nan_value.write_vector2(Vector2(NAN, NAN), 9)
+	nan_value.write_vector2(Vector2(NAN, NAN), 14)
 	assert_error(nan_value, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(nan_value.get_total_bytes(), 0)
 
@@ -513,14 +513,14 @@ func test_invalid_int_formats_all_methods() -> void:
 func test_vector2_matches_variant_and_array() -> void:
 	var value := Vector2(1.5, -2.5)
 	var direct = memory_writer(128)
-	direct.write_vector2(value, BinaryWriter.FLOAT_F64)
+	direct.write_vector2(value, BinaryWriter.FORMAT_F64)
 	var variant = memory_writer(128)
 	variant.write_variant(
-		value, BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		value, BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 	)
 	var array = memory_writer(128)
 	array.write_array(
-		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		[value], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 	)
 	assert_no_error(direct)
 	assert_no_error(variant)
@@ -538,8 +538,8 @@ func test_vector2_matches_variant_and_array() -> void:
 	# opt-out keeps the per-element tag layout
 	var legacy = memory_writer(128)
 	legacy.write_array(
-		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64,
-		BinaryWriter.FLOAT_F64, false
+		[value], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
+		BinaryWriter.FORMAT_F64, false
 	)
 	assert_no_error(legacy)
 	var legacy_bytes := finalize(legacy)
@@ -550,8 +550,8 @@ func test_vector2_matches_variant_and_array() -> void:
 
 	var explicit_homogeneous = memory_writer(128)
 	explicit_homogeneous.write_array(
-		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64,
-		BinaryWriter.FLOAT_F64, true
+		[value], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
+		BinaryWriter.FORMAT_F64, true
 	)
 	assert_no_error(explicit_homogeneous)
 	assert_bytes_eq(finalize(explicit_homogeneous), array_bytes)
@@ -559,15 +559,15 @@ func test_vector2_matches_variant_and_array() -> void:
 func test_vector2i_matches_variant_and_array() -> void:
 	var value := Vector2i(1, 300)
 	var direct = memory_writer(128)
-	direct.write_vector2i(value, true, BinaryWriter.INT_U8)
+	direct.write_vector2i(value, true, BinaryWriter.LENGTH_U8)
 	var variant = memory_writer(128)
 	variant.write_variant(
-		value, BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		value, BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	var array = memory_writer(128)
 	array.write_array(
-		[value], BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		[value], BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	assert_no_error(direct)
@@ -584,7 +584,7 @@ func test_vector2i_matches_variant_and_array() -> void:
 
 	var legacy = memory_writer(128)
 	legacy.write_array(
-		[value], BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		[value], BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
 	)
 	assert_no_error(legacy)
@@ -596,7 +596,7 @@ func test_vector2i_matches_variant_and_array() -> void:
 
 	var explicit_homogeneous = memory_writer(128)
 	explicit_homogeneous.write_array(
-		[value], BinaryWriter.U32, true, BinaryWriter.INT_U8,
+		[value], BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT, true
 	)
 	assert_no_error(explicit_homogeneous)
@@ -605,14 +605,14 @@ func test_vector2i_matches_variant_and_array() -> void:
 func test_basis_matches_variant_and_array() -> void:
 	var value := _basis_from_rows(_float_components("basis"))
 	var direct = memory_writer(256)
-	direct.write_basis(value, BinaryWriter.FLOAT_F64)
+	direct.write_basis(value, BinaryWriter.FORMAT_F64)
 	var variant = memory_writer(256)
 	variant.write_variant(
-		value, BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		value, BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 	)
 	var array = memory_writer(256)
 	array.write_array(
-		[value], BinaryWriter.U32, false, BinaryWriter.INT_I64, BinaryWriter.FLOAT_F64
+		[value], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
 	)
 	assert_no_error(direct)
 	assert_no_error(variant)
@@ -708,9 +708,9 @@ func test_projection_tiny_buffer_accounting() -> void:
 
 func test_geometry_pending_flush() -> void:
 	var writer = memory_writer(1024)
-	writer.write_basis(_float_object("basis"), BinaryWriter.FLOAT_F64)
+	writer.write_basis(_float_object("basis"), BinaryWriter.FORMAT_F64)
 	assert_no_error(writer)
-	var expected := _bytes([_float_payload("basis", BinaryWriter.FLOAT_F64)])
+	var expected := _bytes([_float_payload("basis", BinaryWriter.FORMAT_F64)])
 	assert_eq(writer.get_bytes_pending(), 72)
 	assert_eq(writer.get_bytes_written(), 0)
 	writer.flush()

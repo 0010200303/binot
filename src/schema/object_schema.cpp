@@ -17,35 +17,35 @@ void ObjectSchema::add_field(
 
   switch (field.kind) {
     case FieldKind::I8:
-      field.int_format = IntFormat::INT_I8;
+      field.int_format = IntFormat::FORMAT_I8;
       break;
     case FieldKind::U8:
-      field.int_format = IntFormat::INT_U8;
+      field.int_format = IntFormat::FORMAT_U8;
       break;
     case FieldKind::I16: 
-      field.int_format = IntFormat::INT_I16;
+      field.int_format = IntFormat::FORMAT_I16;
       break;
     case FieldKind::U16: 
-      field.int_format = IntFormat::INT_U16;
+      field.int_format = IntFormat::FORMAT_U16;
       break;
     case FieldKind::I32: 
-      field.int_format = IntFormat::INT_I32;
+      field.int_format = IntFormat::FORMAT_I32;
       break;
     case FieldKind::U32: 
-      field.int_format = IntFormat::INT_U32;
+      field.int_format = IntFormat::FORMAT_U32;
       break;
     case FieldKind::I64: 
-      field.int_format = IntFormat::INT_I64;
+      field.int_format = IntFormat::FORMAT_I64;
       break;
     case FieldKind::U64: 
-      field.int_format = IntFormat::INT_U64;
+      field.int_format = IntFormat::FORMAT_U64;
       break;
 
     case FieldKind::F32:
-      field.float_format = FloatFormat::FLOAT_F32;
+      field.float_format = FloatFormat::FORMAT_F32;
       break;
     case FieldKind::F64:
-      field.float_format = FloatFormat::FLOAT_F64;
+      field.float_format = FloatFormat::FORMAT_F64;
       break;
 
     default:
@@ -229,6 +229,168 @@ void ObjectSchema::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
 
+  const godot::StringName _class = get_class_static();
+
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "I8",
+    static_cast<int64_t>(ObjectSchema::FieldKind::I8)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "U8",
+    static_cast<int64_t>(ObjectSchema::FieldKind::U8)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "I16",
+    static_cast<int64_t>(ObjectSchema::FieldKind::I16)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "U16",
+    static_cast<int64_t>(ObjectSchema::FieldKind::U16)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "I32",
+    static_cast<int64_t>(ObjectSchema::FieldKind::I32)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "U32",
+    static_cast<int64_t>(ObjectSchema::FieldKind::U32)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "I64",
+    static_cast<int64_t>(ObjectSchema::FieldKind::I64)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "U64",
+    static_cast<int64_t>(ObjectSchema::FieldKind::U64)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "F32",
+    static_cast<int64_t>(ObjectSchema::FieldKind::F32)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "F64",
+    static_cast<int64_t>(ObjectSchema::FieldKind::F64)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "STRING",
+    static_cast<int64_t>(ObjectSchema::FieldKind::STRING)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VARIANT",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VARIANT)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR2",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR2)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR2I",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR2I)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR3",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR3)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR3I",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR3I)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR4",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR4)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "VECTOR4I",
+    static_cast<int64_t>(ObjectSchema::FieldKind::VECTOR4I)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "RECT2",
+    static_cast<int64_t>(ObjectSchema::FieldKind::RECT2)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "RECT2I",
+    static_cast<int64_t>(ObjectSchema::FieldKind::RECT2I)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "BASIS",
+    static_cast<int64_t>(ObjectSchema::FieldKind::BASIS)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "TRANSFORM2D",
+    static_cast<int64_t>(ObjectSchema::FieldKind::TRANSFORM2D)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "TRANSFORM3D",
+    static_cast<int64_t>(ObjectSchema::FieldKind::TRANSFORM3D)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PLANE",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PLANE)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "QUATERNION",
+    static_cast<int64_t>(ObjectSchema::FieldKind::QUATERNION)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "AABB",
+    static_cast<int64_t>(ObjectSchema::FieldKind::AABB)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PROJECTION",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PROJECTION)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "COLOR",
+    static_cast<int64_t>(ObjectSchema::FieldKind::COLOR)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_BYTE_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_BYTE_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_INT32_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_INT32_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_INT64_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_INT64_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_FLOAT32_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_FLOAT32_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_FLOAT64_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_FLOAT64_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_STRING_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_STRING_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_VECTOR2_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_VECTOR2_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_VECTOR3_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_VECTOR3_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_VECTOR4_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_VECTOR4_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "PACKED_COLOR_ARRAY",
+    static_cast<int64_t>(ObjectSchema::FieldKind::PACKED_COLOR_ARRAY)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "FieldKind", "UNKNOWN",
+    static_cast<int64_t>(ObjectSchema::FieldKind::UNKNOWN)
+  );
   ClassDB::bind_method(
     D_METHOD("add_field", "name", "kind", "options"),
     &ObjectSchema::add_field_bound, DEFVAL(godot::Dictionary())

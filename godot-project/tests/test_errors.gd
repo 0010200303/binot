@@ -25,7 +25,7 @@ func test_error_constant_values() -> void:
 	assert_eq(BinaryWriter.OUT_OF_RANGE_U32, 6)
 	assert_eq(BinaryWriter.OUT_OF_RANGE, 7)
 	assert_eq(BinaryWriter.F32_NAN, 8)
-	assert_eq(BinaryWriter.F32_INF, 9)
+	assert_eq(BinaryWriter.FORMAT_F32_INF, 9)
 	assert_eq(BinaryWriter.F64_NAN, 10)
 	assert_eq(BinaryWriter.F64_INF, 11)
 	assert_eq(BinaryWriter.UNKNOWN_LENGTH_KIND, 12)
@@ -77,35 +77,35 @@ func test_endian_constant_values() -> void:
 	assert_eq(BinaryWriter.NATIVE, 2)
 
 func test_length_kind_constant_values() -> void:
-	assert_eq(BinaryWriter.U8, 0)
-	assert_eq(BinaryWriter.U16, 1)
-	assert_eq(BinaryWriter.U32, 2)
-	assert_eq(BinaryWriter.U64, 3)
+	assert_eq(BinaryWriter.FORMAT_U8, 1)
+	assert_eq(BinaryWriter.FORMAT_U16, 3)
+	assert_eq(BinaryWriter.FORMAT_U32, 5)
+	assert_eq(BinaryWriter.FORMAT_U64, 7)
 
 func test_int_format_constant_values() -> void:
-	assert_eq(BinaryWriter.INT_I8, 0)
-	assert_eq(BinaryWriter.INT_U8, 1)
-	assert_eq(BinaryWriter.INT_I16, 2)
-	assert_eq(BinaryWriter.INT_U16, 3)
-	assert_eq(BinaryWriter.INT_I32, 4)
-	assert_eq(BinaryWriter.INT_U32, 5)
-	assert_eq(BinaryWriter.INT_I64, 6)
-	assert_eq(BinaryWriter.INT_U64, 7)
+	assert_eq(BinaryWriter.FORMAT_I8, 0)
+	assert_eq(BinaryWriter.FORMAT_U8, 1)
+	assert_eq(BinaryWriter.FORMAT_I16, 2)
+	assert_eq(BinaryWriter.FORMAT_U16, 3)
+	assert_eq(BinaryWriter.FORMAT_I32, 4)
+	assert_eq(BinaryWriter.FORMAT_U32, 5)
+	assert_eq(BinaryWriter.FORMAT_I64, 6)
+	assert_eq(BinaryWriter.FORMAT_U64, 7)
 
 func test_float_format_constant_values() -> void:
-	assert_eq(BinaryWriter.FLOAT_F32_INF_NAN, 0)
-	assert_eq(BinaryWriter.FLOAT_F32_INF, 1)
-	assert_eq(BinaryWriter.FLOAT_F32, 2)
-	assert_eq(BinaryWriter.FLOAT_F64_INF_NAN, 3)
-	assert_eq(BinaryWriter.FLOAT_F64_INF, 4)
-	assert_eq(BinaryWriter.FLOAT_F64, 5)
+	assert_eq(BinaryWriter.FORMAT_F32_INF_NAN, 8)
+	assert_eq(BinaryWriter.FORMAT_F32_INF, 9)
+	assert_eq(BinaryWriter.FORMAT_F32, 10)
+	assert_eq(BinaryWriter.FORMAT_F64_INF_NAN, 11)
+	assert_eq(BinaryWriter.FORMAT_F64_INF, 12)
+	assert_eq(BinaryWriter.FORMAT_F64, 13)
 
 func test_default_format_constant_values() -> void:
 	# defaults follow the engine build (real_t is float here, so f32)
-	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.INT_I64)
+	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.FORMAT_I64)
 	assert_eq(
 		BinaryWriter.DEFAULT_FLOAT_FORMAT,
-		BinaryWriter.FLOAT_F32 if default_float_is_f32() else BinaryWriter.FLOAT_F64
+		BinaryWriter.FORMAT_F32 if default_float_is_f32() else BinaryWriter.FORMAT_F64
 	)
 
 
@@ -201,12 +201,12 @@ func test_f32_nan_error() -> void:
 func test_f32_inf_error() -> void:
 	var writer = memory_writer()
 	writer.write_f32(INF)
-	assert_error(writer, BinaryWriter.F32_INF)
+	assert_error(writer, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
 	writer.write_f32(-INF)
-	assert_error(writer, BinaryWriter.F32_INF)
+	assert_error(writer, BinaryWriter.FORMAT_F32_INF)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_f64_nan_error() -> void:
@@ -231,7 +231,7 @@ func test_f64_inf_error() -> void:
 # string errors
 
 func test_unknown_length_kind_error() -> void:
-	for invalid_kind in [4, 5, 255, -1]:
+	for invalid_kind in [4, 6, 255, -1]:
 		var writer = memory_writer()
 		writer.write_string_utf8("x", invalid_kind)
 		assert_error(
@@ -243,12 +243,12 @@ func test_unknown_length_kind_error() -> void:
 
 func test_string_length_overflow_errors() -> void:
 	var writer = memory_writer()
-	writer.write_string_utf8("a".repeat(256), BinaryWriter.U8)
+	writer.write_string_utf8("a".repeat(256), BinaryWriter.LENGTH_U8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_string_utf8("a".repeat(65536), BinaryWriter.U16)
+	writer.write_string_utf8("a".repeat(65536), BinaryWriter.LENGTH_U16)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U16)
 	assert_eq(writer.get_total_bytes(), 0)
 
@@ -393,7 +393,7 @@ func _cause_error(writer, case_name: String) -> void:
 		"f64_inf": writer.write_f64(INF)
 		"length": writer.write_string_utf8("x", 9)
 		"int_format": writer.write_int(1, false, 9)
-		"float_format": writer.write_float(1.5, 9)
+		"float_format": writer.write_float(1.5, 14)
 		"variant_type": writer.write_variant(StringName("x"))
 		_:
 			fail("unknown error case %s" % case_name)
@@ -408,7 +408,7 @@ func test_error_codes_match_reported_error() -> void:
 		"i32": BinaryWriter.OUT_OF_RANGE_I32,
 		"u32": BinaryWriter.OUT_OF_RANGE_U32,
 		"f32_nan": BinaryWriter.F32_NAN,
-		"f32_inf": BinaryWriter.F32_INF,
+		"f32_inf": BinaryWriter.FORMAT_F32_INF,
 		"f64_nan": BinaryWriter.F64_NAN,
 		"f64_inf": BinaryWriter.F64_INF,
 		"length": BinaryWriter.UNKNOWN_LENGTH_KIND,
@@ -430,6 +430,7 @@ func test_new_format_and_variant_errors() -> void:
 		assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 		assert_eq(int_writer.get_total_bytes(), 0)
 
+	for bad_format in [0, 7, 14, 255, -1]:
 		var float_writer = memory_writer()
 		float_writer.write_float(1.5, bad_format)
 		assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
@@ -442,7 +443,7 @@ func test_new_format_and_variant_errors() -> void:
 	assert_eq(variant_writer.get_total_bytes(), 0)
 
 	var array_writer = memory_writer()
-	array_writer.write_array([1, StringName("x")], BinaryWriter.U8)
+	array_writer.write_array([1, StringName("x")], BinaryWriter.LENGTH_U8)
 	assert_error(array_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 	assert_eq(array_writer.get_total_bytes(), 0)
 

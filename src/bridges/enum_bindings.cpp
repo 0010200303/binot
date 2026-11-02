@@ -22,45 +22,44 @@ namespace binot {
 
   void bind_length_kind_enum(const godot::StringName& _class) {
     godot::ClassDB::bind_integer_constant(
-      _class, "LengthKind", "U8", static_cast<int64_t>(LengthKind::U8)
+      _class, "LengthKind", "LENGTH_U8", static_cast<int64_t>(LengthKind::LENGTH_U8)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "LengthKind", "U16", static_cast<int64_t>(LengthKind::U16)
+      _class, "LengthKind", "LENGTH_U16", static_cast<int64_t>(LengthKind::LENGTH_U16)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "LengthKind", "U32", static_cast<int64_t>(LengthKind::U32)
+      _class, "LengthKind", "LENGTH_U32", static_cast<int64_t>(LengthKind::LENGTH_U32)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "LengthKind", "U64", static_cast<int64_t>(LengthKind::U64)
+      _class, "LengthKind", "LENGTH_U64", static_cast<int64_t>(LengthKind::LENGTH_U64)
     );
   }
 
   void bind_int_format_enum(const godot::StringName& _class) {
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_I8", static_cast<int64_t>(IntFormat::INT_I8)
+      _class, "IntFormat", "FORMAT_I8", static_cast<int64_t>(IntFormat::FORMAT_I8)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_U8", static_cast<int64_t>(IntFormat::INT_U8)
+      _class, "IntFormat", "FORMAT_U8", static_cast<int64_t>(IntFormat::FORMAT_U8)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_I16", static_cast<int64_t>(IntFormat::INT_I16)
+      _class, "IntFormat", "FORMAT_I16", static_cast<int64_t>(IntFormat::FORMAT_I16)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_U16", static_cast<int64_t>(IntFormat::INT_U16)
+      _class, "IntFormat", "FORMAT_U16", static_cast<int64_t>(IntFormat::FORMAT_U16)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_I32", static_cast<int64_t>(IntFormat::INT_I32)
+      _class, "IntFormat", "FORMAT_I32", static_cast<int64_t>(IntFormat::FORMAT_I32)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_U32", static_cast<int64_t>(IntFormat::INT_U32)
+      _class, "IntFormat", "FORMAT_U32", static_cast<int64_t>(IntFormat::FORMAT_U32)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_I64", static_cast<int64_t>(IntFormat::INT_I64)
+      _class, "IntFormat", "FORMAT_I64", static_cast<int64_t>(IntFormat::FORMAT_I64)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "IntFormat", "INT_U64", static_cast<int64_t>(IntFormat::INT_U64)
+      _class, "IntFormat", "FORMAT_U64", static_cast<int64_t>(IntFormat::FORMAT_U64)
     );
-
     godot::ClassDB::bind_integer_constant(
       _class, "IntFormat", "DEFAULT_INT_FORMAT",
       static_cast<int64_t>(DEFAULT_INT_FORMAT)
@@ -69,27 +68,33 @@ namespace binot {
 
   void bind_float_format_enum(const godot::StringName& _class) {
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F32_INF_NAN", static_cast<int64_t>(FloatFormat::FLOAT_F32_INF_NAN)
+      _class, "FloatFormat", "FORMAT_F32_INF_NAN",
+      static_cast<int64_t>(FloatFormat::FORMAT_F32_INF_NAN)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F32_INF", static_cast<int64_t>(FloatFormat::FLOAT_F32_INF)
+      _class, "FloatFormat", "FORMAT_F32_INF",
+      static_cast<int64_t>(FloatFormat::FORMAT_F32_INF)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F32", static_cast<int64_t>(FloatFormat::FLOAT_F32)
+      _class, "FloatFormat", "FORMAT_F32",
+      static_cast<int64_t>(FloatFormat::FORMAT_F32)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F64_INF_NAN", static_cast<int64_t>(FloatFormat::FLOAT_F64_INF_NAN)
+      _class, "FloatFormat", "FORMAT_F64_INF_NAN",
+      static_cast<int64_t>(FloatFormat::FORMAT_F64_INF_NAN)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F64_INF", static_cast<int64_t>(FloatFormat::FLOAT_F64_INF)
+      _class, "FloatFormat", "FORMAT_F64_INF",
+      static_cast<int64_t>(FloatFormat::FORMAT_F64_INF)
     );
     godot::ClassDB::bind_integer_constant(
-      _class, "FloatFormat", "FLOAT_F64", static_cast<int64_t>(FloatFormat::FLOAT_F64)
+      _class, "FloatFormat", "FORMAT_F64",
+      static_cast<int64_t>(FloatFormat::FORMAT_F64)
     );
-
     godot::ClassDB::bind_integer_constant(
       _class, "FloatFormat", "DEFAULT_FLOAT_FORMAT",
       static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
     );
   }
+
 }

@@ -18,6 +18,126 @@ void BinaryBase::add_field(
   this->schema->add_field(name, kind, options);
   this->field_names.push_back(godot::StringName(name));
   this->values.push_back(godot::Variant());
+  this->notify_property_list_changed();
+}
+
+static godot::Variant::Type field_variant_type(
+  const ObjectSchema::FieldKind kind
+) {
+  switch (kind) {
+    case ObjectSchema::FieldKind::I8:
+    case ObjectSchema::FieldKind::U8:
+    case ObjectSchema::FieldKind::I16:
+    case ObjectSchema::FieldKind::U16:
+    case ObjectSchema::FieldKind::I32:
+    case ObjectSchema::FieldKind::U32:
+    case ObjectSchema::FieldKind::I64:
+    case ObjectSchema::FieldKind::U64:
+      return godot::Variant::INT;
+    case ObjectSchema::FieldKind::F32:
+    case ObjectSchema::FieldKind::F64:
+      return godot::Variant::FLOAT;
+    case ObjectSchema::FieldKind::STRING:
+      return godot::Variant::STRING;
+    case ObjectSchema::FieldKind::ARRAY:
+      return godot::Variant::ARRAY;
+    case ObjectSchema::FieldKind::VECTOR2:
+      return godot::Variant::VECTOR2;
+    case ObjectSchema::FieldKind::VECTOR2I:
+      return godot::Variant::VECTOR2I;
+    case ObjectSchema::FieldKind::VECTOR3:
+      return godot::Variant::VECTOR3;
+    case ObjectSchema::FieldKind::VECTOR3I:
+      return godot::Variant::VECTOR3I;
+    case ObjectSchema::FieldKind::VECTOR4:
+      return godot::Variant::VECTOR4;
+    case ObjectSchema::FieldKind::VECTOR4I:
+      return godot::Variant::VECTOR4I;
+    case ObjectSchema::FieldKind::RECT2:
+      return godot::Variant::RECT2;
+    case ObjectSchema::FieldKind::RECT2I:
+      return godot::Variant::RECT2I;
+    case ObjectSchema::FieldKind::BASIS:
+      return godot::Variant::BASIS;
+    case ObjectSchema::FieldKind::TRANSFORM2D:
+      return godot::Variant::TRANSFORM2D;
+    case ObjectSchema::FieldKind::TRANSFORM3D:
+      return godot::Variant::TRANSFORM3D;
+    case ObjectSchema::FieldKind::PLANE:
+      return godot::Variant::PLANE;
+    case ObjectSchema::FieldKind::QUATERNION:
+      return godot::Variant::QUATERNION;
+    case ObjectSchema::FieldKind::AABB:
+      return godot::Variant::AABB;
+    case ObjectSchema::FieldKind::PROJECTION:
+      return godot::Variant::PROJECTION;
+    case ObjectSchema::FieldKind::COLOR:
+      return godot::Variant::COLOR;
+    case ObjectSchema::FieldKind::PACKED_BYTE_ARRAY:
+      return godot::Variant::PACKED_BYTE_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_INT32_ARRAY:
+      return godot::Variant::PACKED_INT32_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_INT64_ARRAY:
+      return godot::Variant::PACKED_INT64_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_FLOAT32_ARRAY:
+      return godot::Variant::PACKED_FLOAT32_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_FLOAT64_ARRAY:
+      return godot::Variant::PACKED_FLOAT64_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_STRING_ARRAY:
+      return godot::Variant::PACKED_STRING_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_VECTOR2_ARRAY:
+      return godot::Variant::PACKED_VECTOR2_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_VECTOR3_ARRAY:
+      return godot::Variant::PACKED_VECTOR3_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_VECTOR4_ARRAY:
+      return godot::Variant::PACKED_VECTOR4_ARRAY;
+    case ObjectSchema::FieldKind::PACKED_COLOR_ARRAY:
+      return godot::Variant::PACKED_COLOR_ARRAY;
+    default:
+      return godot::Variant::NIL;
+  }
+}
+
+bool BinaryBase::_set(
+  const godot::StringName& name,
+  const godot::Variant& value
+) {
+  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
+    if (this->field_names[i] == name) {
+      this->values[i] = value;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool BinaryBase::_get(
+  const godot::StringName& name,
+  godot::Variant& value
+) const {
+  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
+    if (this->field_names[i] == name) {
+      value = this->values[i];
+      return true;
+    }
+  }
+  return false;
+}
+
+void BinaryBase::_get_property_list(
+  godot::List<godot::PropertyInfo>* properties
+) const {
+  if (this->schema.is_null())
+    return;
+  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
+    properties->push_back(godot::PropertyInfo(
+      field_variant_type(this->schema->get_field_kind(i)),
+      this->field_names[i],
+      godot::PROPERTY_HINT_NONE,
+      "",
+      godot::PROPERTY_USAGE_DEFAULT
+    ));
+  }
 }
 
 void BinaryBase::set_field(

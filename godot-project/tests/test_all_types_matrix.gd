@@ -34,13 +34,13 @@ func _be(value: int, width: int) -> Array:
 	out.reverse()
 	return out
 
-func _prefix(count: int, kind: int = BinaryWriter.U32, big: bool = false) -> Array:
+func _prefix(count: int, kind: int = BinaryWriter.LENGTH_U32, big: bool = false) -> Array:
 	var width := 0
 	match kind:
-		BinaryWriter.U8: width = 1
-		BinaryWriter.U16: width = 2
-		BinaryWriter.U32: width = 4
-		BinaryWriter.U64: width = 8
+		BinaryWriter.LENGTH_U8: width = 1
+		BinaryWriter.LENGTH_U16: width = 2
+		BinaryWriter.LENGTH_U32: width = 4
+		BinaryWriter.LENGTH_U64: width = 8
 	if big:
 		return _be(count, width)
 	return _le(count, width)
@@ -94,13 +94,13 @@ func _direct(callable: Callable) -> PackedByteArray:
 	assert_no_error(writer)
 	return _finish(writer)
 
-func _untagged(value, kind: int = BinaryWriter.U32) -> PackedByteArray:
+func _untagged(value, kind: int = BinaryWriter.LENGTH_U32) -> PackedByteArray:
 	var writer = memory_writer(8192)
 	writer.write_variant_untagged(value, kind)
 	assert_no_error(writer)
 	return _finish(writer)
 
-func _tagged(value, kind: int = BinaryWriter.U32) -> PackedByteArray:
+func _tagged(value, kind: int = BinaryWriter.LENGTH_U32) -> PackedByteArray:
 	var writer = memory_writer(8192)
 	writer.write_variant(value, kind)
 	assert_no_error(writer)
@@ -108,7 +108,7 @@ func _tagged(value, kind: int = BinaryWriter.U32) -> PackedByteArray:
 
 func _array_bytes(
 	arr: Array,
-	kind: int = BinaryWriter.U32,
+	kind: int = BinaryWriter.LENGTH_U32,
 	truncate: bool = false,
 	int_format: int = BinaryWriter.DEFAULT_INT_FORMAT,
 	float_format: int = BinaryWriter.DEFAULT_FLOAT_FORMAT,
@@ -138,9 +138,9 @@ func _cases() -> Array:
 	c["direct"] = func(w): w.write_float(1.5)
 	cases.append(c)
 
-	var string_payload: Array = _prefix(_utf8("hé").size(), BinaryWriter.U32) + _utf8("hé")
+	var string_payload: Array = _prefix(_utf8("hé").size(), BinaryWriter.LENGTH_U32) + _utf8("hé")
 	c = {"name": "string", "value": "hé", "id": TYPE_STRING, "payload": string_payload}
-	c["direct"] = func(w): w.write_string_utf8("hé", BinaryWriter.U32)
+	c["direct"] = func(w): w.write_string_utf8("hé", BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	c = {"name": "vector2", "value": Vector2(1.5, -2.5), "id": TYPE_VECTOR2,
@@ -243,73 +243,73 @@ func _cases() -> Array:
 	cases.append(c)
 
 	var inner_array: Array = [1, 2]
-	var array_payload: Array = _prefix(2, BinaryWriter.U32) + [TYPE_INT | HMASK] + _i64_values([1, 2])
+	var array_payload: Array = _prefix(2, BinaryWriter.LENGTH_U32) + [TYPE_INT | HMASK] + _i64_values([1, 2])
 	c = {"name": "array", "value": inner_array, "id": TYPE_ARRAY, "payload": array_payload}
-	c["direct"] = func(w): w.write_array([1, 2], BinaryWriter.U32)
+	c["direct"] = func(w): w.write_array([1, 2], BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pb := PackedByteArray([0, 1, 255])
 	c = {"name": "packed_byte", "value": pb, "id": TYPE_PACKED_BYTE_ARRAY,
-		"payload": _prefix(pb.size(), BinaryWriter.U32) + _raw(pb)}
-	c["direct"] = func(w): w.write_packed_byte_array(pb, BinaryWriter.U32)
+		"payload": _prefix(pb.size(), BinaryWriter.LENGTH_U32) + _raw(pb)}
+	c["direct"] = func(w): w.write_packed_byte_array(pb, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pi32 := PackedInt32Array([1, -2])
 	c = {"name": "packed_int32", "value": pi32, "id": TYPE_PACKED_INT32_ARRAY,
-		"payload": _prefix(pi32.size(), BinaryWriter.U32) + _raw(pi32)}
-	c["direct"] = func(w): w.write_packed_int32_array(pi32, BinaryWriter.U32)
+		"payload": _prefix(pi32.size(), BinaryWriter.LENGTH_U32) + _raw(pi32)}
+	c["direct"] = func(w): w.write_packed_int32_array(pi32, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pi64 := PackedInt64Array([1, -2])
 	c = {"name": "packed_int64", "value": pi64, "id": TYPE_PACKED_INT64_ARRAY,
-		"payload": _prefix(pi64.size(), BinaryWriter.U32) + _raw(pi64)}
-	c["direct"] = func(w): w.write_packed_int64_array(pi64, BinaryWriter.U32)
+		"payload": _prefix(pi64.size(), BinaryWriter.LENGTH_U32) + _raw(pi64)}
+	c["direct"] = func(w): w.write_packed_int64_array(pi64, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pf32 := PackedFloat32Array([1.5, -2.5])
 	c = {"name": "packed_float32", "value": pf32, "id": TYPE_PACKED_FLOAT32_ARRAY,
-		"payload": _prefix(pf32.size(), BinaryWriter.U32) + _raw(pf32)}
-	c["direct"] = func(w): w.write_packed_float32_array(pf32, BinaryWriter.U32)
+		"payload": _prefix(pf32.size(), BinaryWriter.LENGTH_U32) + _raw(pf32)}
+	c["direct"] = func(w): w.write_packed_float32_array(pf32, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pf64 := PackedFloat64Array([1.5, -2.5])
 	c = {"name": "packed_float64", "value": pf64, "id": TYPE_PACKED_FLOAT64_ARRAY,
-		"payload": _prefix(pf64.size(), BinaryWriter.U32) + _raw(pf64)}
-	c["direct"] = func(w): w.write_packed_float64_array(pf64, BinaryWriter.U32)
+		"payload": _prefix(pf64.size(), BinaryWriter.LENGTH_U32) + _raw(pf64)}
+	c["direct"] = func(w): w.write_packed_float64_array(pf64, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pstr := PackedStringArray(["a", "hé"])
-	var str_payload: Array = _prefix(pstr.size(), BinaryWriter.U32)
+	var str_payload: Array = _prefix(pstr.size(), BinaryWriter.LENGTH_U32)
 	for text in pstr:
-		str_payload.append_array(_prefix(_utf8(text).size(), BinaryWriter.U32))
+		str_payload.append_array(_prefix(_utf8(text).size(), BinaryWriter.LENGTH_U32))
 		str_payload.append_array(_utf8(text))
 	c = {"name": "packed_string", "value": pstr, "id": TYPE_PACKED_STRING_ARRAY,
 		"payload": str_payload}
-	c["direct"] = func(w): w.write_packed_string_utf8_array(pstr, BinaryWriter.U32)
+	c["direct"] = func(w): w.write_packed_string_utf8_array(pstr, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pv2 := PackedVector2Array([Vector2(1.5, -2.5)])
 	c = {"name": "packed_vector2", "value": pv2, "id": TYPE_PACKED_VECTOR2_ARRAY,
-		"payload": _prefix(pv2.size(), BinaryWriter.U32) + _raw(pv2)}
-	c["direct"] = func(w): w.write_packed_vector2_array(pv2, BinaryWriter.U32)
+		"payload": _prefix(pv2.size(), BinaryWriter.LENGTH_U32) + _raw(pv2)}
+	c["direct"] = func(w): w.write_packed_vector2_array(pv2, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pv3 := PackedVector3Array([Vector3(1.5, 2.5, 3.5)])
 	c = {"name": "packed_vector3", "value": pv3, "id": TYPE_PACKED_VECTOR3_ARRAY,
-		"payload": _prefix(pv3.size(), BinaryWriter.U32) + _raw(pv3)}
-	c["direct"] = func(w): w.write_packed_vector3_array(pv3, BinaryWriter.U32)
+		"payload": _prefix(pv3.size(), BinaryWriter.LENGTH_U32) + _raw(pv3)}
+	c["direct"] = func(w): w.write_packed_vector3_array(pv3, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pcol := PackedColorArray([Color(0.25, 0.5, 0.75, 1.0)])
 	c = {"name": "packed_color", "value": pcol, "id": TYPE_PACKED_COLOR_ARRAY,
-		"payload": _prefix(pcol.size(), BinaryWriter.U32) + _raw(pcol)}
-	c["direct"] = func(w): w.write_packed_color_array(pcol, BinaryWriter.U32)
+		"payload": _prefix(pcol.size(), BinaryWriter.LENGTH_U32) + _raw(pcol)}
+	c["direct"] = func(w): w.write_packed_color_array(pcol, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	var pv4 := PackedVector4Array([Vector4(1.5, -2.5, 3.5, -4.5)])
 	c = {"name": "packed_vector4", "value": pv4, "id": TYPE_PACKED_VECTOR4_ARRAY,
-		"payload": _prefix(pv4.size(), BinaryWriter.U32) + _raw(pv4)}
-	c["direct"] = func(w): w.write_packed_vector4_array(pv4, BinaryWriter.U32)
+		"payload": _prefix(pv4.size(), BinaryWriter.LENGTH_U32) + _raw(pv4)}
+	c["direct"] = func(w): w.write_packed_vector4_array(pv4, BinaryWriter.LENGTH_U32)
 	cases.append(c)
 
 	return cases
@@ -447,7 +447,7 @@ func _values(cases: Array) -> Array:
 		out.append(case.value)
 	return out
 
-func _all_mixed_expected(cases: Array, kind: int = BinaryWriter.U32) -> Array:
+func _all_mixed_expected(cases: Array, kind: int = BinaryWriter.LENGTH_U32) -> Array:
 	var expected: Array = _prefix(cases.size(), kind)
 	expected.append(ARRAY_UNKNOWN)
 	for case in cases:
@@ -459,8 +459,8 @@ func _all_mixed_expected(cases: Array, kind: int = BinaryWriter.U32) -> Array:
 
 # defaults and type table
 func test_default_formats() -> void:
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FLOAT_F32)
-	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.INT_I64)
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F32)
+	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.FORMAT_I64)
 	assert_true(default_float_is_f32())
 	assert_eq(default_float_width(), 4)
 
@@ -500,7 +500,7 @@ func test_direct_untagged_tagged_bytes() -> void:
 
 func test_homogeneous_pair_layout() -> void:
 	for case in _cases():
-		var expected: Array = _prefix(2, BinaryWriter.U32)
+		var expected: Array = _prefix(2, BinaryWriter.LENGTH_U32)
 		expected.append(case.id | HMASK)
 		expected.append_array(case.payload)
 		expected.append_array(case.payload)
@@ -508,7 +508,7 @@ func test_homogeneous_pair_layout() -> void:
 
 func test_mixed_pair_layout() -> void:
 	for case in _cases():
-		var expected: Array = _prefix(2, BinaryWriter.U32)
+		var expected: Array = _prefix(2, BinaryWriter.LENGTH_U32)
 		if case.id == TYPE_INT:
 			expected.append(TYPE_INT | HMASK)
 			expected.append_array(_le(1, 8))
@@ -523,9 +523,9 @@ func test_mixed_pair_layout() -> void:
 
 func test_single_nested_value_layout() -> void:
 	for case in _cases():
-		var expected: Array = _prefix(1, BinaryWriter.U32)
+		var expected: Array = _prefix(1, BinaryWriter.LENGTH_U32)
 		expected.append(TYPE_ARRAY | HMASK)
-		expected.append_array(_prefix(1, BinaryWriter.U32))
+		expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 		expected.append(case.id | HMASK)
 		expected.append_array(case.payload)
 		var nested: Array = [[case.value]]
@@ -541,7 +541,7 @@ func test_single_nested_value_layout() -> void:
 func test_all_types_single_mixed_array() -> void:
 	var cases := _cases()
 	var values := _values(cases)
-	var expected := _all_mixed_expected(cases, BinaryWriter.U32)
+	var expected := _all_mixed_expected(cases, BinaryWriter.LENGTH_U32)
 	assert_bytes_eq(_array_bytes(values), expected, "all types array")
 	var tagged := _tagged(values)
 	assert_eq(tagged[0], TYPE_ARRAY)
@@ -558,7 +558,7 @@ func test_typed_arrays_every_builtin() -> void:
 	for case in typed_cases:
 		assert_true(case.typed.is_typed(), "%s typed" % case.name)
 		assert_eq(case.typed.get_typed_builtin(), case.builtin, "%s builtin" % case.name)
-		var expected: Array = _prefix(1, BinaryWriter.U32)
+		var expected: Array = _prefix(1, BinaryWriter.LENGTH_U32)
 		expected.append(case.builtin | TMASK)
 		expected.append_array(case.payload)
 		assert_bytes_eq(_array_bytes(case.typed), expected, "%s typed bytes" % case.name)
@@ -577,9 +577,9 @@ func test_deep_int_nesting_structure() -> void:
 			nested = [nested]
 		var expected: Array = []
 		for level in depth - 1:
-			expected.append_array(_prefix(1, BinaryWriter.U32))
+			expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 			expected.append(TYPE_ARRAY | HMASK)
-		expected.append_array(_prefix(1, BinaryWriter.U32))
+		expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 		expected.append(TYPE_INT | HMASK)
 		expected.append_array(_le(1, 8))
 		var bytes := _array_bytes(nested)
@@ -596,30 +596,30 @@ func test_deep_int_nesting_structure() -> void:
 func test_nested_containers_every_type() -> void:
 	var cases := _cases()
 	for case in cases:
-		var inner: Array = _prefix(1, BinaryWriter.U32)
+		var inner: Array = _prefix(1, BinaryWriter.LENGTH_U32)
 		inner.append(case.id | HMASK)
 		inner.append_array(case.payload)
-		var expected: Array = _prefix(2, BinaryWriter.U32)
+		var expected: Array = _prefix(2, BinaryWriter.LENGTH_U32)
 		expected.append(TYPE_ARRAY | HMASK)
 		expected.append_array(inner)
 		expected.append_array(inner)
 		assert_bytes_eq(_array_bytes([[case.value], [case.value]]), expected, "%s tree" % case.name)
 
 	var all_values := _values(cases)
-	var all_expected := _all_mixed_expected(cases, BinaryWriter.U32)
-	var tree_expected: Array = _prefix(1, BinaryWriter.U32)
+	var all_expected := _all_mixed_expected(cases, BinaryWriter.LENGTH_U32)
+	var tree_expected: Array = _prefix(1, BinaryWriter.LENGTH_U32)
 	tree_expected.append(TYPE_ARRAY | HMASK)
-	tree_expected.append_array(_prefix(1, BinaryWriter.U32))
+	tree_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 	tree_expected.append(TYPE_ARRAY | HMASK)
 	tree_expected.append_array(all_expected)
 	assert_bytes_eq(_array_bytes([[all_values]]), tree_expected, "all types in nested tree")
 	assert_eq(_array_bytes([[all_values]]).size(), 10 + all_expected.size())
 
 	for case in cases:
-		var inner: Array = _prefix(1, BinaryWriter.U32)
+		var inner: Array = _prefix(1, BinaryWriter.LENGTH_U32)
 		inner.append(case.id | HMASK)
 		inner.append_array(case.payload)
-		var mixed_expected: Array = _prefix(2, BinaryWriter.U32)
+		var mixed_expected: Array = _prefix(2, BinaryWriter.LENGTH_U32)
 		mixed_expected.append(ARRAY_UNKNOWN)
 		mixed_expected.append(TYPE_ARRAY)
 		mixed_expected.append_array(inner)
@@ -632,15 +632,15 @@ func test_nested_containers_every_type() -> void:
 # empty arrays
 func test_empty_array_tags() -> void:
 	assert_eq(typeof([]), TYPE_ARRAY)
-	var untyped_expected: Array = _prefix(0, BinaryWriter.U32) + [ARRAY_UNKNOWN]
+	var untyped_expected: Array = _prefix(0, BinaryWriter.LENGTH_U32) + [ARRAY_UNKNOWN]
 	assert_bytes_eq(_array_bytes([]), untyped_expected)
-	assert_bytes_eq(_untagged([], BinaryWriter.U32), untyped_expected)
-	var tagged := _tagged([], BinaryWriter.U32)
+	assert_bytes_eq(_untagged([], BinaryWriter.LENGTH_U32), untyped_expected)
+	var tagged := _tagged([], BinaryWriter.LENGTH_U32)
 	assert_eq(tagged[0], TYPE_ARRAY)
 	assert_bytes_eq(tagged.slice(1), untyped_expected)
 
 	var typed_empty: Array[Array] = []
-	var typed_expected: Array = _prefix(0, BinaryWriter.U32) + [TYPE_ARRAY | TMASK]
+	var typed_expected: Array = _prefix(0, BinaryWriter.LENGTH_U32) + [TYPE_ARRAY | TMASK]
 	assert_bytes_eq(_array_bytes(typed_empty), typed_expected)
 
 
@@ -677,7 +677,7 @@ func test_unsupported_types_all_paths() -> void:
 
 		# format validation runs before the prescan
 		var format_writer = memory_writer(128)
-		format_writer.write_array([value], BinaryWriter.U8, false, 8)
+		format_writer.write_array([value], BinaryWriter.LENGTH_U8, false, 8)
 		assert_error(format_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 		assert_eq(format_writer.get_total_bytes(), 0)
 		_finish(format_writer)
@@ -688,19 +688,19 @@ func test_unsupported_types_all_paths() -> void:
 		assert_error(nested_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 		assert_bytes_eq(
 			_finish(nested_writer),
-			_prefix(1, BinaryWriter.U32) + [TYPE_ARRAY | HMASK]
+			_prefix(1, BinaryWriter.LENGTH_U32) + [TYPE_ARRAY | HMASK]
 		)
 
 	# empty typed arrays of unsupported builtins still write a masked tag
 	var empty_nodes: Array[Node] = []
 	assert_bytes_eq(
 		_array_bytes(empty_nodes),
-		_prefix(0, BinaryWriter.U32) + [TYPE_OBJECT | TMASK]
+		_prefix(0, BinaryWriter.LENGTH_U32) + [TYPE_OBJECT | TMASK]
 	)
 	var empty_names: Array[StringName] = []
 	assert_bytes_eq(
 		_array_bytes(empty_names),
-		_prefix(0, BinaryWriter.U32) + [TYPE_STRING_NAME | TMASK]
+		_prefix(0, BinaryWriter.LENGTH_U32) + [TYPE_STRING_NAME | TMASK]
 	)
 	timer.free()
 
@@ -713,14 +713,14 @@ func test_nested_format_and_endian_variations() -> void:
 	var int_expected: Array = [0x01, TYPE_ARRAY | HMASK, 0x01, TYPE_INT | HMASK, 0x2A]
 	assert_bytes_eq(
 		_array_bytes(
-			int_nested, BinaryWriter.U8, false, BinaryWriter.INT_U8,
+			int_nested, BinaryWriter.LENGTH_U8, false, BinaryWriter.LENGTH_U8,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT
 		),
 		int_expected
 	)
 	var int_tagged = memory_writer(128)
 	int_tagged.write_variant(
-		int_nested, BinaryWriter.U8, false, BinaryWriter.INT_U8,
+		int_nested, BinaryWriter.LENGTH_U8, false, BinaryWriter.LENGTH_U8,
 		BinaryWriter.DEFAULT_FLOAT_FORMAT
 	)
 	assert_no_error(int_tagged)
@@ -732,14 +732,14 @@ func test_nested_format_and_endian_variations() -> void:
 	var float_nested: Array = [[1.5]]
 	var float_payload := _f64(1.5)
 	float_payload.reverse()
-	var float_expected: Array = _prefix(1, BinaryWriter.U16, true) + [TYPE_ARRAY | HMASK]
-	float_expected.append_array(_prefix(1, BinaryWriter.U16, true))
+	var float_expected: Array = _prefix(1, BinaryWriter.LENGTH_U16, true) + [TYPE_ARRAY | HMASK]
+	float_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U16, true))
 	float_expected.append(TYPE_FLOAT | HMASK)
 	float_expected.append_array(float_payload)
 	var big_writer = BinaryWriter.create_to_memory(256, BinaryWriter.BIG)
 	big_writer.write_array(
-		float_nested, BinaryWriter.U16, false, BinaryWriter.INT_I64,
-		BinaryWriter.FLOAT_F64
+		float_nested, BinaryWriter.LENGTH_U16, false, BinaryWriter.FORMAT_I64,
+		BinaryWriter.FORMAT_F64
 	)
 	assert_no_error(big_writer)
 	assert_bytes_eq(_finish(big_writer), float_expected)
@@ -747,25 +747,25 @@ func test_nested_format_and_endian_variations() -> void:
 	# u64 prefixes propagate into every nested level
 	var u64_nested: Array = [[1]]
 	var u64_expected: Array = []
-	u64_expected.append_array(_prefix(1, BinaryWriter.U64))
+	u64_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U64))
 	u64_expected.append(TYPE_ARRAY | HMASK)
-	u64_expected.append_array(_prefix(1, BinaryWriter.U64))
+	u64_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U64))
 	u64_expected.append(TYPE_INT | HMASK)
 	u64_expected.append_array(_le(1, 8))
-	assert_bytes_eq(_array_bytes(u64_nested, BinaryWriter.U64), u64_expected)
+	assert_bytes_eq(_array_bytes(u64_nested, BinaryWriter.LENGTH_U64), u64_expected)
 
 	# opt out at the top leaves nested homogeneous layout intact
-	var opt_out_expected: Array = _prefix(2, BinaryWriter.U32) + [ARRAY_UNKNOWN]
+	var opt_out_expected: Array = _prefix(2, BinaryWriter.LENGTH_U32) + [ARRAY_UNKNOWN]
 	opt_out_expected.append(TYPE_ARRAY)
-	opt_out_expected.append_array(_prefix(1, BinaryWriter.U32))
+	opt_out_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 	opt_out_expected.append(TYPE_INT | HMASK)
 	opt_out_expected.append_array(_le(1, 8))
 	opt_out_expected.append(TYPE_ARRAY)
-	opt_out_expected.append_array(_prefix(1, BinaryWriter.U32))
+	opt_out_expected.append_array(_prefix(1, BinaryWriter.LENGTH_U32))
 	opt_out_expected.append(TYPE_INT | HMASK)
 	opt_out_expected.append_array(_le(2, 8))
 	assert_bytes_eq(
-		_array_bytes([[1], [2]], BinaryWriter.U32, false, BinaryWriter.INT_I64,
+		_array_bytes([[1], [2]], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
 			BinaryWriter.DEFAULT_FLOAT_FORMAT, false),
 		opt_out_expected
 	)
