@@ -5,6 +5,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include "bridges/enum_bindings.hpp"
+#include "schema/binary_base.hpp"
 
 using namespace binot;
 
@@ -817,6 +818,55 @@ void BinaryWriter::write_array(
   }
 }
 
+void BinaryWriter::write(
+  const godot::Object* object,
+  const godot::Ref<ObjectSchema>& schema
+) {
+  if (this->has_error() == true)
+    return;
+
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return;
+  }
+
+  // check if object extends BinaryBase to use fast path
+  const BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
+  if (binary_base != nullptr)
+    binary_base->write(*this);
+  else
+    schema->write(*this, object);
+}
+
+void BinaryWriter::write_many(
+  const godot::Array& objects,
+  const godot::Ref<ObjectSchema>& schema
+) {
+  if (this->has_error() == true)
+    return;
+
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return;
+  }
+
+  for (int64_t i = 0; i < objects.size() && this->has_error() == false; ++i) {
+    const godot::Variant& value = objects[i];
+    if (value.get_type() != godot::Variant::Type::OBJECT)
+      continue;
+
+    const godot::Object* object = static_cast<godot::Object*>(value);
+    if (object == nullptr)
+      continue;
+
+    const BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
+    if (binary_base != nullptr)
+      binary_base->write(*this);
+    else
+      schema->write(*this, object);
+  }
+}
+
 void BinaryWriter::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
@@ -902,6 +952,14 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_integer_constant(
     _class, "Error", "UNSUPPORTED_VARIANT_TYPE",
     static_cast<int64_t>(Error::UnsupportedVariantType)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCHEMA_IS_NULL",
+    static_cast<int64_t>(Error::SchemaIsNull)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCHEMA_UNKNOWN_FIELD_KIND",
+    static_cast<int64_t>(Error::SchemaUnknownFieldKind)
   );
   ClassDB::bind_integer_constant(
     _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
@@ -1201,5 +1259,15 @@ void BinaryWriter::_bind_methods() {
     static_cast<int64_t>(DEFAULT_INT_FORMAT),
     static_cast<int64_t>(DEFAULT_FLOAT_FORMAT),
     true
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write", "object", "schema"),
+    &BinaryWriter::write
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("write_many", "objects", "schema"),
+    &BinaryWriter::write_many
   );
 }

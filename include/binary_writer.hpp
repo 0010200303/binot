@@ -7,8 +7,8 @@
 #include <limits>
 #include <type_traits>
 
-#include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/ref.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/binder_common.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
@@ -45,9 +45,11 @@
 #include <godot_cpp/variant/array.hpp>
 
 #include "endian.hpp"
+#include "types.hpp"
 #include "length_kind.hpp"
 #include "int_format.hpp"
 #include "float_format.hpp"
+#include "schema/object_schema.hpp"
 #include "sinks/sinks.hpp"
 
 namespace binot {
@@ -57,60 +59,6 @@ namespace binot {
   public:
     static constexpr uint8_t TYPED_MASK             = 128; // 0b1000_0000
     static constexpr uint8_t HOMOGENEOUS_MASK =  64; // 0b0100_0000
-
-    // variant types copied from godot
-    enum class Type : uint8_t {
-      NIL                  = 0,
-
-      // atomic types
-      BOOL                 = 1,
-      INT                  = 2,
-      FLOAT                = 3,
-      STRING               = 4,
-
-      // math types
-      VECTOR2              = 5,
-      VECTOR2I             = 6,
-      RECT2                = 7,
-      RECT2I               = 8,
-      VECTOR3              = 9,
-      VECTOR3I             = 10,
-      TRANSFORM2D          = 11,
-      VECTOR4              = 12,
-      VECTOR4I             = 13,
-      PLANE                = 14,
-      QUATERNION           = 15,
-      AABB                 = 16,
-      BASIS                = 17,
-      TRANSFORM3D          = 18,
-      PROJECTION           = 19,
-
-      // misc types
-      COLOR                = 20,
-      STRING_NAME          = 21,
-      NODE_PATH            = 22,
-      RID                  = 23,
-      OBJECT               = 24,
-      CALLABLE             = 25,
-      SIGNAL               = 26,
-      DICTIONARY           = 27,
-      ARRAY                = 28,
-
-      // typed arrays
-      PACKED_BYTE_ARRAY    = 29,
-      PACKED_INT32_ARRAY   = 30,
-      PACKED_INT64_ARRAY   = 31,
-      PACKED_FLOAT32_ARRAY = 32,
-      PACKED_FLOAT64_ARRAY = 33,
-      PACKED_STRING_ARRAY  = 34,
-      PACKED_VECTOR2_ARRAY = 35,
-      PACKED_VECTOR3_ARRAY = 36,
-      PACKED_COLOR_ARRAY   = 37,
-      PACKED_VECTOR4_ARRAY = 38,
-
-      // special, added for arrays
-      ARRAY_UNKNOWN_TYPE   = 39,
-    };
 
     enum Error : unsigned char {
       None                   =  0,
@@ -133,7 +81,9 @@ namespace binot {
       InvalidEndian          = 17,
       InvalidBufferSize      = 18,
       UnsupportedVariantType = 19,
-      Unknown    = std::numeric_limits<unsigned char>::max(),
+      SchemaIsNull           = 20,
+      SchemaUnknownFieldKind = 21,
+      Unknown = std::numeric_limits<unsigned char>::max(),
     };
 
     private:
@@ -160,12 +110,6 @@ namespace binot {
 
       // buffer is allocated lazily and grown as needed
       void ensure_buffer_capacity(const size_t required);
-
-      // later errors should not mask first error
-      inline void set_error(const Error _error) noexcept {
-        if (this->error == Error::None)
-          this->error = _error;
-      }
 
       bool flush_internal();
 
@@ -259,7 +203,6 @@ namespace binot {
         const godot::Ref<Sink> _sink = godot::Ref<Sink>()
       );
 
-      // TODO: rename this maybe?
       static godot::Ref<BinaryWriter> create(
         const size_t _buffer_size,
         const Endian _endian,
@@ -309,6 +252,12 @@ namespace binot {
         const int64_t _endian,
         const bool append
       );
+
+      // later errors should not mask first error
+      inline void set_error(const Error _error) noexcept {
+        if (this->error == Error::None)
+          this->error = _error;
+      }
 
       inline godot::Ref<Sink> get_sink() const noexcept { return this->sink; }
       void set_sink(const godot::Ref<Sink> sink);
@@ -363,7 +312,10 @@ namespace binot {
       void write_f64_inf(const double value);
       void write_f64(const double value);
 
-      void write_string_utf8(const godot::String& value, const LengthKind length_kind);
+      void write_string_utf8(
+        const godot::String& value,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
       // do not use if the source string contains NUL as a character!
       void write_string_utf8_null(const godot::String& value);
 
@@ -463,61 +415,61 @@ namespace binot {
 
       void write_packed_byte_array(
         const godot::PackedByteArray& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_int32_array(
         const godot::PackedInt32Array& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_int64_array(
         const godot::PackedInt64Array& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_float32_array(
         const godot::PackedFloat32Array& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_float64_array(
         const godot::PackedFloat64Array& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_string_utf8_array(
         const godot::PackedStringArray& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       void write_packed_vector2_array(
         const godot::PackedVector2Array& arr,
-        const LengthKind length_kind = LengthKind::U64,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_vector3_array(
         const godot::PackedVector3Array& arr,
-        const LengthKind length_kind = LengthKind::U64,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_vector4_array(
         const godot::PackedVector4Array& arr,
-        const LengthKind length_kind = LengthKind::U64,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_color_array(
         const godot::PackedColorArray& arr,
-        const LengthKind length_kind = LengthKind::U64
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
       );
 
       // write generic variant without tag, mainly used internally
       void write_variant_untagged(
         const godot::Variant& value,
-        const LengthKind length_kind = LengthKind::U64,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const bool truncate = false,
         const IntFormat int_format = DEFAULT_INT_FORMAT,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
@@ -527,7 +479,7 @@ namespace binot {
       // write generic variant with tag for identification when reading
       void write_variant(
         const godot::Variant& value,
-        const LengthKind length_kind = LengthKind::U64,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const bool truncate = false,
         const IntFormat int_format = DEFAULT_INT_FORMAT,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
@@ -539,11 +491,21 @@ namespace binot {
       // has specilization for typed arrays omitting per element tag
       void write_array(
         const godot::Array& arr,
-        const LengthKind length_kind,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const bool truncate = false,
         const IntFormat int_format = DEFAULT_INT_FORMAT,
         const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
         const bool allow_homogeneous = true
+      );
+
+      void write(
+        const godot::Object* object,
+        const godot::Ref<ObjectSchema>& schema
+      );
+
+      void write_many(
+        const godot::Array& objects,
+        const godot::Ref<ObjectSchema>& schema
       );
 
 

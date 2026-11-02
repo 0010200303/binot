@@ -6,6 +6,8 @@ namespace binot {
   enum class LengthKind : unsigned char {
     U8, U16, U32, U64,
   };
+
+  constexpr LengthKind DEFAULT_LENGTH_KIND = LengthKind::U64;
 }
 
 #endif // BINOT_LENGTH_KIND_HPP
