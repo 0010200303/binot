@@ -49,7 +49,8 @@ func _format_size(bytes: int) -> String:
 func record(
 	label: String,
 	size_mib: int,
-	primary: Dictionary
+	primary: Dictionary,
+	entity_count: int = 0
 ) -> void:
 	var seconds: float = primary.seconds
 	var bytes: int = primary.bytes
@@ -63,10 +64,17 @@ func record(
 		"file_size_label": _format_size(bytes),
 		"seconds": seconds,
 		"mib_per_second": 0.0 if seconds <= 0.0 else (bytes / float(MIB)) / seconds,
+		"entity_count": entity_count,
+		"entities_per_second": 0.0 if seconds <= 0.0 else entity_count / seconds,
 	})
 
-func record_plain(label: String, size_mib: int, primary: Dictionary) -> void:
-	record(label, size_mib, primary)
+func record_plain(
+	label: String,
+	size_mib: int,
+	primary: Dictionary,
+	entity_count: int = 0
+) -> void:
+	record(label, size_mib, primary, entity_count)
 
 func record_skipped(label: String, size_mib: int, reason: String) -> void:
 	results.append({
@@ -124,6 +132,29 @@ func file_bw(label: String, size_mib: int, write: Callable, buffer_size: int = 8
 	remove(path)
 	
 	return _result(bytes, seconds)
+
+
+func file_bw_timed(
+	label: String,
+	size_mib: int,
+	run: Callable,
+	buffer_size: int = 8 * MIB
+) -> Dictionary:
+	var path := temp_path(label, size_mib)
+	remove(path)
+	
+	var writer = BinaryWriter.create_to_file(path, buffer_size)
+	if writer == null:
+		return { }
+	
+	var seconds: float = run.call(writer)
+	writer.close()
+	
+	var bytes: int = writer.get_total_bytes()
+	remove(path)
+	
+	return _result(bytes, seconds)
+
 
 func file_godot(label: String, size_mib: int, write: Callable) -> Dictionary:
 	var path := temp_path(label, size_mib)

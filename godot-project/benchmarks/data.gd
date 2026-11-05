@@ -110,6 +110,13 @@ class GameSave:
 	var world: World
 	var entity_count: int
 
+class LootData:
+	var id: int
+	var name: String
+	var count: int
+	var rarity: int
+
+
 class Entity:
 	# uint64
 	var id: int
@@ -124,7 +131,7 @@ class Entity:
 	
 	# 0 - 255
 	var flags: int
-	var loot: Array
+	var loot: Array[LootData]
 
 
 
@@ -252,6 +259,14 @@ class BinaryGameSave extends BinaryBase:
 		add_field("world", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
 		add_field("entity_count", ObjectSchema.U32)
 
+class BinaryLootData extends BinaryBase:
+	func _init() -> void:
+		add_field("id", ObjectSchema.U32)
+		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+		add_field("count", ObjectSchema.U8)
+		add_field("rarity", ObjectSchema.U8)
+
+
 class BinaryEntity extends BinaryBase:
 	func _init() -> void:
 		add_field("id", ObjectSchema.U64)
@@ -262,12 +277,21 @@ class BinaryEntity extends BinaryBase:
 		add_field("health", ObjectSchema.F32)
 		add_field("color", ObjectSchema.COLOR)
 		add_field("flags", ObjectSchema.U8)
-		add_field("loot", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+		var loot_schema := ObjectSchema.new()
+		loot_schema.add_field("id", ObjectSchema.U32)
+		loot_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+		loot_schema.add_field("count", ObjectSchema.U8)
+		loot_schema.add_field("rarity", ObjectSchema.U8)
+		add_field(
+			"loot",
+			ObjectSchema.RECORD_ARRAY,
+			{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": loot_schema }
+		)
 
 
 # --- benchmark entity helpers ---
 
-const WRITE_MANY_BATCH := 4096
+const WRITE_MANY_BATCH := 128
 
 
 func new_entity_record() -> Entity:
@@ -287,10 +311,14 @@ func _fill_entity_record(record: Entity, index: int) -> void:
 	record.health = 100.0 - (index & 63)
 	record.color = Color((index & 7) / 7.0, 0.5, 0.25, 1.0)
 	record.flags = index & 0xFF
-	record.loot = [
-		[index * 2, "Loot_0", 1, 0],
-		[index * 2 + 1, "Loot_1", 2, 1],
-	]
+	if record.loot.size() != 2:
+		record.loot = [LootData.new(), LootData.new()]
+	for slot in 2:
+		var entry: LootData = record.loot[slot]
+		entry.id = index * 2 + slot
+		entry.name = "Loot_%d" % slot
+		entry.count = 1 + slot
+		entry.rarity = slot & 7
 
 
 func _fill_base_entity(entity: BinaryEntity, index: int) -> void:
@@ -302,10 +330,14 @@ func _fill_base_entity(entity: BinaryEntity, index: int) -> void:
 	entity.health = 100.0 - (index & 63)
 	entity.color = Color((index & 7) / 7.0, 0.5, 0.25, 1.0)
 	entity.flags = index & 0xFF
-	entity.loot = [
-		[index * 2, "Loot_0", 1, 0],
-		[index * 2 + 1, "Loot_1", 2, 1],
-	]
+	if entity.loot == null or entity.loot.size() != 2:
+		entity.loot = [BinaryLootData.new(), BinaryLootData.new()]
+	for slot in 2:
+		var entry: BinaryLootData = entity.loot[slot]
+		entry.id = index * 2 + slot
+		entry.name = "Loot_%d" % slot
+		entry.count = 1 + slot
+		entry.rarity = slot & 7
 
 
 func _entity_schema() -> ObjectSchema:
@@ -318,22 +350,88 @@ func _entity_schema() -> ObjectSchema:
 	schema.add_field("health", ObjectSchema.F32)
 	schema.add_field("color", ObjectSchema.COLOR)
 	schema.add_field("flags", ObjectSchema.U8)
-	schema.add_field("loot", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+	var loot_schema := ObjectSchema.new()
+	loot_schema.add_field("id", ObjectSchema.U32)
+	loot_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+	loot_schema.add_field("count", ObjectSchema.U8)
+	loot_schema.add_field("rarity", ObjectSchema.U8)
+	schema.add_field(
+		"loot",
+		ObjectSchema.RECORD_ARRAY,
+		{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": loot_schema }
+	)
 	return schema
 
 
-func _entity_batch(record, size: int) -> Array:
+static var _entity_pool: Array = []
+static var _base_entity_pool: Array = []
+
+
+static func get_entity_pool() -> Array:
+	if _entity_pool.is_empty():
+		var script = load("res://benchmarks/data.gd")
+		var data = script.new()
+		_entity_pool.resize(WRITE_MANY_BATCH)
+		for i in WRITE_MANY_BATCH:
+			_entity_pool[i] = data.new_entity_record()
+			data._fill_entity_record(_entity_pool[i], i)
+	return _entity_pool
+
+
+static func get_base_entity_pool() -> Array:
+	if _base_entity_pool.is_empty():
+		var script = load("res://benchmarks/data.gd")
+		var data = script.new()
+		_base_entity_pool.resize(WRITE_MANY_BATCH)
+		for i in WRITE_MANY_BATCH:
+			_base_entity_pool[i] = data.new_base_entity()
+			data._fill_base_entity(_base_entity_pool[i], i)
+	return _base_entity_pool
+
+
+# Refill only the hot changing fields. The pool already contains the full
+# varied record shape; these fields make every batch's data distinct.
+func refill_entity_pool(pool: Array, start_index: int) -> void:
+	for i in pool.size():
+		var index := start_index + i
+		var record: Entity = pool[i]
+		record.id = index + 1000
+		record.position = Vector3(index * 0.5, -index * 0.25, index & 0xFF)
+		record.health = 100.0 - (index & 63)
+		record.loot[0].id = index * 2
+		record.loot[1].id = index * 2 + 1
+
+
+func refill_base_entity_pool(pool: Array, start_index: int) -> void:
+	for i in pool.size():
+		var index := start_index + i
+		var entity: BinaryEntity = pool[i]
+		entity.id = index + 1000
+		entity.position = Vector3(index * 0.5, -index * 0.25, index & 0xFF)
+		entity.health = 100.0 - (index & 63)
+		entity.loot[0].id = index * 2
+		entity.loot[1].id = index * 2 + 1
+
+
+func entity_batch(start_index: int, count: int) -> Array:
 	var batch: Array = []
-	batch.resize(size)
-	for i in size:
+	batch.resize(count)
+	for i in count:
+		var record := new_entity_record()
+		_fill_entity_record(record, start_index + i)
 		batch[i] = record
 	return batch
 
 
-# --- benchmark save construction and recursive writer ---
+func base_entity_batch(start_index: int, count: int) -> Array:
+	var batch: Array = []
+	batch.resize(count)
+	for i in count:
+		var entity := new_base_entity()
+		_fill_base_entity(entity, start_index + i)
+		batch[i] = entity
+	return batch
 
-const MIB := 1024 * 1024
-const RECORD_TARGET_APPROX := 160
 
 static var _save_cache: Dictionary = { }
 
@@ -349,6 +447,9 @@ static func get_state(size_mib: int):
 	var save = get_save(size_mib)
 	var script = load("res://benchmarks/data.gd")
 	return script.new()._to_state(save)
+
+
+const MIB := 1024 * 1024
 
 
 func target_bytes(size_mib: int) -> int:

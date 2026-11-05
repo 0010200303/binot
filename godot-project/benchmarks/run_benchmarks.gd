@@ -80,6 +80,16 @@ func _ordered_methods(suite) -> Array[String]:
 func _file_label(result: Dictionary) -> String:
 	return "%s (%d B)" % [result.file_size_label, result.file_size]
 
+func _format_entity_rate(value: float) -> String:
+	if value >= 1000000000.0:
+		return "%.2fG" % (value / 1000000000.0)
+	if value >= 1000000.0:
+		return "%.2fM" % (value / 1000000.0)
+	if value >= 1000.0:
+		return "%.2fK" % (value / 1000.0)
+	return "%.0f" % value
+
+
 func _print_table(results: Array[Dictionary]) -> void:
 	if results.is_empty():
 		print("_no benchmark results_")
@@ -90,6 +100,7 @@ func _print_table(results: Array[Dictionary]) -> void:
 	var file_width := "file size".length()
 	var seconds_width := "seconds".length()
 	var throughput_width := "MiB/s".length()
+	var entity_width := "entities/s".length()
 	
 	for result in results:
 		label_width = maxi(label_width, result.label.length())
@@ -98,6 +109,10 @@ func _print_table(results: Array[Dictionary]) -> void:
 		throughput_width = maxi(
 			throughput_width, ("%.1f" % result.mib_per_second).length()
 		)
+		if result.get("entity_count", 0) > 0:
+			entity_width = maxi(
+				entity_width, _format_entity_rate(result.entities_per_second).length()
+			)
 		if by_size.has(result.size_mib) == false:
 			by_size[result.size_mib] = []
 		by_size[result.size_mib].append(result)
@@ -110,24 +125,30 @@ func _print_table(results: Array[Dictionary]) -> void:
 		if index > 0:
 			print()
 		print("### %d MiB" % size_mib)
-		print("| %s | %s | %s | %s |" % [
+		print("| %s | %s | %s | %s | %s |" % [
 			"benchmark".rpad(label_width),
 			"file size".rpad(file_width),
 			"seconds".rpad(seconds_width),
 			"MiB/s".rpad(throughput_width),
+			"entities/s".rpad(entity_width),
 		])
-		print("| %s | %s | %s | %s |" % [
+		print("| %s | %s | %s | %s | %s |" % [
 			"-".repeat(label_width),
 			"-".repeat(file_width),
 			"-".repeat(seconds_width),
 			"-".repeat(throughput_width),
+			"-".repeat(entity_width),
 		])
 		for result in by_size[size_mib]:
-			print("| %s | %s | %s | %s |" % [
+			print("| %s | %s | %s | %s | %s |" % [
 				result.label.rpad(label_width),
 				_file_label(result).rpad(file_width),
 				("%.3f" % result.seconds).lpad(seconds_width),
 				("%.1f" % result.mib_per_second).lpad(throughput_width),
+				(
+					"-" if result.get("entity_count", 0) <= 0
+					else _format_entity_rate(result.entities_per_second)
+				).lpad(entity_width),
 			])
 
 

@@ -79,4 +79,4 @@ func bench_godot_file_primitives() -> void:
 				data._write_save(writer, save)
 				), n)
 		
-		record_plain("Godot direct FileAccess", size_mib, result)
+		record_plain("Godot direct FileAccess", size_mib, result, save.entity_count)

@@ -57,7 +57,6 @@ void StreamPeerSink::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
 
-  ClassDB::bind_method(D_METHOD("is_valid"), &StreamPeerSink::is_valid);
   ClassDB::bind_method(D_METHOD("get_peer"), &StreamPeerSink::get_peer);
   ClassDB::bind_method(D_METHOD("set_peer", "peer"), &StreamPeerSink::set_peer);
 

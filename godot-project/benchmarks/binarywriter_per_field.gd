@@ -14,4 +14,4 @@ func bench_binarywriter_per_field() -> void:
 			data._write_save(writer, save)
 		), n)
 		
-		record_plain("BinaryWriter per field", size_mib, result)
+		record_plain("BinaryWriter per field", size_mib, result, save.entity_count)

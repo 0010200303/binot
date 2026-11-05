@@ -6,6 +6,11 @@ extends "res://tests/framework.gd"
 class OneValue:
 	var v
 
+
+class Record:
+	var id: int
+	var name: String
+
 class NamedValues:
 	var ok
 	var bad
@@ -303,3 +308,52 @@ func test_bool_kind_writes_u8() -> void:
 	schema.add_field("v", ObjectSchema.BOOL)
 	assert_bytes_eq(_schema_value(schema, true), [1])
 	assert_bytes_eq(_schema_value(schema, false), [0])
+
+
+func test_record_array_has_no_variant_tags() -> void:
+	assert_eq(ObjectSchema.RECORD_ARRAY, 14)
+	var record_schema := ObjectSchema.new()
+	record_schema.add_field("id", ObjectSchema.U32)
+	record_schema.add_field(
+		"name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 }
+	)
+	var schema := ObjectSchema.new()
+	schema.add_field(
+		"v",
+		ObjectSchema.RECORD_ARRAY,
+		{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": record_schema }
+	)
+	var first := Record.new()
+	first.id = 0x11223344
+	first.name = "a"
+	var second := Record.new()
+	second.id = 0x55667788
+	second.name = "bc"
+	assert_bytes_eq(
+		_schema_value(schema, [first, second]),
+		[
+			2,
+			0x44, 0x33, 0x22, 0x11, 1, 0x61,
+			0x88, 0x77, 0x66, 0x55, 2, 0x62, 0x63,
+		]
+	)
+
+
+func test_write_repeated_writes_object_count_times() -> void:
+	var schema := ObjectSchema.new()
+	schema.add_field("v", ObjectSchema.U8)
+	var object := OneValue.new()
+	object.v = 7
+	var writer = memory_writer(1024)
+	writer.write_repeated(object, schema, 3)
+	assert_bytes_eq(finalize(writer), [7, 7, 7])
+
+
+func test_write_many_repeated_object_fast_path() -> void:
+	var schema := ObjectSchema.new()
+	schema.add_field("v", ObjectSchema.U8)
+	var object := OneValue.new()
+	object.v = 9
+	var writer = memory_writer(1024)
+	writer.write_many([object, object, object], schema)
+	assert_bytes_eq(finalize(writer), [9, 9, 9])

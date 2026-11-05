@@ -13,4 +13,4 @@ func bench_godot_json() -> void:
 		var result := best_of_n(func(): return file_godot("godot_json", size_mib, func(file):
 			data.write_json_stream(file, save)
 		), n)
-		record_plain("Godot JSON (streamed)", size_mib, result)
+		record_plain("Godot JSON (streamed)", size_mib, result, save.entity_count)

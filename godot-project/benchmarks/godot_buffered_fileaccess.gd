@@ -106,4 +106,4 @@ func bench_godot_file_primitives_buffered() -> void:
 			writer.flush()
 		), n)
 		
-		record_plain("Godot buffered FileAccess", size_mib, result)
+		record_plain("Godot buffered FileAccess", size_mib, result, save.entity_count)
