@@ -110,12 +110,6 @@ class GameSave:
 	var world: World
 	var entity_count: int
 
-class LootData:
-	var id: int
-	var name: String
-	var count: int
-	var rarity: int
-
 
 class Entity:
 	# uint64
@@ -131,7 +125,18 @@ class Entity:
 	
 	# 0 - 255
 	var flags: int
-	var loot: Array[LootData]
+
+	# loot, flattened into two fixed slots so the schema only uses
+	# supported field kinds (no nested record array)
+	var loot_count: int
+	var loot0_id: int
+	var loot0_name: String
+	var loot0_count: int
+	var loot0_rarity: int
+	var loot1_id: int
+	var loot1_name: String
+	var loot1_count: int
+	var loot1_rarity: int
 
 
 
@@ -259,14 +264,6 @@ class BinaryGameSave extends BinaryBase:
 		add_field("world", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
 		add_field("entity_count", ObjectSchema.U32)
 
-class BinaryLootData extends BinaryBase:
-	func _init() -> void:
-		add_field("id", ObjectSchema.U32)
-		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("count", ObjectSchema.U8)
-		add_field("rarity", ObjectSchema.U8)
-
-
 class BinaryEntity extends BinaryBase:
 	func _init() -> void:
 		add_field("id", ObjectSchema.U64)
@@ -277,16 +274,16 @@ class BinaryEntity extends BinaryBase:
 		add_field("health", ObjectSchema.F32)
 		add_field("color", ObjectSchema.COLOR)
 		add_field("flags", ObjectSchema.U8)
-		var loot_schema := ObjectSchema.new()
-		loot_schema.add_field("id", ObjectSchema.U32)
-		loot_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		loot_schema.add_field("count", ObjectSchema.U8)
-		loot_schema.add_field("rarity", ObjectSchema.U8)
-		add_field(
-			"loot",
-			ObjectSchema.RECORD_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": loot_schema }
-		)
+		# loot flattened into two fixed slots
+		add_field("loot_count", ObjectSchema.U8)
+		add_field("loot0_id", ObjectSchema.U32)
+		add_field("loot0_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+		add_field("loot0_count", ObjectSchema.U8)
+		add_field("loot0_rarity", ObjectSchema.U8)
+		add_field("loot1_id", ObjectSchema.U32)
+		add_field("loot1_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+		add_field("loot1_count", ObjectSchema.U8)
+		add_field("loot1_rarity", ObjectSchema.U8)
 
 
 # --- benchmark entity helpers ---
@@ -311,14 +308,15 @@ func _fill_entity_record(record: Entity, index: int) -> void:
 	record.health = 100.0 - (index & 63)
 	record.color = Color((index & 7) / 7.0, 0.5, 0.25, 1.0)
 	record.flags = index & 0xFF
-	if record.loot.size() != 2:
-		record.loot = [LootData.new(), LootData.new()]
-	for slot in 2:
-		var entry: LootData = record.loot[slot]
-		entry.id = index * 2 + slot
-		entry.name = "Loot_%d" % slot
-		entry.count = 1 + slot
-		entry.rarity = slot & 7
+	record.loot_count = 2
+	record.loot0_id = index * 2
+	record.loot0_name = "Loot_0"
+	record.loot0_count = 1
+	record.loot0_rarity = 0
+	record.loot1_id = index * 2 + 1
+	record.loot1_name = "Loot_1"
+	record.loot1_count = 2
+	record.loot1_rarity = 1
 
 
 func _fill_base_entity(entity: BinaryEntity, index: int) -> void:
@@ -330,14 +328,15 @@ func _fill_base_entity(entity: BinaryEntity, index: int) -> void:
 	entity.health = 100.0 - (index & 63)
 	entity.color = Color((index & 7) / 7.0, 0.5, 0.25, 1.0)
 	entity.flags = index & 0xFF
-	if entity.loot == null or entity.loot.size() != 2:
-		entity.loot = [BinaryLootData.new(), BinaryLootData.new()]
-	for slot in 2:
-		var entry: BinaryLootData = entity.loot[slot]
-		entry.id = index * 2 + slot
-		entry.name = "Loot_%d" % slot
-		entry.count = 1 + slot
-		entry.rarity = slot & 7
+	entity.loot_count = 2
+	entity.loot0_id = index * 2
+	entity.loot0_name = "Loot_0"
+	entity.loot0_count = 1
+	entity.loot0_rarity = 0
+	entity.loot1_id = index * 2 + 1
+	entity.loot1_name = "Loot_1"
+	entity.loot1_count = 2
+	entity.loot1_rarity = 1
 
 
 func _entity_schema() -> ObjectSchema:
@@ -350,16 +349,16 @@ func _entity_schema() -> ObjectSchema:
 	schema.add_field("health", ObjectSchema.F32)
 	schema.add_field("color", ObjectSchema.COLOR)
 	schema.add_field("flags", ObjectSchema.U8)
-	var loot_schema := ObjectSchema.new()
-	loot_schema.add_field("id", ObjectSchema.U32)
-	loot_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-	loot_schema.add_field("count", ObjectSchema.U8)
-	loot_schema.add_field("rarity", ObjectSchema.U8)
-	schema.add_field(
-		"loot",
-		ObjectSchema.RECORD_ARRAY,
-		{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": loot_schema }
-	)
+	# loot flattened into two fixed slots
+	schema.add_field("loot_count", ObjectSchema.U8)
+	schema.add_field("loot0_id", ObjectSchema.U32)
+	schema.add_field("loot0_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+	schema.add_field("loot0_count", ObjectSchema.U8)
+	schema.add_field("loot0_rarity", ObjectSchema.U8)
+	schema.add_field("loot1_id", ObjectSchema.U32)
+	schema.add_field("loot1_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+	schema.add_field("loot1_count", ObjectSchema.U8)
+	schema.add_field("loot1_rarity", ObjectSchema.U8)
 	return schema
 
 
@@ -398,8 +397,8 @@ func refill_entity_pool(pool: Array, start_index: int) -> void:
 		record.id = index + 1000
 		record.position = Vector3(index * 0.5, -index * 0.25, index & 0xFF)
 		record.health = 100.0 - (index & 63)
-		record.loot[0].id = index * 2
-		record.loot[1].id = index * 2 + 1
+		record.loot0_id = index * 2
+		record.loot1_id = index * 2 + 1
 
 
 func refill_base_entity_pool(pool: Array, start_index: int) -> void:
@@ -409,8 +408,8 @@ func refill_base_entity_pool(pool: Array, start_index: int) -> void:
 		entity.id = index + 1000
 		entity.position = Vector3(index * 0.5, -index * 0.25, index & 0xFF)
 		entity.health = 100.0 - (index & 63)
-		entity.loot[0].id = index * 2
-		entity.loot[1].id = index * 2 + 1
+		entity.loot0_id = index * 2
+		entity.loot1_id = index * 2 + 1
 
 
 func entity_batch(start_index: int, count: int) -> Array:

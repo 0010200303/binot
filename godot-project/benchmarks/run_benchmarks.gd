@@ -46,17 +46,24 @@ func _initialize() -> void:
 		return String(a.get_meta("path")) < String(b.get_meta("path"))
 	)
 	
-	var all_results: Array[Dictionary] = []
-	for suite in suites:
-		for method_name in _ordered_methods(suite):
-			suite.call(method_name)
-		all_results.append_array(suite.results)
-		suite.results.clear()
+	# run one size at a time so a complete table per size (all benchmarks)
+	# can be printed as soon as that size is done
+	var total_rows := 0
+	for size_mib in sizes:
+		var size_results: Array[Dictionary] = []
+		for suite in suites:
+			suite.sizes = PackedInt32Array([size_mib])
+			for method_name in _ordered_methods(suite):
+				suite.call(method_name)
+				size_results.append_array(suite.results)
+				suite.results.clear()
+		
+		total_rows += size_results.size()
+		print()
+		_print_table(size_results)
 	
 	print()
-	_print_table(all_results)
-	print()
-	print("benchmarks: %d result rows" % all_results.size())
+	print("benchmarks: %d result rows" % total_rows)
 	quit(0)
 
 func _ordered_methods(suite) -> Array[String]:
@@ -128,23 +135,23 @@ func _print_table(results: Array[Dictionary]) -> void:
 		print("| %s | %s | %s | %s | %s |" % [
 			"benchmark".rpad(label_width),
 			"file size".rpad(file_width),
-			"seconds".rpad(seconds_width),
 			"MiB/s".rpad(throughput_width),
+			"seconds".rpad(seconds_width),
 			"entities/s".rpad(entity_width),
 		])
 		print("| %s | %s | %s | %s | %s |" % [
 			"-".repeat(label_width),
 			"-".repeat(file_width),
-			"-".repeat(seconds_width),
 			"-".repeat(throughput_width),
+			"-".repeat(seconds_width),
 			"-".repeat(entity_width),
 		])
 		for result in by_size[size_mib]:
 			print("| %s | %s | %s | %s | %s |" % [
 				result.label.rpad(label_width),
 				_file_label(result).rpad(file_width),
-				("%.3f" % result.seconds).lpad(seconds_width),
 				("%.1f" % result.mib_per_second).lpad(throughput_width),
+				("%.3f" % result.seconds).lpad(seconds_width),
 				(
 					"-" if result.get("entity_count", 0) <= 0
 					else _format_entity_rate(result.entities_per_second)
