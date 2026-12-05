@@ -7,18 +7,38 @@
 
 using namespace binot;
 
+std::unordered_map<uint64_t, godot::Ref<ObjectSchema>> BinaryBase::shared_schema_cache;
+
 void BinaryBase::add_field(
   const godot::String& name,
   const ObjectSchema::FieldKind kind,
   const godot::Dictionary& options
 ) {
+  const godot::Ref<godot::Script> script = this->get_script();
+  const uint64_t script_id = script.is_valid() ? static_cast<uint64_t>(script->get_instance_id()) : 0;
+
+  // schema already exists in cache so skip this call
+  if (this->schema_from_cache == true)
+    return;
+
+  if (script_id != 0 && this->schema.is_null()) {
+    auto found = shared_schema_cache.find(script_id);
+    if (found != shared_schema_cache.end()) {
+      this->set_schema(found->second);
+      return;
+    }
+  }
+
   if (this->schema.is_null())
     this->schema = godot::Ref<ObjectSchema>(memnew(ObjectSchema()));
-  
+
   this->schema->add_field(name, kind, options);
   this->field_names.push_back(godot::StringName(name));
   this->values.push_back(godot::Variant());
   this->notify_property_list_changed();
+
+  if (script_id != 0)
+    shared_schema_cache[script_id] = this->schema;
 }
 
 static godot::Variant::Type field_variant_type(
@@ -193,6 +213,7 @@ void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
   for (int64_t i = 0; i < count; ++i)
     this->field_names[i] = this->schema->get_field_name(i);
 
+  this->schema_from_cache = true;
   this->notify_property_list_changed();
 }
 

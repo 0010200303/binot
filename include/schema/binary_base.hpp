@@ -2,11 +2,13 @@
 #define BINOT_BINARY_BASE_HPP
 
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -24,9 +26,12 @@ namespace binot {
     GDCLASS(BinaryBase, RefCounted)
 
     private:
+      static std::unordered_map<uint64_t, godot::Ref<ObjectSchema>> shared_schema_cache;
+
       godot::Ref<ObjectSchema> schema;
       godot::Array values;
       std::vector<godot::StringName> field_names;
+      bool schema_from_cache = false;
 
     protected:
       static void _bind_methods();
