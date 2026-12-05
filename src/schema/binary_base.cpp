@@ -176,6 +176,26 @@ void BinaryBase::add_field_bound(
   this->add_field(name, static_cast<ObjectSchema::FieldKind>(kind), options);
 }
 
+void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
+  if (this->schema == new_schema)
+    return;
+
+  if (new_schema.is_valid() == false)
+    return;
+
+  this->schema = new_schema;
+  this->values.clear();
+
+  const int64_t count = this->schema->get_field_count();
+  this->field_names.resize(count);
+  this->values.resize(count);
+
+  for (int64_t i = 0; i < count; ++i)
+    this->field_names[i] = this->schema->get_field_name(i);
+
+  this->notify_property_list_changed();
+}
+
 void BinaryBase::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
@@ -183,6 +203,12 @@ void BinaryBase::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("add_field", "name", "kind", "options"),
     &BinaryBase::add_field_bound, DEFVAL(godot::Dictionary())
+  );
+  ClassDB::bind_method(
+    D_METHOD("set_schema", "schema"), &BinaryBase::set_schema
+  );
+  ClassDB::bind_method(
+    D_METHOD("get_schema"), &BinaryBase::get_schema
   );
   ClassDB::bind_method(
     D_METHOD("set_field", "name", "value"), &BinaryBase::set_field

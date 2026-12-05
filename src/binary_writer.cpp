@@ -155,7 +155,7 @@ void BinaryWriter::close() {
 }
 
 void BinaryWriter::append(const void* data, const size_t size) {
-  if (this->has_error() == true)
+  if (this->has_error() == true || size == 0)
     return;
 
   // larger than whole -> flush and write data immediately

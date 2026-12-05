@@ -58,6 +58,9 @@ namespace binot {
         const godot::Dictionary& options = godot::Dictionary()
       );
 
+      void set_schema(const godot::Ref<ObjectSchema>& new_schema);
+      godot::Ref<ObjectSchema> get_schema() const { return this->schema; }
+
       void set_field(
         const godot::StringName& name,
         const godot::Variant& value

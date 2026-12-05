@@ -64,21 +64,29 @@ namespace binot {
         const godot::Dictionary& options = godot::Dictionary()
       );
 
-      void add_field_bound(
+      inline void add_field_bound(
         const godot::String& name,
         const int64_t kind,
         const godot::Dictionary& options = godot::Dictionary()
       );
 
-      int64_t get_field_count() const {
+      inline int64_t get_field_count() const {
         return static_cast<int64_t>(this->fields.size());
       }
 
-      FieldKind get_field_kind(const int64_t index) const {
+      inline FieldKind get_field_kind(const int64_t index) const {
         return this->fields[static_cast<size_t>(index)].kind;
       }
 
-      void write_value(
+      inline godot::StringName get_field_name(const int64_t index) const {
+        return this->fields[static_cast<size_t>(index)].name;
+      }
+
+      inline const Field& get_field(const int64_t index) const {
+        return this->fields[static_cast<size_t>(index)];
+      }
+
+      inline void write_value(
         BinaryWriter& writer,
         const godot::Variant& value,
         const Field& field
@@ -93,7 +101,6 @@ namespace binot {
         BinaryWriter& writer,
         const godot::Object* object
       ) const;
-
   };
 }
 
