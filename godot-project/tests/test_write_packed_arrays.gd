@@ -570,8 +570,8 @@ func test_packed_vector2_array_float_format_validated_but_ignored() -> void:
 		_prefix(payload.size(), BinaryWriter.LENGTH_U64), _raw(payload),
 	])
 	for float_format in [
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F32,
-		BinaryWriter.FORMAT_F64, BinaryWriter.FORMAT_F32_INF_NAN,
+		BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF),
+		(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), BinaryWriter.F32,
 	]:
 		var writer = memory_writer(64)
 		writer.write_packed_vector2_array(payload, BinaryWriter.LENGTH_U64, float_format)
@@ -632,7 +632,7 @@ func test_packed_vector3_array_float_format_validated_but_ignored() -> void:
 	var expected := _bytes([
 		_prefix(payload.size(), BinaryWriter.LENGTH_U64), _raw(payload),
 	])
-	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F64]:
+	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)]:
 		var writer = memory_writer(64)
 		writer.write_packed_vector3_array(payload, BinaryWriter.LENGTH_U64, float_format)
 		assert_no_error(writer)
@@ -692,7 +692,7 @@ func test_packed_vector4_array_float_format_validated_but_ignored() -> void:
 	var expected := _bytes([
 		_prefix(payload.size(), BinaryWriter.LENGTH_U64), _raw(payload),
 	])
-	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F64]:
+	for float_format in [BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)]:
 		var writer = memory_writer(64)
 		writer.write_packed_vector4_array(payload, BinaryWriter.LENGTH_U64, float_format)
 		assert_no_error(writer)
@@ -809,7 +809,7 @@ func test_invalid_float_format_rejected_for_packed_vectors() -> void:
 	]
 	assert_eq(cases.size(), 3)
 	for case in cases:
-		for bad_format in [6, 7, 255, -1]:
+		for bad_format in [8, 9, 255, -1]:
 			var writer = memory_writer(64)
 			case[0].call(writer, bad_format)
 			assert_error(

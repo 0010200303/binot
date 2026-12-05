@@ -86,8 +86,8 @@ func test_write_color_channel_error_matrix() -> void:
 		[Color(0.0, NAN, 0.0, 1.0), 4, BinaryWriter.F32_NAN],
 		[Color(0.0, 0.0, NAN, 1.0), 8, BinaryWriter.F32_NAN],
 		[Color(0.0, 0.0, 0.0, NAN), 12, BinaryWriter.F32_NAN],
-		[Color(INF, 0.0, 0.0, 1.0), 0, BinaryWriter.FORMAT_F32_INF],
-		[Color(0.0, -INF, 0.0, 1.0), 4, BinaryWriter.FORMAT_F32_INF],
+		[Color(INF, 0.0, 0.0, 1.0), 0, BinaryWriter.F32_INF],
+		[Color(0.0, -INF, 0.0, 1.0), 4, BinaryWriter.F32_INF],
 	]
 	for case in cases:
 		var writer = memory_writer(64)
@@ -134,7 +134,7 @@ func test_write_color_interleaves_with_other_writes() -> void:
 	var writer = memory_writer(64)
 	writer.write_u8(0xAA)
 	writer.write_color(color)
-	writer.write_int(300, false, BinaryWriter.LENGTH_U16)
+	writer.write_int(300, (BinaryWriter.LENGTH_U16) | BinaryWriter.INT_NO_TRUNCATE)
 	assert_no_error(writer)
 	var expected := _bytes([
 		[0xAA], _color_bytes(color), _le(300, 2),
@@ -175,10 +175,7 @@ func test_variant_color_float_format_is_ignored() -> void:
 	var default_writer = memory_writer(64)
 	default_writer.write_variant(color)
 	var f64_writer = memory_writer(64)
-	f64_writer.write_variant(
-		color, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.FORMAT_F64
-	)
+	f64_writer.write_variant(color, BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_no_error(default_writer)
 	assert_no_error(f64_writer)
 	assert_bytes_eq(finalize(default_writer), finalize(f64_writer))

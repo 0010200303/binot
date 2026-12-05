@@ -17,35 +17,35 @@ void ObjectSchema::add_field(
 
   switch (field.kind) {
     case FieldKind::I8:
-      field.int_format = IntFormat::FORMAT_I8;
+      field.int_format = I8;
       break;
     case FieldKind::U8:
-      field.int_format = IntFormat::FORMAT_U8;
+      field.int_format = U8;
       break;
     case FieldKind::I16: 
-      field.int_format = IntFormat::FORMAT_I16;
+      field.int_format = I16;
       break;
     case FieldKind::U16: 
-      field.int_format = IntFormat::FORMAT_U16;
+      field.int_format = U16;
       break;
     case FieldKind::I32: 
-      field.int_format = IntFormat::FORMAT_I32;
+      field.int_format = I32;
       break;
     case FieldKind::U32: 
-      field.int_format = IntFormat::FORMAT_U32;
+      field.int_format = U32;
       break;
     case FieldKind::I64: 
-      field.int_format = IntFormat::FORMAT_I64;
+      field.int_format = I64;
       break;
     case FieldKind::U64: 
-      field.int_format = IntFormat::FORMAT_U64;
+      field.int_format = U64;
       break;
 
     case FieldKind::F32:
-      field.float_format = FloatFormat::FORMAT_F32;
+      field.float_format = F32;
       break;
     case FieldKind::F64:
-      field.float_format = FloatFormat::FORMAT_F64;
+      field.float_format = F64;
       break;
 
     default:
@@ -55,12 +55,10 @@ void ObjectSchema::add_field(
   // holy double casts
   if (options.has("length_kind"))
     field.length_kind = static_cast<LengthKind>(static_cast<int64_t>(options["length_kind"]));
-  if (options.has("truncate"))
-    field.truncate = static_cast<bool>(options["truncate"]);
   if (options.has("int_format"))
-    field.int_format = static_cast<IntFormat>(static_cast<int64_t>(options["int_format"]));
+    field.int_format = static_cast<unsigned char>(static_cast<int64_t>(options["int_format"]));
   if (options.has("float_format"))
-    field.float_format = static_cast<FloatFormat>(static_cast<int64_t>(options["float_format"]));
+    field.float_format = static_cast<unsigned char>(static_cast<int64_t>(options["float_format"]));
   if (options.has("allow_homogeneous"))
     field.allow_homogeneous = static_cast<bool>(options["allow_homogeneous"]);
   this->fields.push_back(std::move(field));
@@ -80,7 +78,7 @@ void ObjectSchema::write_value(
     case FieldKind::U32:
     case FieldKind::I64:
     case FieldKind::U64:
-      writer.write_int(value, field.truncate, field.int_format);
+      writer.write_int(value, field.int_format);
       break;
 
     case FieldKind::F32:
@@ -93,19 +91,19 @@ void ObjectSchema::write_value(
       break;
 
     case FieldKind::BOOL:
-      writer.write_int(value.booleanize() ? 1 : 0, false, IntFormat::FORMAT_U8);
+      writer.write_int(value.booleanize() ? 1 : 0, U8);
       break;
 
     case FieldKind::VARIANT:
       writer.write_variant(
-        value, field.length_kind, field.truncate,
+        value, field.length_kind,
         field.int_format, field.float_format,
         field.allow_homogeneous
       );
       break;
     case FieldKind::ARRAY:
       writer.write_array(
-        value, field.length_kind, field.truncate,
+        value, field.length_kind,
         field.int_format, field.float_format,
         field.allow_homogeneous
       );
@@ -115,26 +113,26 @@ void ObjectSchema::write_value(
       writer.write_vector2(value, field.float_format);
       break;
     case FieldKind::VECTOR2I:
-      writer.write_vector2i(value, field.truncate, field.int_format);
+      writer.write_vector2i(value, field.int_format);
       break;
     case FieldKind::VECTOR3:
       writer.write_vector3(value, field.float_format);
       break;
     case FieldKind::VECTOR3I:
-      writer.write_vector3i(value, field.truncate, field.int_format);
+      writer.write_vector3i(value, field.int_format);
       break;
     case FieldKind::VECTOR4:
       writer.write_vector4(value, field.float_format);
       break;
     case FieldKind::VECTOR4I:
-      writer.write_vector4i(value, field.truncate, field.int_format);
+      writer.write_vector4i(value, field.int_format);
       break;
 
     case FieldKind::RECT2:
       writer.write_rect2(value, field.float_format);
       break;
     case FieldKind::RECT2I:
-      writer.write_rect2i(value, field.truncate, field.int_format);
+      writer.write_rect2i(value, field.int_format);
       break;
     case FieldKind::BASIS:
       writer.write_basis(value, field.float_format);

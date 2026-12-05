@@ -372,10 +372,7 @@ func test_empty_typed_array_respects_prefix_kinds_and_ignores_homogeneous_flag()
 	for kind in widths:
 		for allow_homogeneous in [true, false]:
 			var writer = memory_writer(64)
-			writer.write_array(
-				ints, kind, false, BinaryWriter.FORMAT_I64,
-				BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
-			)
+			writer.write_array(ints, kind, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous)
 			assert_no_error(writer)
 			var expected := PackedByteArray()
 			expected.resize(widths[kind])
@@ -792,10 +789,7 @@ func test_typed_int_array_differs_from_plain_array() -> void:
 # opt out of the homogeneous path
 func test_allow_homogeneous_false_uses_element_tags() -> void:
 	var writer = memory_writer(64)
-	writer.write_array(
-		[1, 2], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
-	)
+	writer.write_array([1, 2], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, false)
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
@@ -810,10 +804,7 @@ func test_allow_homogeneous_false_uses_element_tags() -> void:
 func test_typed_array_wins_over_allow_homogeneous_false() -> void:
 	var typed: Array[int] = [1, 2]
 	var writer = memory_writer(64)
-	writer.write_array(
-		typed, BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
-	)
+	writer.write_array(typed, BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, false)
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
@@ -825,10 +816,7 @@ func test_allow_homogeneous_false_leaves_mixed_array_unchanged() -> void:
 	var default_writer = memory_writer(64)
 	default_writer.write_array(arr)
 	var opt_out_writer = memory_writer(64)
-	opt_out_writer.write_array(
-		arr, BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
-	)
+	opt_out_writer.write_array(arr, BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, false)
 	assert_no_error(default_writer)
 	assert_no_error(opt_out_writer)
 	assert_bytes_eq(finalize(default_writer), finalize(opt_out_writer))
@@ -974,10 +962,7 @@ func test_nested_empty_inner_arrays() -> void:
 
 func test_nested_outer_allow_homogeneous_false() -> void:
 	var writer = memory_writer(256)
-	writer.write_array(
-		[[1, 2], [3]], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, false
-	)
+	writer.write_array([[1, 2], [3]], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, false)
 	assert_no_error(writer)
 	# opt out affects only the outer array, nested arrays keep the homogeneous path
 	var expected := _bytes([
@@ -1154,13 +1139,13 @@ func test_packed_array_big_endian_prefix_only() -> void:
 # formats and endianness
 func test_homogeneous_int_format_propagation() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_I8, [1, -2], 1],
+		[BinaryWriter.I8, [1, -2], 1],
 		[BinaryWriter.LENGTH_U8, [200, 1], 1],
-		[BinaryWriter.FORMAT_I16, [1, -2], 2],
+		[(BinaryWriter.I16 | BinaryWriter.INT_NO_TRUNCATE), [1, -2], 2],
 		[BinaryWriter.LENGTH_U16, [60000, 1], 2],
-		[BinaryWriter.FORMAT_I32, [1, -2], 4],
+		[(BinaryWriter.I32 | BinaryWriter.INT_NO_TRUNCATE), [1, -2], 4],
 		[BinaryWriter.LENGTH_U32, [3000000000, 1], 4],
-		[BinaryWriter.FORMAT_I64, [1, -2], 8],
+		[(BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), [1, -2], 8],
 		[BinaryWriter.LENGTH_U64, [-1, 1], 8],
 	]
 	for entry in cases:
@@ -1169,25 +1154,23 @@ func test_homogeneous_int_format_propagation() -> void:
 			payload.append_array(_le(value, entry[2]))
 		var expected := _bytes([_homogeneous_head(2, TAG_INT), payload])
 		var writer = memory_writer(64)
-		writer.write_array(entry[1], BinaryWriter.LENGTH_U32, false, entry[0])
+		writer.write_array(entry[1], BinaryWriter.LENGTH_U32, entry[0])
 		assert_no_error(writer, "int format %d" % entry[0])
 		assert_bytes_eq(finalize(writer), expected, "int format %d" % entry[0])
 
 func test_homogeneous_float_format_propagation() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_F32_INF_NAN, _f32(1.5)],
-		[BinaryWriter.FORMAT_F32_INF, _f32(1.5)],
-		[BinaryWriter.FORMAT_F32, _f32(1.5)],
-		[BinaryWriter.FORMAT_F64_INF_NAN, _f64(1.5)],
-		[BinaryWriter.FORMAT_F64_INF, _f64(1.5)],
-		[BinaryWriter.FORMAT_F64, _f64(1.5)],
+		[BinaryWriter.F32, _f32(1.5)],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN), _f32(1.5)],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), _f32(1.5)],
+		[BinaryWriter.F64, _f64(1.5)],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN), _f64(1.5)],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), _f64(1.5)],
 	]
 	for entry in cases:
 		var expected := _bytes([_homogeneous_head(1, TAG_FLOAT), entry[1]])
 		var writer = memory_writer(64)
-		writer.write_array(
-			[1.5], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, entry[0]
-		)
+		writer.write_array([1.5], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), entry[0])
 		assert_no_error(writer, "float format %d" % entry[0])
 		assert_bytes_eq(finalize(writer), expected, "float format %d" % entry[0])
 
@@ -1202,10 +1185,7 @@ func test_geometry_float_width_propagation() -> void:
 			payload.append_array(_f64(comp))
 		var expected := _bytes([_homogeneous_head(1, case[1]), payload])
 		var writer = memory_writer(512)
-		writer.write_array(
-			[case[0]], BinaryWriter.LENGTH_U32, false,
-			BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
-		)
+		writer.write_array([case[0]], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 		assert_no_error(writer, "geometry tag %d" % case[1])
 		assert_eq(expected.size(), 5 + 8 * case[3].size(), "f64 width for tag %d" % case[1])
 		assert_bytes_eq(finalize(writer), expected, "f64 geometry tag %d" % case[1])
@@ -1223,14 +1203,14 @@ func test_geometry_int_format_propagation() -> void:
 			payload.append_array(_le(comp & 0xFF, 1))
 		var expected := _bytes([_homogeneous_head(1, case[1]), payload])
 		var writer = memory_writer(512)
-		writer.write_array([case[0]], BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8)
+		writer.write_array([case[0]], BinaryWriter.LENGTH_U32, BinaryWriter.LENGTH_U8)
 		assert_no_error(writer, "geometry tag %d" % case[1])
 		assert_bytes_eq(finalize(writer), expected, "u8 geometry tag %d" % case[1])
 		checked += 1
 	assert_eq(checked, 4)
 
 	var wide = memory_writer(128)
-	wide.write_array([Vector3i(1, -2, 3)], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I16)
+	wide.write_array([Vector3i(1, -2, 3)], BinaryWriter.LENGTH_U32, (BinaryWriter.I16 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_no_error(wide)
 	assert_bytes_eq(
 		finalize(wide),
@@ -1262,7 +1242,7 @@ func test_geometry_big_endian_components() -> void:
 func test_typed_int_format_and_truncate_propagation() -> void:
 	var typed: Array[int] = [1, 300]
 	var writer = memory_writer(64)
-	writer.write_array(typed, BinaryWriter.LENGTH_U32, true, BinaryWriter.LENGTH_U8)
+	writer.write_array(typed, BinaryWriter.LENGTH_U32, BinaryWriter.U8)
 	assert_no_error(writer)
 	assert_bytes_eq(
 		finalize(writer),
@@ -1377,32 +1357,28 @@ func test_invalid_length_kind_zero_bytes() -> void:
 	assert_eq(prescan.get_total_bytes(), 0)
 
 func test_invalid_int_format_zero_bytes() -> void:
-	for bad_format in [8, 9, -1, 255]:
+	for bad_format in [16, 17, -1, 255]:
 		var writer = memory_writer(64)
-		writer.write_array([1], BinaryWriter.LENGTH_U32, false, bad_format)
+		writer.write_array([1], BinaryWriter.LENGTH_U32, bad_format)
 		assert_error(writer, BinaryWriter.UNKNOWN_INT_FORMAT, "format %d" % bad_format)
 		assert_eq(writer.get_total_bytes(), 0)
 		assert_bytes_eq(finalize(writer), [])
 
 	var prescan = memory_writer(64)
-	prescan.write_array([StringName()], BinaryWriter.LENGTH_U32, false, 8)
+	prescan.write_array([StringName()], BinaryWriter.LENGTH_U32, 16)
 	assert_error(prescan, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)
 
 func test_invalid_float_format_zero_bytes() -> void:
-	for bad_format in [6, 7, -1, 255]:
+	for bad_format in [8, 9, -1, 255]:
 		var writer = memory_writer(64)
-		writer.write_array(
-			[1.0], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, bad_format
-		)
+		writer.write_array([1.0], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), bad_format)
 		assert_error(writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT, "format %d" % bad_format)
 		assert_eq(writer.get_total_bytes(), 0)
 		assert_bytes_eq(finalize(writer), [])
 
 	var prescan = memory_writer(64)
-	prescan.write_array(
-		[StringName()], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64, 6
-	)
+	prescan.write_array([StringName()], BinaryWriter.LENGTH_U32, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), 8)
 	assert_error(prescan, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(prescan.get_total_bytes(), 0)
 
@@ -1411,7 +1387,7 @@ func test_invalid_float_format_zero_bytes() -> void:
 # errors on the optimized paths
 func test_homogeneous_mid_error_partial_bytes() -> void:
 	var writer = memory_writer(64)
-	writer.write_array([1, 300], BinaryWriter.LENGTH_U32, false, BinaryWriter.LENGTH_U8)
+	writer.write_array([1, 300], BinaryWriter.LENGTH_U32, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	var expected := _bytes([
 		_prefix(2, BinaryWriter.LENGTH_U32),
@@ -1436,7 +1412,7 @@ func test_homogeneous_float_mid_error_partial_bytes() -> void:
 func test_typed_mid_error_partial_bytes() -> void:
 	var typed: Array[int] = [1, 300]
 	var writer = memory_writer(64)
-	writer.write_array(typed, BinaryWriter.LENGTH_U32, false, BinaryWriter.LENGTH_U8)
+	writer.write_array(typed, BinaryWriter.LENGTH_U32, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	var expected := _bytes([
 		_typed_head(2, TAG_INT),
@@ -1458,7 +1434,7 @@ func test_string_overflow_in_homogeneous_array() -> void:
 
 func test_mid_error_is_sticky_on_optimized_path() -> void:
 	var writer = memory_writer(64)
-	writer.write_array([1, 300], BinaryWriter.LENGTH_U32, false, BinaryWriter.LENGTH_U8)
+	writer.write_array([1, 300], BinaryWriter.LENGTH_U32, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	var total := writer.get_total_bytes()
 	assert_eq(total, 6)
@@ -1519,7 +1495,7 @@ func test_typed_u8_count_255_succeeds() -> void:
 	assert_true(typed.is_typed())
 	assert_eq(typed.size(), 255)
 	var writer = memory_writer(1024)
-	writer.write_array(typed, BinaryWriter.LENGTH_U8, false, BinaryWriter.LENGTH_U8)
+	writer.write_array(typed, BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U8)
 	assert_no_error(writer)
 	var expected := _bytes([_typed_head(255, TAG_INT, BinaryWriter.LENGTH_U8)])
 	for i in 255:
@@ -1530,7 +1506,7 @@ func test_typed_u8_count_255_succeeds() -> void:
 func test_typed_u8_count_256_fails() -> void:
 	var typed := _int_sequence(256)
 	var writer = memory_writer(1024)
-	writer.write_array(typed, BinaryWriter.LENGTH_U8, false, BinaryWriter.LENGTH_U8)
+	writer.write_array(typed, BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(writer), [])
@@ -1814,7 +1790,7 @@ func test_nested_three_level_format_and_length_propagation() -> void:
 		[0x2C, 0xFE],
 	])
 	var int_writer = memory_writer(1024)
-	int_writer.write_array(int_value, BinaryWriter.LENGTH_U16, true, BinaryWriter.LENGTH_U8)
+	int_writer.write_array(int_value, BinaryWriter.LENGTH_U16, BinaryWriter.U8)
 	assert_no_error(int_writer)
 	assert_bytes_eq(finalize(int_writer), int_expected)
 
@@ -1829,10 +1805,7 @@ func test_nested_three_level_format_and_length_propagation() -> void:
 		_f64(1.5), _f64(-2.5),
 	])
 	var float_writer = memory_writer(1024)
-	float_writer.write_array(
-		float_value, BinaryWriter.LENGTH_U8, false,
-		BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
-	)
+	float_writer.write_array(float_value, BinaryWriter.LENGTH_U8, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_no_error(float_writer)
 	assert_bytes_eq(finalize(float_writer), float_expected)
 

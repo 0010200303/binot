@@ -169,13 +169,13 @@ func test_f32_rejects_nan() -> void:
 func test_f32_rejects_infinity() -> void:
 	var positive = memory_writer(64)
 	positive.write_f32(INF)
-	assert_error(positive, BinaryWriter.FORMAT_F32_INF)
+	assert_error(positive, BinaryWriter.F32_INF)
 	assert_eq(positive.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(positive), [])
 
 	var negative = memory_writer(64)
 	negative.write_f32(-INF)
-	assert_error(negative, BinaryWriter.FORMAT_F32_INF)
+	assert_error(negative, BinaryWriter.F32_INF)
 	assert_eq(negative.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(negative), [])
 
@@ -183,13 +183,13 @@ func test_f32_oversized_double_reports_inf() -> void:
 	# beyond-f32-range doubles cast to inf -> F32_INF
 	var positive = memory_writer(64)
 	positive.write_f32(1.0e39)
-	assert_error(positive, BinaryWriter.FORMAT_F32_INF)
+	assert_error(positive, BinaryWriter.F32_INF)
 	assert_eq(positive.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(positive), [])
 
 	var negative = memory_writer(64)
 	negative.write_f32(-1.0e39)
-	assert_error(negative, BinaryWriter.FORMAT_F32_INF)
+	assert_error(negative, BinaryWriter.F32_INF)
 	assert_eq(negative.get_total_bytes(), 0)
 	assert_bytes_eq(finalize(negative), [])
 

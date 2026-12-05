@@ -146,7 +146,18 @@ namespace binot {
 
         if (this->swap_bytes == true)
           bits = binot::bswap(bits);
-        this->append(&bits, sizeof(bits));
+
+        if (this->has_error() == true)
+          return;
+
+        // const size_t needed = this->pending + sizeof(U);
+        // if (needed <= this->buffer.size()) {
+        //   std::memcpy(this->buffer.data() + this->pending, &bits, sizeof(U));
+        //   this->pending = needed;
+        // }
+        // else {
+          this->append(&bits, sizeof(bits));
+        // }
       }
 
       // checks value against the range of T and records the error that
@@ -185,6 +196,21 @@ namespace binot {
       }
 
       void write_length_prefix(const size_t byte_length, const LengthKind length_kind);
+
+      bool is_float_valid(const double value, const unsigned char format);
+      bool is_int_valid(const int64_t value, const unsigned char format);
+
+      void write_float_components(
+        const double* values,
+        const unsigned char count,
+        const unsigned char format
+      );
+
+      void write_int_components(
+        const int64_t* values,
+        const unsigned char count,
+        const unsigned char format
+      );
 
     protected:
       static void _bind_methods();
@@ -273,45 +299,6 @@ namespace binot {
       inline size_t get_bytes_pending() const noexcept { return this->pending; }
       inline size_t get_total_bytes() const noexcept { return this->written + this->pending; }
 
-      // truncate = false (default): out of range values raise Error::OutOfRange
-      // truncate = true: the value is cast and truncated, no error is raised
-      inline void write_i8(const int64_t value, const bool truncate = false) {
-        this->write_int<int8_t>(value, truncate);
-      }
-      inline void write_u8(const int64_t value, const bool truncate = false) {
-        this->write_int<uint8_t>(value, truncate);
-      }
-      inline void write_i16(const int64_t value, const bool truncate = false) {
-        this->write_int<int16_t>(value, truncate);
-      }
-      inline void write_u16(const int64_t value, const bool truncate = false) {
-        this->write_int<uint16_t>(value, truncate);
-      }
-      inline void write_i32(const int64_t value, const bool truncate = false) {
-        this->write_int<int32_t>(value, truncate);
-      }
-      inline void write_u32(const int64_t value, const bool truncate = false) {
-        this->write_int<uint32_t>(value, truncate);
-      }
-      inline void write_i64(const int64_t value, const bool truncate = false) {
-        this->write_int<int64_t>(value, truncate);
-      }
-      inline void write_u64(const uint64_t value, const bool truncate = false) {
-        // every uint64_t value is representable so no range check
-        (void)truncate;
-        this->raw(value);
-      }
-
-      // normal variant fails on infity and nan values
-      // inf variant explicitly allows infite values
-      // inf_nan variant explicitly allows infinite and nan values
-      void write_f32_inf_nan(const double value);
-      void write_f32_inf(const double value);
-      void write_f32(const double value);
-      void write_f64_inf_nan(const double value);
-      void write_f64_inf(const double value);
-      void write_f64(const double value);
-
       void write_string_utf8(
         const godot::String& value,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND
@@ -319,96 +306,89 @@ namespace binot {
       // do not use if the source string contains NUL as a character!
       void write_string_utf8_null(const godot::String& value);
 
-      // writing any int based on IntFormat
-      void write_int(
-        const int64_t value,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT
-      );
-
-      // writing any floating point number based on FloatFormat
       void write_float(
         const double value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      void write_int(
+        const int64_t value,
+        const unsigned char int_format = DEFAULT_INT_FORMAT
       );
 
       void write_vector2(
         const godot::Vector2& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_vector2i(
         const godot::Vector2i& value,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT
+        const unsigned char int_format = DEFAULT_INT_FORMAT
       );
 
       void write_vector3(
         const godot::Vector3& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_vector3i(
         const godot::Vector3i& value,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT
+        const unsigned char int_format = DEFAULT_INT_FORMAT
       );
 
       void write_vector4(
         const godot::Vector4& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_vector4i(
         const godot::Vector4i& value,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT
+        const unsigned char int_format = DEFAULT_INT_FORMAT
       );
 
       void write_rect2(
         const godot::Rect2& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_rect2i(
         const godot::Rect2i& value,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT
+        const unsigned char int_format = DEFAULT_INT_FORMAT
       );
 
       void write_basis(
         const godot::Basis& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_transform2d(
         const godot::Transform2D& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_transform3d(
         const godot::Transform3D& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_plane(
         const godot::Plane& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_quaternion(
         const godot::Quaternion& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_aabb(
         const godot::AABB& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_projection(
         const godot::Projection& value,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_color(const godot::Color& value);
@@ -446,19 +426,19 @@ namespace binot {
       void write_packed_vector2_array(
         const godot::PackedVector2Array& arr,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_vector3_array(
         const godot::PackedVector3Array& arr,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_vector4_array(
         const godot::PackedVector4Array& arr,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       void write_packed_color_array(
@@ -470,9 +450,8 @@ namespace binot {
       void write_variant_untagged(
         const godot::Variant& value,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT,
         const bool allow_homogeneous = true
       );
 
@@ -480,9 +459,8 @@ namespace binot {
       void write_variant(
         const godot::Variant& value,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT,
         const bool allow_homogeneous = true
       );
 
@@ -492,9 +470,8 @@ namespace binot {
       void write_array(
         const godot::Array& arr,
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
-        const bool truncate = false,
-        const IntFormat int_format = DEFAULT_INT_FORMAT,
-        const FloatFormat float_format = DEFAULT_FLOAT_FORMAT,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT,
         const bool allow_homogeneous = true
       );
 
@@ -518,7 +495,6 @@ namespace binot {
 
       void write_int_bound(
         const int64_t value,
-        const bool truncate,
         const int64_t int_format
       );
 
@@ -526,6 +502,26 @@ namespace binot {
         const double value,
         const int64_t float_format
       );
+
+      // direct convenience writers; the f32/f64 forms reject their named
+      // special values, matching the pre-format API
+      void write_i8_bound(const int64_t value, const bool truncate);
+      void write_u8_bound(const int64_t value, const bool truncate);
+      void write_i16_bound(const int64_t value, const bool truncate);
+      void write_u16_bound(const int64_t value, const bool truncate);
+      void write_i32_bound(const int64_t value, const bool truncate);
+      void write_u32_bound(const int64_t value, const bool truncate);
+      void write_i64_bound(const int64_t value, const bool truncate);
+      void write_u64_bound(const int64_t value, const bool truncate);
+
+      void write_f32_bound(const double value);
+      void write_f32_inf_bound(const double value);
+      void write_f32_nan_bound(const double value);
+      void write_f32_inf_nan_bound(const double value);
+      void write_f64_bound(const double value);
+      void write_f64_inf_bound(const double value);
+      void write_f64_nan_bound(const double value);
+      void write_f64_inf_nan_bound(const double value);
 
       // geometry bridges: enum args arrive as ints from GDScript
       void write_vector2_bound(
@@ -535,7 +531,6 @@ namespace binot {
 
       void write_vector2i_bound(
         const godot::Vector2i& value,
-        const bool truncate,
         const int64_t int_format
       );
 
@@ -546,7 +541,6 @@ namespace binot {
 
       void write_vector3i_bound(
         const godot::Vector3i& value,
-        const bool truncate,
         const int64_t int_format
       );
 
@@ -557,7 +551,6 @@ namespace binot {
 
       void write_vector4i_bound(
         const godot::Vector4i& value,
-        const bool truncate,
         const int64_t int_format
       );
 
@@ -568,7 +561,6 @@ namespace binot {
 
       void write_rect2i_bound(
         const godot::Rect2i& value,
-        const bool truncate,
         const int64_t int_format
       );
 
@@ -610,7 +602,6 @@ namespace binot {
       void write_variant_bound(
         const godot::Variant& value,
         const int64_t length_kind,
-        const bool truncate,
         const int64_t int_format,
         const int64_t float_format,
         const bool allow_homogeneous
@@ -676,7 +667,6 @@ namespace binot {
       void write_variant_untagged_bound(
         const godot::Variant& value,
         const int64_t length_kind,
-        const bool truncate,
         const int64_t int_format,
         const int64_t float_format,
         const bool allow_homogeneous
@@ -685,7 +675,6 @@ namespace binot {
       void write_array_bound(
         const godot::Array& arr,
         const int64_t length_kind,
-        const bool truncate,
         const int64_t int_format,
         const int64_t float_format,
         const bool allow_homogeneous
@@ -695,8 +684,6 @@ namespace binot {
 
 VARIANT_ENUM_CAST(binot::Endian);
 VARIANT_ENUM_CAST(binot::LengthKind);
-VARIANT_ENUM_CAST(binot::IntFormat);
-VARIANT_ENUM_CAST(binot::FloatFormat);
 VARIANT_ENUM_CAST(binot::BinaryWriter::Error);
 
 #endif // BINOT_BINARY_WRITER_HPP

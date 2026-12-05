@@ -111,7 +111,7 @@ func memory_writer(buffer_size: int = 1024, endian: int = 0):
 # write_float, write_variant, write_array and the vector writers default to
 # DEFAULT_FLOAT_FORMAT, which follows the engine's real_t precision
 func default_float_is_f32() -> bool:
-	return BinaryWriter.DEFAULT_FLOAT_FORMAT == BinaryWriter.FORMAT_F32
+	return BinaryWriter.DEFAULT_FLOAT_FORMAT == (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
 
 func default_float_width() -> int:
 	return 4 if default_float_is_f32() else 8
@@ -121,6 +121,12 @@ func _default_float(value: float) -> Array:
 	if default_float_is_f32():
 		return Array(PackedFloat32Array([value]).to_byte_array())
 	return Array(PackedFloat64Array([value]).to_byte_array())
+
+# maps the old "truncate" boolean argument to the new format flag
+func int_format_with_truncate(int_format: int, truncate: bool) -> int:
+	if truncate:
+		return int_format & ~BinaryWriter.INT_NO_TRUNCATE
+	return int_format | BinaryWriter.INT_NO_TRUNCATE
 
 func default_float_nan_error() -> int:
 	return BinaryWriter.F32_NAN if default_float_is_f32() else BinaryWriter.F64_NAN

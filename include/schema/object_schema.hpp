@@ -44,9 +44,8 @@ namespace binot {
         godot::StringName name;
         FieldKind kind = FieldKind::UNKNOWN;
         LengthKind length_kind = DEFAULT_LENGTH_KIND;
-        IntFormat int_format = DEFAULT_INT_FORMAT;
-        FloatFormat float_format = DEFAULT_FLOAT_FORMAT;
-        bool truncate = false;
+        unsigned char int_format = DEFAULT_INT_FORMAT;
+        unsigned char float_format = DEFAULT_FLOAT_FORMAT;
         bool allow_homogeneous = true;
       };
 

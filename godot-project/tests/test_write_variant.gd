@@ -51,7 +51,7 @@ func _variant_bytes(value, endian: int = 0) -> PackedByteArray:
 
 func _variant_bytes_custom(value, truncate: bool, int_format: int, float_format: int, endian: int = 0) -> PackedByteArray:
 	var writer = _variant_writer(128, endian)
-	writer.write_variant(value, BinaryWriter.LENGTH_U64, truncate, int_format, float_format)
+	writer.write_variant(value, BinaryWriter.LENGTH_U64, int_format_with_truncate(int_format, truncate), float_format)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -74,10 +74,7 @@ func _variant_bytes_allow(
 	value, length_kind: int, allow_homogeneous: bool, endian: int = 0
 ) -> PackedByteArray:
 	var writer = _variant_writer(256, endian)
-	writer.write_variant(
-		value, length_kind, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
-	)
+	writer.write_variant(value, length_kind, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -86,10 +83,7 @@ func _untagged_bytes_allow(
 	value, length_kind: int, allow_homogeneous: bool, endian: int = 0
 ) -> PackedByteArray:
 	var writer = _variant_writer(256, endian)
-	writer.write_variant_untagged(
-		value, length_kind, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous
-	)
+	writer.write_variant_untagged(value, length_kind, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT, allow_homogeneous)
 	assert_no_error(writer)
 	writer.close()
 	return writer.get_sink().get_data()
@@ -400,18 +394,18 @@ func test_int_default_uses_i64() -> void:
 
 func test_int_formats_write_exact_payloads() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_I8, 42, [0x2A]],
+		[BinaryWriter.I8, 42, [0x2A]],
 		[BinaryWriter.LENGTH_U8, 200, [0xC8]],
-		[BinaryWriter.FORMAT_I16, -300, [0xD4, 0xFE]],
+		[(BinaryWriter.I16 | BinaryWriter.INT_NO_TRUNCATE), -300, [0xD4, 0xFE]],
 		[BinaryWriter.LENGTH_U16, 60000, [0x60, 0xEA]],
-		[BinaryWriter.FORMAT_I32, -70000, [0x90, 0xEE, 0xFE, 0xFF]],
+		[(BinaryWriter.I32 | BinaryWriter.INT_NO_TRUNCATE), -70000, [0x90, 0xEE, 0xFE, 0xFF]],
 		[BinaryWriter.LENGTH_U32, 3000000000, [0x00, 0x5E, 0xD0, 0xB2]],
-		[BinaryWriter.FORMAT_I64, -1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]],
+		[(BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), -1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]],
 		[BinaryWriter.LENGTH_U64, 1, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x02]
@@ -420,8 +414,8 @@ func test_int_formats_write_exact_payloads() -> void:
 
 func test_int_u64_reinterprets_negative_values() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(-1, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U64)
-	writer.write_variant(-2, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U64)
+	writer.write_variant(-1, BinaryWriter.LENGTH_U64, BinaryWriter.LENGTH_U64)
+	writer.write_variant(-2, BinaryWriter.LENGTH_U64, BinaryWriter.LENGTH_U64)
 	writer.close()
 	assert_bytes_eq(
 		writer.get_sink().get_data(),
@@ -433,13 +427,13 @@ func test_int_u64_reinterprets_negative_values() -> void:
 
 func test_int_truncate_skips_range_check() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(300, BinaryWriter.LENGTH_U64, true, BinaryWriter.FORMAT_I8)
+	writer.write_variant(300, BinaryWriter.LENGTH_U64, BinaryWriter.I8)
 	assert_no_error(writer)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x02, 0x2C])
 
 	var unsigned_writer = _variant_writer()
-	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, true, BinaryWriter.LENGTH_U8)
+	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, BinaryWriter.U8)
 	assert_no_error(unsigned_writer)
 	unsigned_writer.close()
 	assert_bytes_eq(unsigned_writer.get_sink().get_data(), [0x02, 0xFF])
@@ -454,25 +448,23 @@ func test_omitted_float_format_matches_explicit_default() -> void:
 	var omitted = _variant_writer()
 	omitted.write_variant(1.5)
 	var explicit = _variant_writer()
-	explicit.write_variant(
-		1.5, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
-	)
+	explicit.write_variant(1.5, BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT)
 	omitted.close()
 	explicit.close()
 	assert_bytes_eq(omitted.get_sink().get_data(), explicit.get_sink().get_data())
 
 func test_float_formats_write_exact_payloads() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_F32_INF_NAN, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
-		[BinaryWriter.FORMAT_F32_INF, -2.5, [0x00, 0x00, 0x20, 0xC0]],
-		[BinaryWriter.FORMAT_F32, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
-		[BinaryWriter.FORMAT_F64_INF_NAN, 1.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]],
-		[BinaryWriter.FORMAT_F64_INF, -2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xC0]],
-		[BinaryWriter.FORMAT_F64, 2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40]],
+		[BinaryWriter.F32, 1.5, [0x00, 0x00, 0xC0, 0x3F]],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN), -2.5, [0x00, 0x00, 0x20, 0xC0]],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), 1.5, [0x00, 0x00, 0xC0, 0x3F]],
+		[BinaryWriter.F64, 1.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x3F]],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN), -2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xC0]],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), 2.5, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x03]
@@ -481,16 +473,16 @@ func test_float_formats_write_exact_payloads() -> void:
 
 func test_float_inf_nan_accepts_special_values() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_F64_INF_NAN, NAN, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x7F]],
-		[BinaryWriter.FORMAT_F64_INF_NAN, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
-		[BinaryWriter.FORMAT_F64_INF, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
-		[BinaryWriter.FORMAT_F32_INF_NAN, NAN, [0x00, 0x00, 0xC0, 0x7F]],
-		[BinaryWriter.FORMAT_F32_INF_NAN, INF, [0x00, 0x00, 0x80, 0x7F]],
-		[BinaryWriter.FORMAT_F32_INF, INF, [0x00, 0x00, 0x80, 0x7F]],
+		[BinaryWriter.F64, NAN, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8, 0x7F]],
+		[BinaryWriter.F64, INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN), INF, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x7F]],
+		[BinaryWriter.F32, NAN, [0x00, 0x00, 0xC0, 0x7F]],
+		[BinaryWriter.F32, INF, [0x00, 0x00, 0x80, 0x7F]],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN), INF, [0x00, 0x00, 0x80, 0x7F]],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), entry[0])
 		assert_no_error(writer)
 		writer.close()
 		var expected := [0x03]
@@ -576,17 +568,17 @@ func test_inf_default_reports_after_tag() -> void:
 
 func test_float_format_reject_matrix() -> void:
 	var cases := [
-		[BinaryWriter.FORMAT_F64, NAN, BinaryWriter.F64_NAN],
-		[BinaryWriter.FORMAT_F64, INF, BinaryWriter.F64_INF],
-		[BinaryWriter.FORMAT_F64_INF, NAN, BinaryWriter.F64_NAN],
-		[BinaryWriter.FORMAT_F32, NAN, BinaryWriter.F32_NAN],
-		[BinaryWriter.FORMAT_F32, INF, BinaryWriter.F32_INF],
-		[BinaryWriter.FORMAT_F32, 1e39, BinaryWriter.F32_INF],
-		[BinaryWriter.FORMAT_F32_INF, NAN, BinaryWriter.F32_NAN],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), NAN, BinaryWriter.F64_NAN],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), INF, BinaryWriter.F64_INF],
+		[(BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN), NAN, BinaryWriter.F64_NAN],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), NAN, BinaryWriter.F32_NAN],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), INF, BinaryWriter.F32_INF],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF), 1e39, BinaryWriter.F32_INF],
+		[(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN), NAN, BinaryWriter.F32_NAN],
 	]
 	for entry in cases:
 		var writer = _variant_writer()
-		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, entry[0])
+		writer.write_variant(entry[1], BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), entry[0])
 		assert_error(writer, entry[2], "float format %d" % entry[0])
 		assert_eq(writer.get_bytes_written(), 0)
 		assert_eq(writer.get_bytes_pending(), 1)
@@ -596,14 +588,14 @@ func test_float_format_reject_matrix() -> void:
 
 func test_int_range_error_after_tag() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(300, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I8)
+	writer.write_variant(300, BinaryWriter.LENGTH_U64, (BinaryWriter.I8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x02])
 
 	var unsigned_writer = _variant_writer()
-	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, false, BinaryWriter.LENGTH_U8)
+	unsigned_writer.write_variant(-1, BinaryWriter.LENGTH_U64, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(unsigned_writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(unsigned_writer.get_total_bytes(), 1)
 
@@ -769,7 +761,7 @@ func test_geometry_explicit_f64_format() -> void:
 	expected.append_array(_f64(-2.5))
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			Vector2(1.5, -2.5), false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
+			Vector2(1.5, -2.5), false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
 		),
 		expected
 	)
@@ -780,7 +772,7 @@ func test_geometry_explicit_f64_format() -> void:
 	assert_bytes_eq(
 		_variant_bytes_custom(
 			Transform2D(Vector2(1.5, 2.5), Vector2(3.5, 4.5), Vector2(5.5, 6.5)),
-			false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
+			false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
 		),
 		matrix_expected
 	)
@@ -801,10 +793,7 @@ func test_geometry_int_vector_explicit_int_format() -> void:
 	)
 	# without truncate the first out-of-range component fails after the tag
 	var writer = _variant_writer()
-	writer.write_variant(
-		Vector2i(300, 2), BinaryWriter.LENGTH_U64, false,
-		BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
-	)
+	writer.write_variant(Vector2i(300, 2), BinaryWriter.LENGTH_U64, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_bytes_pending(), 1)
@@ -853,7 +842,7 @@ func test_color_float_format_is_ignored() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)
 	var default_bytes := _variant_bytes(color)
 	var f64_bytes := _variant_bytes_custom(
-		color, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
+		color, false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
 	)
 	assert_bytes_eq(f64_bytes, default_bytes, "write_color always writes f32")
 
@@ -933,7 +922,7 @@ func test_packed_vector2_array_variant_bytes() -> void:
 	assert_eq(expected.size(), 1 + 8 + 2 * 2 * default_float_width())
 	# float_format is validated but does not convert the raw payload
 	assert_bytes_eq(
-		_variant_bytes_custom(value, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64),
+		_variant_bytes_custom(value, false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)),
 		_variant_bytes(value),
 		"packed vector payload stays raw"
 	)
@@ -1553,10 +1542,7 @@ func test_nested_int_format_propagation() -> void:
 
 	# an out-of-range nested element fails after the heads and leaves no payload
 	var writer = _variant_writer()
-	writer.write_variant(
-		truncated, BinaryWriter.LENGTH_U64, false,
-		BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT
-	)
+	writer.write_variant(truncated, BinaryWriter.LENGTH_U64, (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_bytes_pending(), 1 + 8 + 1 + 8 + 1)
 	writer.close()
@@ -1566,7 +1552,7 @@ func test_nested_float_format_propagation() -> void:
 	var value := [[1.5]]
 	assert_bytes_eq(
 		_variant_bytes_custom(
-			value, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F64
+			value, false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
 		),
 		_deep_expected(2, BinaryWriter.LENGTH_U64, _f64(1.5), 0, 0x43)
 	)
@@ -1694,16 +1680,16 @@ func test_invalid_length_kind_is_rejected() -> void:
 		assert_eq(writer.get_total_bytes(), 0)
 
 func test_invalid_int_format_is_rejected() -> void:
-	for bad in [-1, 8, 100]:
+	for bad in [-1, 16, 100]:
 		var writer = _variant_writer()
-		writer.write_variant(42, BinaryWriter.LENGTH_U64, false, bad)
+		writer.write_variant(42, BinaryWriter.LENGTH_U64, bad)
 		assert_error(writer, BinaryWriter.UNKNOWN_INT_FORMAT, "int format %d" % bad)
 		assert_eq(writer.get_total_bytes(), 0)
 
 func test_invalid_float_format_is_rejected() -> void:
-	for bad in [-1, 6, 100]:
+	for bad in [-1, 8, 100]:
 		var writer = _variant_writer()
-		writer.write_variant(1.5, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, bad)
+		writer.write_variant(1.5, BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), bad)
 		assert_error(writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT, "float format %d" % bad)
 		assert_eq(writer.get_total_bytes(), 0)
 
@@ -1714,14 +1700,12 @@ func test_format_validation_precedes_variant_checks() -> void:
 	assert_eq(length_writer.get_total_bytes(), 0)
 
 	var int_writer = _variant_writer()
-	int_writer.write_variant(StringName("name"), BinaryWriter.LENGTH_U64, false, 99)
+	int_writer.write_variant(StringName("name"), BinaryWriter.LENGTH_U64, 99)
 	assert_error(int_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 	assert_eq(int_writer.get_total_bytes(), 0)
 
 	var float_writer = _variant_writer()
-	float_writer.write_variant(
-		StringName("name"), BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I64, 99
-	)
+	float_writer.write_variant(StringName("name"), BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), 99)
 	assert_error(float_writer, BinaryWriter.UNKNOWN_FLOAT_FORMAT)
 	assert_eq(float_writer.get_total_bytes(), 0)
 
@@ -1741,10 +1725,7 @@ func test_omitted_arguments_match_explicit_defaults() -> void:
 		implicit_writer.close()
 
 		var explicit_writer = _variant_writer()
-		explicit_writer.write_variant(
-			value, BinaryWriter.LENGTH_U64, false,
-				BinaryWriter.FORMAT_I64, BinaryWriter.DEFAULT_FLOAT_FORMAT
-		)
+		explicit_writer.write_variant(value, BinaryWriter.LENGTH_U64, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), BinaryWriter.DEFAULT_FLOAT_FORMAT)
 		explicit_writer.close()
 		assert_bytes_eq(
 			implicit_writer.get_sink().get_data(),
@@ -1761,53 +1742,43 @@ func test_partial_argument_lists_keep_defaults() -> void:
 	assert_bytes_eq(w2.get_sink().get_data(), expected)
 
 	var w3 = _variant_writer()
-	w3.write_variant(42, BinaryWriter.LENGTH_U8, false)
+	w3.write_variant(42, BinaryWriter.LENGTH_U8)
 	w3.close()
 	assert_bytes_eq(w3.get_sink().get_data(), expected)
 
 	var w4 = _variant_writer()
-	w4.write_variant(42, BinaryWriter.LENGTH_U8, false, BinaryWriter.FORMAT_I64)
+	w4.write_variant(42, BinaryWriter.LENGTH_U8, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE))
 	w4.close()
 	assert_bytes_eq(w4.get_sink().get_data(), expected)
 
 	var w5 = _variant_writer()
-	w5.write_variant(42, BinaryWriter.LENGTH_U8, false, BinaryWriter.FORMAT_I64, BinaryWriter.FORMAT_F32)
+	w5.write_variant(42, BinaryWriter.LENGTH_U8, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	w5.close()
 	assert_bytes_eq(w5.get_sink().get_data(), expected)
 
 func test_options_are_independent_per_variant_type() -> void:
 	var null_writer = _variant_writer()
-	null_writer.write_variant(
-		null, BinaryWriter.LENGTH_U8, true, BinaryWriter.FORMAT_I8, BinaryWriter.FORMAT_F32
-	)
+	null_writer.write_variant(null, BinaryWriter.LENGTH_U8, BinaryWriter.I8, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	null_writer.close()
 	assert_bytes_eq(null_writer.get_sink().get_data(), [0x00])
 
 	var bool_writer = _variant_writer()
-	bool_writer.write_variant(
-		true, BinaryWriter.LENGTH_U16, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
-	)
+	bool_writer.write_variant(true, BinaryWriter.LENGTH_U16, BinaryWriter.U8, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	bool_writer.close()
 	assert_bytes_eq(bool_writer.get_sink().get_data(), [0x01, 0x01])
 
 	var int_writer = _variant_writer()
-	int_writer.write_variant(
-		300, BinaryWriter.LENGTH_U8, true, BinaryWriter.FORMAT_I8, BinaryWriter.FORMAT_F32
-	)
+	int_writer.write_variant(300, BinaryWriter.LENGTH_U8, BinaryWriter.I8, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	int_writer.close()
 	assert_bytes_eq(int_writer.get_sink().get_data(), [0x02, 0x2C])
 
 	var float_writer = _variant_writer()
-	float_writer.write_variant(
-		1.5, BinaryWriter.LENGTH_U8, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
-	)
+	float_writer.write_variant(1.5, BinaryWriter.LENGTH_U8, BinaryWriter.U8, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	float_writer.close()
 	assert_bytes_eq(float_writer.get_sink().get_data(), [0x03, 0x00, 0x00, 0xC0, 0x3F])
 
 	var string_writer = _variant_writer()
-	string_writer.write_variant(
-		"ab", BinaryWriter.LENGTH_U8, true, BinaryWriter.LENGTH_U8, BinaryWriter.FORMAT_F32
-	)
+	string_writer.write_variant("ab", BinaryWriter.LENGTH_U8, BinaryWriter.U8, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	string_writer.close()
 	assert_bytes_eq(string_writer.get_sink().get_data(), [0x04, 0x02, 0x61, 0x62])
 
@@ -1818,7 +1789,7 @@ func test_big_endian_applies_to_payloads_and_prefixes() -> void:
 	var default_be := _default_float(1.5)
 	default_be.reverse()
 	var writer = _variant_writer(64, BinaryWriter.BIG)
-	writer.write_variant(0x01020304, BinaryWriter.LENGTH_U64, false, BinaryWriter.FORMAT_I32)
+	writer.write_variant(0x01020304, BinaryWriter.LENGTH_U64, (BinaryWriter.I32 | BinaryWriter.INT_NO_TRUNCATE))
 	writer.write_variant(1.5)
 	writer.write_variant("ab", BinaryWriter.LENGTH_U16)
 	writer.write_variant(null)

@@ -477,7 +477,7 @@ func _channel_error(channel: String) -> int:
 		"i32": return BinaryWriter.OUT_OF_RANGE_I32
 		"u32": return BinaryWriter.OUT_OF_RANGE_U32
 		"f32_nan": return BinaryWriter.F32_NAN
-		"f32_inf": return BinaryWriter.FORMAT_F32_INF
+		"f32_inf": return BinaryWriter.F32_INF
 		"f64_nan": return BinaryWriter.F64_NAN
 		"f64_inf": return BinaryWriter.F64_INF
 		"length_kind": return BinaryWriter.UNKNOWN_LENGTH_KIND

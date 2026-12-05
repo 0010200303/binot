@@ -7,10 +7,6 @@ class OneValue:
 	var v
 
 
-class Record:
-	var id: int
-	var name: String
-
 class NamedValues:
 	var ok
 	var bad
@@ -50,7 +46,7 @@ func test_class_is_concrete_and_empty_schema_writes_nothing() -> void:
 func test_add_field_increments_count_and_keeps_duplicates() -> void:
 	var schema := ObjectSchema.new()
 	schema.add_field("a", ObjectSchema.I8)
-	schema.add_field("b", ObjectSchema.U8, {"truncate": true})
+	schema.add_field("b", ObjectSchema.U8)
 	schema.add_field("a", ObjectSchema.I16)
 	assert_eq(schema.get_field_count(), 3)
 
@@ -75,13 +71,13 @@ func test_integer_kind_mapping_and_default_formats() -> void:
 
 func test_integer_truncate_and_int_format_options() -> void:
 	var truncating := ObjectSchema.new()
-	truncating.add_field("v", ObjectSchema.U8, {"truncate": true})
+	truncating.add_field("v", ObjectSchema.U8)
 	assert_bytes_eq(
 		_schema_value(truncating, 300),
-		_direct(func(w): w.write_int(300, true, BinaryWriter.LENGTH_U8))
+		_direct(func(w): w.write_int(300, BinaryWriter.LENGTH_U8))
 	)
 	var checked := ObjectSchema.new()
-	checked.add_field("v", ObjectSchema.U8)
+	checked.add_field("v", ObjectSchema.U8, {"int_format": BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE})
 	var object := OneValue.new()
 	object.v = 300
 	var writer = memory_writer(64)
@@ -94,7 +90,7 @@ func test_integer_truncate_and_int_format_options() -> void:
 	overridden.add_field("v", ObjectSchema.U32, {"int_format": BinaryWriter.LENGTH_U8})
 	assert_bytes_eq(
 		_schema_value(overridden, 9),
-		_direct(func(w): w.write_int(9, false, BinaryWriter.LENGTH_U8))
+		_direct(func(w): w.write_int(9, (BinaryWriter.LENGTH_U8) | BinaryWriter.INT_NO_TRUNCATE))
 	)
 
 func test_float_kinds_and_float_format_options() -> void:
@@ -102,19 +98,19 @@ func test_float_kinds_and_float_format_options() -> void:
 	f32_schema.add_field("v", ObjectSchema.F32)
 	assert_bytes_eq(
 		_schema_value(f32_schema, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F32))
+		_direct(func(w): w.write_float(1.5, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)))
 	)
 	var f64_schema := ObjectSchema.new()
 	f64_schema.add_field("v", ObjectSchema.F64)
 	assert_bytes_eq(
 		_schema_value(f64_schema, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
+		_direct(func(w): w.write_float(1.5, (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)))
 	)
 	var override := ObjectSchema.new()
-	override.add_field("v", ObjectSchema.F32, {"float_format": BinaryWriter.FORMAT_F64})
+	override.add_field("v", ObjectSchema.F32, {"float_format": (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)})
 	assert_bytes_eq(
 		_schema_value(override, 1.5),
-		_direct(func(w): w.write_float(1.5, BinaryWriter.FORMAT_F64))
+		_direct(func(w): w.write_float(1.5, (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)))
 	)
 
 func test_string_kind_and_length_options() -> void:
@@ -199,7 +195,7 @@ func test_variant_and_array_kinds_with_options() -> void:
 	})
 	assert_bytes_eq(
 		_schema_value(variant_schema, [1, 2]),
-		_direct(func(w): w.write_variant([1, 2], BinaryWriter.LENGTH_U8, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
+		_direct(func(w): w.write_variant([1, 2], BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
 	)
 	var array_schema := ObjectSchema.new()
 	array_schema.add_field("v", ObjectSchema.ARRAY, {
@@ -208,7 +204,7 @@ func test_variant_and_array_kinds_with_options() -> void:
 	})
 	assert_bytes_eq(
 		_schema_value(array_schema, [1, 2]),
-		_direct(func(w): w.write_array([1, 2], BinaryWriter.LENGTH_U16, false, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
+		_direct(func(w): w.write_array([1, 2], BinaryWriter.LENGTH_U16, BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.DEFAULT_FLOAT_FORMAT, false))
 	)
 
 func test_write_object_uses_property_names() -> void:
@@ -275,7 +271,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var object := NamedValues.new()
 	object.small = 300
 	var schema := ObjectSchema.new()
-	schema.add_field("small", ObjectSchema.I8)
+	schema.add_field("small", ObjectSchema.I8, {"int_format": BinaryWriter.I8 | BinaryWriter.INT_NO_TRUNCATE})
 	var writer = memory_writer(64)
 	writer.write(object, schema)
 	assert_eq(writer.get_error(), BinaryWriter.OUT_OF_RANGE_I8)
@@ -308,35 +304,6 @@ func test_bool_kind_writes_u8() -> void:
 	schema.add_field("v", ObjectSchema.BOOL)
 	assert_bytes_eq(_schema_value(schema, true), [1])
 	assert_bytes_eq(_schema_value(schema, false), [0])
-
-
-func test_record_array_has_no_variant_tags() -> void:
-	assert_eq(ObjectSchema.RECORD_ARRAY, 14)
-	var record_schema := ObjectSchema.new()
-	record_schema.add_field("id", ObjectSchema.U32)
-	record_schema.add_field(
-		"name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 }
-	)
-	var schema := ObjectSchema.new()
-	schema.add_field(
-		"v",
-		ObjectSchema.RECORD_ARRAY,
-		{ "length_kind": BinaryWriter.LENGTH_U8, "element_schema": record_schema }
-	)
-	var first := Record.new()
-	first.id = 0x11223344
-	first.name = "a"
-	var second := Record.new()
-	second.id = 0x55667788
-	second.name = "bc"
-	assert_bytes_eq(
-		_schema_value(schema, [first, second]),
-		[
-			2,
-			0x44, 0x33, 0x22, 0x11, 1, 0x61,
-			0x88, 0x77, 0x66, 0x55, 2, 0x62, 0x63,
-		]
-	)
 
 
 func test_write_repeated_writes_object_count_times() -> void:

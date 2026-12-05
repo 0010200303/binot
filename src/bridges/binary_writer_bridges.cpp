@@ -95,13 +95,12 @@ bool BinaryWriter::validate_formats(
     return false;
   }
 
-  if (int_format < 0 || int_format > static_cast<int64_t>(IntFormat::FORMAT_U64)) {
+  if (int_format < 0 || int_format > 15) {
     this->set_error(Error::UnknownIntFormat);
     return false;
   }
 
-  if (float_format < static_cast<int64_t>(FloatFormat::FORMAT_F32_INF_NAN) ||
-      float_format > static_cast<int64_t>(FloatFormat::FORMAT_F64)) {
+  if (float_format < 0 || float_format > 7) {
     this->set_error(Error::UnknownFloatFormat);
     return false;
   }
@@ -121,13 +120,12 @@ void BinaryWriter::write_string_utf8_bound(
 
 void BinaryWriter::write_int_bound(
   const int64_t value,
-  const bool truncate,
   const int64_t int_format
 ) {
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
-  this->write_int(value, truncate, static_cast<IntFormat>(int_format));
+  this->write_int(value, static_cast<unsigned char>(int_format));
 }
 
 void BinaryWriter::write_float_bound(
@@ -137,7 +135,74 @@ void BinaryWriter::write_float_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_float(value, static_cast<FloatFormat>(float_format));
+  this->write_float(value, static_cast<unsigned char>(float_format));
+}
+
+void BinaryWriter::write_i8_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(I8 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_u8_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(U8 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_i16_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(I16 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_u16_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(U16 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_i32_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(I32 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_u32_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(U32 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_i64_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    value, static_cast<unsigned char>(I64 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+void BinaryWriter::write_u64_bound(const int64_t value, const bool truncate) {
+  this->write_int(
+    static_cast<int64_t>(value),
+    static_cast<unsigned char>(U64 | (truncate ? 0 : INT_NO_TRUNCATE))
+  );
+}
+
+void BinaryWriter::write_f32_bound(const double value) {
+  this->write_float(value, F32 | FLOAT_ERR_NAN | FLOAT_ERR_INF);
+}
+void BinaryWriter::write_f32_inf_bound(const double value) {
+  this->write_float(value, F32 | FLOAT_ERR_NAN);
+}
+void BinaryWriter::write_f32_nan_bound(const double value) {
+  this->write_float(value, F32 | FLOAT_ERR_INF);
+}
+void BinaryWriter::write_f32_inf_nan_bound(const double value) {
+  this->write_float(value, F32);
+}
+void BinaryWriter::write_f64_bound(const double value) {
+  this->write_float(value, F64 | FLOAT_ERR_NAN | FLOAT_ERR_INF);
+}
+void BinaryWriter::write_f64_inf_bound(const double value) {
+  this->write_float(value, F64 | FLOAT_ERR_NAN);
+}
+void BinaryWriter::write_f64_nan_bound(const double value) {
+  this->write_float(value, F64 | FLOAT_ERR_INF);
+}
+void BinaryWriter::write_f64_inf_nan_bound(const double value) {
+  this->write_float(value, F64);
 }
 
 void BinaryWriter::write_vector2_bound(
@@ -147,7 +212,7 @@ void BinaryWriter::write_vector2_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_vector2(value, static_cast<FloatFormat>(float_format));
+  this->write_vector2(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_vector3_bound(
@@ -157,7 +222,7 @@ void BinaryWriter::write_vector3_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_vector3(value, static_cast<FloatFormat>(float_format));
+  this->write_vector3(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_vector4_bound(
@@ -167,7 +232,7 @@ void BinaryWriter::write_vector4_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_vector4(value, static_cast<FloatFormat>(float_format));
+  this->write_vector4(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_rect2_bound(
@@ -177,7 +242,7 @@ void BinaryWriter::write_rect2_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_rect2(value, static_cast<FloatFormat>(float_format));
+  this->write_rect2(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_basis_bound(
@@ -187,7 +252,7 @@ void BinaryWriter::write_basis_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_basis(value, static_cast<FloatFormat>(float_format));
+  this->write_basis(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_transform2d_bound(
@@ -197,7 +262,7 @@ void BinaryWriter::write_transform2d_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_transform2d(value, static_cast<FloatFormat>(float_format));
+  this->write_transform2d(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_transform3d_bound(
@@ -207,7 +272,7 @@ void BinaryWriter::write_transform3d_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_transform3d(value, static_cast<FloatFormat>(float_format));
+  this->write_transform3d(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_plane_bound(
@@ -217,7 +282,7 @@ void BinaryWriter::write_plane_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_plane(value, static_cast<FloatFormat>(float_format));
+  this->write_plane(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_quaternion_bound(
@@ -227,7 +292,7 @@ void BinaryWriter::write_quaternion_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_quaternion(value, static_cast<FloatFormat>(float_format));
+  this->write_quaternion(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_aabb_bound(
@@ -237,7 +302,7 @@ void BinaryWriter::write_aabb_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_aabb(value, static_cast<FloatFormat>(float_format));
+  this->write_aabb(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_projection_bound(
@@ -247,57 +312,52 @@ void BinaryWriter::write_projection_bound(
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), static_cast<int64_t>(DEFAULT_INT_FORMAT), float_format) == false)
     return;
 
-  this->write_projection(value, static_cast<FloatFormat>(float_format));
+  this->write_projection(value, static_cast<unsigned char>(float_format));
 }
 
 void BinaryWriter::write_vector2i_bound(
   const godot::Vector2i& value,
-  const bool truncate,
   const int64_t int_format
 ) {
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
-  this->write_vector2i(value, truncate, static_cast<IntFormat>(int_format));
+  this->write_vector2i(value, static_cast<unsigned char>(int_format));
 }
 
 void BinaryWriter::write_vector3i_bound(
   const godot::Vector3i& value,
-  const bool truncate,
   const int64_t int_format
 ) {
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
-  this->write_vector3i(value, truncate, static_cast<IntFormat>(int_format));
+  this->write_vector3i(value, static_cast<unsigned char>(int_format));
 }
 
 void BinaryWriter::write_vector4i_bound(
   const godot::Vector4i& value,
-  const bool truncate,
   const int64_t int_format
 ) {
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
-  this->write_vector4i(value, truncate, static_cast<IntFormat>(int_format));
+  this->write_vector4i(value, static_cast<unsigned char>(int_format));
 }
 
 void BinaryWriter::write_rect2i_bound(
   const godot::Rect2i& value,
-  const bool truncate,
   const int64_t int_format
 ) {
   if (this->validate_formats(static_cast<int64_t>(DEFAULT_LENGTH_KIND), int_format, static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)) == false)
     return;
 
-  this->write_rect2i(value, truncate, static_cast<IntFormat>(int_format));
+  this->write_rect2i(value, static_cast<unsigned char>(int_format));
 }
 
 void BinaryWriter::write_variant_bound(
   const godot::Variant& value,
   const int64_t length_kind,
-  const bool truncate,
   const int64_t int_format,
   const int64_t float_format,
   const bool allow_homogeneous
@@ -308,9 +368,8 @@ void BinaryWriter::write_variant_bound(
   this->write_variant(
     value,
     static_cast<LengthKind>(length_kind),
-    truncate,
-    static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format),
+    static_cast<unsigned char>(int_format),
+    static_cast<unsigned char>(float_format),
     allow_homogeneous
   );
 }
@@ -398,7 +457,7 @@ void BinaryWriter::write_packed_vector2_array_bound(
   this->write_packed_vector2_array(
     value,
     static_cast<LengthKind>(length_kind),
-    static_cast<FloatFormat>(float_format)
+    static_cast<unsigned char>(float_format)
   );
 }
 
@@ -413,7 +472,7 @@ void BinaryWriter::write_packed_vector3_array_bound(
   this->write_packed_vector3_array(
     value,
     static_cast<LengthKind>(length_kind),
-    static_cast<FloatFormat>(float_format)
+    static_cast<unsigned char>(float_format)
   );
 }
 
@@ -428,7 +487,7 @@ void BinaryWriter::write_packed_vector4_array_bound(
   this->write_packed_vector4_array(
     value,
     static_cast<LengthKind>(length_kind),
-    static_cast<FloatFormat>(float_format)
+    static_cast<unsigned char>(float_format)
   );
 }
 
@@ -451,7 +510,6 @@ void BinaryWriter::write_color_bound(const godot::Color& value) {
 void BinaryWriter::write_variant_untagged_bound(
   const godot::Variant& value,
   const int64_t length_kind,
-  const bool truncate,
   const int64_t int_format,
   const int64_t float_format,
   const bool allow_homogeneous
@@ -462,9 +520,8 @@ void BinaryWriter::write_variant_untagged_bound(
   this->write_variant_untagged(
     value,
     static_cast<LengthKind>(length_kind),
-    truncate,
-    static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format),
+    static_cast<unsigned char>(int_format),
+    static_cast<unsigned char>(float_format),
     allow_homogeneous
   );
 }
@@ -472,7 +529,6 @@ void BinaryWriter::write_variant_untagged_bound(
 void BinaryWriter::write_array_bound(
   const godot::Array& arr,
   const int64_t length_kind,
-  const bool truncate,
   const int64_t int_format,
   const int64_t float_format,
   const bool allow_homogeneous
@@ -483,9 +539,8 @@ void BinaryWriter::write_array_bound(
   this->write_array(
     arr,
     static_cast<LengthKind>(length_kind),
-    truncate,
-    static_cast<IntFormat>(int_format),
-    static_cast<FloatFormat>(float_format),
+    static_cast<unsigned char>(int_format),
+    static_cast<unsigned char>(float_format),
     allow_homogeneous
   );
 }

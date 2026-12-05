@@ -115,7 +115,7 @@ func _array_bytes(
 	allow_homogeneous: bool = true
 ) -> PackedByteArray:
 	var writer = memory_writer(8192)
-	writer.write_array(arr, kind, truncate, int_format, float_format, allow_homogeneous)
+	writer.write_array(arr, kind, int_format_with_truncate(int_format, truncate), float_format, allow_homogeneous)
 	assert_no_error(writer)
 	return _finish(writer)
 
@@ -459,8 +459,8 @@ func _all_mixed_expected(cases: Array, kind: int = BinaryWriter.LENGTH_U32) -> A
 
 # defaults and type table
 func test_default_formats() -> void:
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.FORMAT_F32)
-	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.FORMAT_I64)
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.I64)
 	assert_true(default_float_is_f32())
 	assert_eq(default_float_width(), 4)
 
@@ -677,7 +677,7 @@ func test_unsupported_types_all_paths() -> void:
 
 		# format validation runs before the prescan
 		var format_writer = memory_writer(128)
-		format_writer.write_array([value], BinaryWriter.LENGTH_U8, false, 8)
+		format_writer.write_array([value], BinaryWriter.LENGTH_U8, 16)
 		assert_error(format_writer, BinaryWriter.UNKNOWN_INT_FORMAT)
 		assert_eq(format_writer.get_total_bytes(), 0)
 		_finish(format_writer)
@@ -719,10 +719,7 @@ func test_nested_format_and_endian_variations() -> void:
 		int_expected
 	)
 	var int_tagged = memory_writer(128)
-	int_tagged.write_variant(
-		int_nested, BinaryWriter.LENGTH_U8, false, BinaryWriter.LENGTH_U8,
-		BinaryWriter.DEFAULT_FLOAT_FORMAT
-	)
+	int_tagged.write_variant(int_nested, BinaryWriter.LENGTH_U8, BinaryWriter.LENGTH_U8, BinaryWriter.DEFAULT_FLOAT_FORMAT)
 	assert_no_error(int_tagged)
 	var int_tagged_bytes := _finish(int_tagged)
 	assert_eq(int_tagged_bytes[0], TYPE_ARRAY)
@@ -737,10 +734,7 @@ func test_nested_format_and_endian_variations() -> void:
 	float_expected.append(TYPE_FLOAT | HMASK)
 	float_expected.append_array(float_payload)
 	var big_writer = BinaryWriter.create_to_memory(256, BinaryWriter.BIG)
-	big_writer.write_array(
-		float_nested, BinaryWriter.LENGTH_U16, false, BinaryWriter.FORMAT_I64,
-		BinaryWriter.FORMAT_F64
-	)
+	big_writer.write_array(float_nested, BinaryWriter.LENGTH_U16, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_no_error(big_writer)
 	assert_bytes_eq(_finish(big_writer), float_expected)
 
@@ -765,7 +759,7 @@ func test_nested_format_and_endian_variations() -> void:
 	opt_out_expected.append(TYPE_INT | HMASK)
 	opt_out_expected.append_array(_le(2, 8))
 	assert_bytes_eq(
-		_array_bytes([[1], [2]], BinaryWriter.LENGTH_U32, false, BinaryWriter.FORMAT_I64,
+		_array_bytes([[1], [2]], BinaryWriter.LENGTH_U32, false, (BinaryWriter.I64 | BinaryWriter.INT_NO_TRUNCATE),
 			BinaryWriter.DEFAULT_FLOAT_FORMAT, false),
 		opt_out_expected
 	)

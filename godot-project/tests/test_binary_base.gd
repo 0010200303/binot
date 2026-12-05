@@ -34,7 +34,7 @@ func test_class_registered_and_empty_base_writes_nothing() -> void:
 func test_add_field_tracks_count_and_duplicates() -> void:
 	var base := BinaryBase.new()
 	base.add_field("a", ObjectSchema.U8)
-	base.add_field("b", ObjectSchema.I32, {"truncate": true})
+	base.add_field("b", ObjectSchema.I32)
 	base.add_field("a", ObjectSchema.STRING)
 	assert_eq(base.get_field_count(), 3)
 
@@ -90,7 +90,7 @@ func test_write_serializes_fields_in_order() -> void:
 
 func test_write_honours_field_options() -> void:
 	var base := BinaryBase.new()
-	base.add_field("small", ObjectSchema.U8, {"truncate": true})
+	base.add_field("small", ObjectSchema.U8, {"int_format": BinaryWriter.U8})
 	base.add_field("as_u8", ObjectSchema.U32, {"int_format": BinaryWriter.LENGTH_U8})
 	base.add_field("text", ObjectSchema.STRING, {"length_kind": BinaryWriter.LENGTH_U8})
 	base.set_field("small", 300)
@@ -98,7 +98,7 @@ func test_write_honours_field_options() -> void:
 	base.set_field("text", "a")
 	assert_bytes_eq(
 		_base_bytes(base),
-		_direct(func(w): w.write_int(300, true, BinaryWriter.LENGTH_U8); w.write_int(12, false, BinaryWriter.LENGTH_U8); w.write_string_utf8("a", BinaryWriter.LENGTH_U8))
+		_direct(func(w): w.write_int(300, BinaryWriter.LENGTH_U8); w.write_int(12, (BinaryWriter.LENGTH_U8) | BinaryWriter.INT_NO_TRUNCATE); w.write_string_utf8("a", BinaryWriter.LENGTH_U8))
 	)
 
 func test_write_into_zero_and_tiny_buffers() -> void:
@@ -142,7 +142,7 @@ func test_unknown_kind_reports_schema_error() -> void:
 
 func test_writer_errors_are_sticky() -> void:
 	var base := BinaryBase.new()
-	base.add_field("small", ObjectSchema.U8)
+	base.add_field("small", ObjectSchema.U8, {"int_format": BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE})
 	base.add_field("after", ObjectSchema.U8)
 	base.set_field("small", 300)
 	base.set_field("after", 1)
