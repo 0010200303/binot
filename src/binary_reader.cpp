@@ -30,10 +30,8 @@ godot::Ref<BinaryReader> BinaryReader::make_failed(
   const Error _error,
   const Endian _endian
 ) {
-  godot::Ref<BinaryReader> reader(memnew(BinaryReader(
-    0, _endian, godot::Ref<Source>(MemorySource::create())
-  )));
-  reader->set_error(_error);
+  godot::Ref<BinaryReader> reader(memnew(BinaryReader(0, _endian)));
+  reader->error = _error;
   return reader;
 }
 
