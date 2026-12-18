@@ -1119,7 +1119,7 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(D_METHOD("set_sink", "sink"), &BinaryWriter::set_sink);
 
   ClassDB::bind_method(D_METHOD("has_error"), &BinaryWriter::has_error);
-  ClassDB::bind_method(D_METHOD("get_error"), &BinaryWriter::get_error);
+  ClassDB::bind_method(D_METHOD("get_error"), &BinaryWriter::get_error_bound);
   ClassDB::bind_method(D_METHOD("get_endian"), &BinaryWriter::get_endian);
   ClassDB::bind_method(D_METHOD("get_buffer_size"), &BinaryWriter::get_buffer_size);
   ClassDB::bind_method(D_METHOD("get_bytes_written"), &BinaryWriter::get_bytes_written);

@@ -292,6 +292,7 @@ namespace binot {
       inline size_t get_buffer_size() const noexcept { return this->buffer_size; }
       inline bool has_error() const noexcept { return this->error != Error::None; }
       inline Error get_error() const noexcept { return this->error; }
+      int64_t get_error_bound() const noexcept;
       inline size_t get_bytes_written() const noexcept { return this->written; }
       inline size_t get_bytes_pending() const noexcept { return this->pending; }
       inline size_t get_total_bytes() const noexcept { return this->written + this->pending; }

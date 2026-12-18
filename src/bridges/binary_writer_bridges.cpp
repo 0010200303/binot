@@ -3,6 +3,10 @@
 
 using namespace binot;
 
+int64_t BinaryWriter::get_error_bound() const noexcept {
+  return static_cast<int64_t>(this->get_error());
+}
+
 godot::Ref<BinaryWriter> BinaryWriter::create_from_access_bound(
   const godot::Ref<godot::FileAccess> file,
   const int64_t _buffer_size,

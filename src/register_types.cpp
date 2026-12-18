@@ -6,6 +6,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "sinks/sinks.hpp"
+#include "sources/sources.hpp"
 #include "binary_writer.hpp"
 #include "binary_reader.hpp"
 #include "schema/object_schema.hpp"
@@ -21,6 +22,11 @@ void initialize_binot_types(ModuleInitializationLevel p_level) {
   GDREGISTER_CLASS(binot::MemorySink);
   GDREGISTER_CLASS(binot::FileAccessSink);
   GDREGISTER_CLASS(binot::StreamPeerSink);
+
+  GDREGISTER_ABSTRACT_CLASS(binot::Source);
+  GDREGISTER_CLASS(binot::MemorySource);
+  GDREGISTER_CLASS(binot::FileAccessSource);
+  GDREGISTER_CLASS(binot::StreamPeerSource);
 
   GDREGISTER_CLASS(binot::ObjectSchema);
   GDREGISTER_CLASS(binot::BinaryBase);
