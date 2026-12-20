@@ -341,7 +341,7 @@ func test_truncate_true_sets_no_error_for_every_width() -> void:
 
 func test_truncate_false_rejects_what_truncate_true_accepts() -> void:
 	var rejected = memory_writer(64)
-	rejected.write_i8(200)
+	rejected.write_i8(200, false)
 	assert_error(rejected, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(rejected.get_total_bytes(), 0)
 
@@ -357,7 +357,7 @@ func test_error_state_blocks_later_writes() -> void:
 	var writer = memory_writer(64)
 	writer.write_u8(0xAA)
 	assert_eq(writer.get_bytes_pending(), 1)
-	writer.write_i8(1000)
+	writer.write_i8(1000, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_bytes_pending(), 1, "rejected write must not add bytes")
 	assert_eq(writer.get_total_bytes(), 1)
@@ -369,7 +369,7 @@ func test_error_state_blocks_later_writes() -> void:
 
 func test_valid_write_after_error_keeps_error() -> void:
 	var writer = memory_writer(64)
-	writer.write_u8(256)
+	writer.write_u8(256, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	writer.write_u8(1)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8, "a valid write must not clear the error")
@@ -378,20 +378,20 @@ func test_valid_write_after_error_keeps_error() -> void:
 func test_first_failing_check_wins() -> void:
 	# the first error is kept
 	var writer = memory_writer(64)
-	writer.write_i8(200)
+	writer.write_i8(200, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
-	writer.write_u16(70000)
+	writer.write_u16(70000, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
-	writer.write_i32(4294967296)
+	writer.write_i32(4294967296, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
-	writer.write_u8(256)
+	writer.write_u8(256, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_has_error_tracks_get_error() -> void:
 	var writer = memory_writer(64)
 	assert_false(writer.has_error())
-	writer.write_i16(-32769)
+	writer.write_i16(-32769, false)
 	assert_true(writer.has_error())
 	assert_eq(int(writer.get_error()), BinaryWriter.OUT_OF_RANGE_I16)
 
@@ -451,7 +451,7 @@ func test_rejected_write_preserves_existing_pending_bytes() -> void:
 	writer.write_u8(0x11)
 	writer.write_u16(0x2233)
 	assert_eq(writer.get_bytes_pending(), 3)
-	writer.write_u32(-1)
+	writer.write_u32(-1, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U32)
 	assert_eq(writer.get_bytes_pending(), 3)
 	assert_eq(writer.get_bytes_written(), 0)

@@ -316,14 +316,19 @@ inline bool BinaryWriter::is_float_valid(const double value, const unsigned char
     return false;
   }
 
-  if ((format & FLOAT_ERR_NAN) && std::isnan(value)) {
+  // validate the value that will actually be encoded
+  const double checked_value = (format & F64)
+    ? value
+    : static_cast<double>(static_cast<float>(value));
+
+  if ((format & FLOAT_ERR_NAN) && std::isnan(checked_value)) {
     if (format & F64)
       this->set_error(Error::F64IsNaN);
     else
       this->set_error(Error::F32IsNaN);
     return false;
   }
-  if ((format & FLOAT_ERR_INF) && std::isinf(value)) {
+  if ((format & FLOAT_ERR_INF) && std::isinf(checked_value)) {
     if (format & F64)
       this->set_error(Error::F64IsInf);
     else

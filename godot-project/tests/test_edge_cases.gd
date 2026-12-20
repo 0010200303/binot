@@ -60,7 +60,7 @@ func test_set_sink_valid_does_not_clear_existing_error() -> void:
 func test_invalid_sink_swap_keeps_prior_error() -> void:
 	var writer = memory_writer(8)
 	var current := writer.get_sink()
-	writer.write_u8(999)
+	writer.write_u8(999, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
 	var invalid := FileAccessSink.new()
@@ -74,7 +74,7 @@ func test_invalid_sink_swap_keeps_prior_error() -> void:
 
 func test_invalid_length_kind_keeps_prior_error() -> void:
 	var writer = memory_writer(8)
-	writer.write_u8(999)
+	writer.write_u8(999, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
 	writer.write_string_utf8("x", 9)
@@ -90,7 +90,7 @@ func test_sink_failure_keeps_prior_range_error_on_flush() -> void:
 	var writer := BinaryWriter.create_with_sink(8, BinaryWriter.LITTLE, sink)
 	writer.write_u8(0xAA)
 	assert_eq(writer.get_bytes_pending(), 1)
-	writer.write_u8(300)
+	writer.write_u8(300, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
 	sink.get_file().close()
@@ -454,12 +454,12 @@ func test_get_sink_identity_and_null_swap() -> void:
 # error channels
 func _cause_channel_error(writer, channel: String) -> void:
 	match channel:
-		"i8": writer.write_i8(128)
-		"u8": writer.write_u8(-1)
-		"i16": writer.write_i16(40000)
-		"u16": writer.write_u16(-1)
-		"i32": writer.write_i32(2147483648)
-		"u32": writer.write_u32(-1)
+		"i8": writer.write_i8(128, false)
+		"u8": writer.write_u8(-1, false)
+		"i16": writer.write_i16(40000, false)
+		"u16": writer.write_u16(-1, false)
+		"i32": writer.write_i32(2147483648, false)
+		"u32": writer.write_u32(-1, false)
 		"f32_nan": writer.write_f32(NAN)
 		"f32_inf": writer.write_f32(INF)
 		"f64_nan": writer.write_f64(NAN)

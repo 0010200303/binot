@@ -107,7 +107,7 @@ func test_default_format_constant_values() -> void:
 	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.I64)
 	assert_eq(
 		BinaryWriter.DEFAULT_FLOAT_FORMAT,
-		(BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF) if default_float_is_f32() else (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)
+		BinaryWriter.F32 if default_float_is_f32() else BinaryWriter.F64
 	)
 
 
@@ -126,67 +126,67 @@ func test_fresh_writer_has_no_error() -> void:
 
 func test_out_of_range_i8() -> void:
 	var writer = memory_writer()
-	writer.write_i8(128)
+	writer.write_i8(128, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_i8(-129)
+	writer.write_i8(-129, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_out_of_range_u8() -> void:
 	var writer = memory_writer()
-	writer.write_u8(-1)
+	writer.write_u8(-1, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_u8(256)
+	writer.write_u8(256, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_out_of_range_i16() -> void:
 	var writer = memory_writer()
-	writer.write_i16(32768)
+	writer.write_i16(32768, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I16)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_i16(-32769)
+	writer.write_i16(-32769, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I16)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_out_of_range_u16() -> void:
 	var writer = memory_writer()
-	writer.write_u16(-1)
+	writer.write_u16(-1, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U16)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_u16(65536)
+	writer.write_u16(65536, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U16)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_out_of_range_i32() -> void:
 	var writer = memory_writer()
-	writer.write_i32(2147483648)
+	writer.write_i32(2147483648, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I32)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_i32(-2147483649)
+	writer.write_i32(-2147483649, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_I32)
 	assert_eq(writer.get_total_bytes(), 0)
 
 func test_out_of_range_u32() -> void:
 	var writer = memory_writer()
-	writer.write_u32(-1)
+	writer.write_u32(-1, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U32)
 	assert_eq(writer.get_total_bytes(), 0)
 
 	writer = memory_writer()
-	writer.write_u32(4294967296)
+	writer.write_u32(4294967296, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U32)
 	assert_eq(writer.get_total_bytes(), 0)
 
@@ -292,7 +292,7 @@ func test_sink_write_failed_error() -> void:
 
 func test_error_survives_valid_writes() -> void:
 	var writer = memory_writer()
-	writer.write_u8(999)
+	writer.write_u8(999, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	assert_eq(writer.get_total_bytes(), 0)
 
@@ -308,13 +308,13 @@ func test_error_survives_valid_writes() -> void:
 func test_first_error_wins() -> void:
 	# first error wins and is never masked
 	var writer = memory_writer()
-	writer.write_u8(256)
+	writer.write_u8(256, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
 	writer.write_f64(NAN) # later failure -> ignored
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
-	writer.write_i8(200)
+	writer.write_i8(200, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 
 	writer.write_u8(7) # valid write -> also ignored
@@ -383,12 +383,12 @@ func test_invalid_endian_factory_error() -> void:
 
 func _cause_error(writer, case_name: String) -> void:
 	match case_name:
-		"i8": writer.write_i8(128)
-		"u8": writer.write_u8(-1)
-		"i16": writer.write_i16(40000)
-		"u16": writer.write_u16(-1)
-		"i32": writer.write_i32(2147483648)
-		"u32": writer.write_u32(-1)
+		"i8": writer.write_i8(128, false)
+		"u8": writer.write_u8(-1, false)
+		"i16": writer.write_i16(40000, false)
+		"u16": writer.write_u16(-1, false)
+		"i32": writer.write_i32(2147483648, false)
+		"u32": writer.write_u32(-1, false)
 		"f32_nan": writer.write_f32(NAN)
 		"f32_inf": writer.write_f32(INF)
 		"f64_nan": writer.write_f64(NAN)
@@ -455,6 +455,6 @@ func test_generic_out_of_range_error_is_never_emitted() -> void:
 	assert_eq(BinaryWriter.UNKNOWN, 255)
 
 	var writer = memory_writer()
-	writer.write_u8(999)
+	writer.write_u8(999, false)
 	assert_ne(writer.get_error(), BinaryWriter.OUT_OF_RANGE)
 	assert_ne(writer.get_error(), BinaryWriter.UNKNOWN)

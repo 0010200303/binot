@@ -263,7 +263,7 @@ func test_strings_concatenated() -> void:
 
 func test_string_after_existing_error_is_ignored() -> void:
 	var writer = memory_writer(1024)
-	writer.write_u8(256) # range error, writes nothing
+	writer.write_u8(256, false) # range error, writes nothing
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	writer.write_string_utf8("x", BinaryWriter.LENGTH_U8)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8) # error untouched

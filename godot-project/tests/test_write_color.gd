@@ -80,31 +80,31 @@ func test_write_color_big_endian_swaps_components() -> void:
 	little.write_color(color)
 	assert_bytes_eq(finalize(native), finalize(little), "native is little here")
 
-func test_write_color_channel_error_matrix() -> void:
+func test_write_color_special_components_are_allowed() -> void:
+	# write_color always uses plain F32 without NAN/INF validation flags
 	var cases := [
-		[Color(NAN, 0.0, 0.0, 1.0), 0, BinaryWriter.F32_NAN],
-		[Color(0.0, NAN, 0.0, 1.0), 4, BinaryWriter.F32_NAN],
-		[Color(0.0, 0.0, NAN, 1.0), 8, BinaryWriter.F32_NAN],
-		[Color(0.0, 0.0, 0.0, NAN), 12, BinaryWriter.F32_NAN],
-		[Color(INF, 0.0, 0.0, 1.0), 0, BinaryWriter.F32_INF],
-		[Color(0.0, -INF, 0.0, 1.0), 4, BinaryWriter.F32_INF],
+		Color(NAN, 0.0, 0.0, 1.0),
+		Color(0.0, NAN, 0.0, 1.0),
+		Color(0.0, 0.0, NAN, 1.0),
+		Color(0.0, 0.0, 0.0, NAN),
+		Color(INF, 0.0, 0.0, 1.0),
+		Color(0.0, -INF, 0.0, 1.0),
 	]
-	for case in cases:
+	for color in cases:
 		var writer = memory_writer(64)
-		writer.write_color(case[0])
-		assert_error(writer, case[2], "color %s" % str(case[0]))
-		assert_eq(writer.get_total_bytes(), case[1])
-		assert_eq(writer.get_bytes_pending(), case[1])
-		assert_eq(writer.get_bytes_written(), 0)
+		writer.write_color(color)
+		assert_no_error(writer, "color %s" % str(color))
+		assert_eq(writer.get_total_bytes(), 16)
+		assert_bytes_eq(finalize(writer), _bytes([_color_bytes(color)]))
 
-func test_write_color_error_is_sticky() -> void:
+func test_write_color_special_components_do_not_set_error() -> void:
 	var writer = memory_writer(64)
 	writer.write_color(Color(0.0, NAN, 0.0, 1.0))
-	assert_error(writer, BinaryWriter.F32_NAN)
+	assert_no_error(writer)
 	writer.write_color(Color(1.0, 1.0, 1.0, 1.0))
 	writer.write_u8(1)
-	assert_error(writer, BinaryWriter.F32_NAN)
-	assert_eq(writer.get_total_bytes(), 4)
+	assert_no_error(writer)
+	assert_eq(writer.get_total_bytes(), 33)
 
 func test_write_color_buffering_and_accounting() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)
@@ -181,17 +181,17 @@ func test_variant_color_float_format_is_ignored() -> void:
 	assert_bytes_eq(finalize(default_writer), finalize(f64_writer))
 	assert_eq(finalize(f64_writer).size(), 1 + 16)
 
-func test_variant_color_error_after_tag() -> void:
+func test_variant_color_special_components_are_allowed() -> void:
 	var writer = memory_writer(64)
-	writer.write_variant(Color(NAN, 0.0, 0.0, 1.0))
-	assert_error(writer, BinaryWriter.F32_NAN)
-	assert_eq(writer.get_total_bytes(), 1, "variant tag is written first")
-	assert_bytes_eq(finalize(writer), [TAG_COLOR])
+	var color := Color(NAN, 0.0, 0.0, 1.0)
+	writer.write_variant(color)
+	assert_no_error(writer)
+	assert_bytes_eq(finalize(writer), _bytes([[TAG_COLOR], _color_bytes(color)]))
 
 	var later = memory_writer(64)
 	later.write_variant(Color(0.0, NAN, 0.0, 1.0))
-	assert_error(later, BinaryWriter.F32_NAN)
-	assert_eq(later.get_total_bytes(), 1 + 4)
+	assert_no_error(later)
+	assert_eq(later.get_total_bytes(), 1 + 16)
 
 func test_color_in_homogeneous_array_matches_direct_payload() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)

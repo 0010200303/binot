@@ -139,29 +139,27 @@ func test_omitted_format_matches_explicit_default() -> void:
 func test_default_float_format_matches_build() -> void:
 	# this build uses f32 as godot real_t, so the default format is f32
 	assert_true(default_float_is_f32())
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.F32 if default_float_is_f32() else BinaryWriter.F64)
 	assert_eq(default_float_width(), 4)
 	assert_eq(default_float_nan_error(), BinaryWriter.F32_NAN)
 	assert_eq(default_float_inf_error(), BinaryWriter.F32_INF)
 
-func test_omitted_format_rejects_nan_and_infinity() -> void:
+func test_omitted_format_allows_nan_and_infinity() -> void:
+	# the default format has no NAN/INF validation flags
 	var nan_writer = memory_writer(64)
-	nan_writer.write_float(NAN) # omitted -> default format
-	assert_error(nan_writer, default_float_nan_error())
-	assert_eq(nan_writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(nan_writer), [])
+	nan_writer.write_float(NAN)
+	assert_no_error(nan_writer)
+	assert_bytes_eq(finalize(nan_writer), _default_float(NAN))
 
 	var inf_writer = memory_writer(64)
 	inf_writer.write_float(INF)
-	assert_error(inf_writer, default_float_inf_error())
-	assert_eq(inf_writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(inf_writer), [])
+	assert_no_error(inf_writer)
+	assert_bytes_eq(finalize(inf_writer), _default_float(INF))
 
 	var negative_inf_writer = memory_writer(64)
 	negative_inf_writer.write_float(-INF)
-	assert_error(negative_inf_writer, default_float_inf_error())
-	assert_eq(negative_inf_writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(negative_inf_writer), [])
+	assert_no_error(negative_inf_writer)
+	assert_bytes_eq(finalize(negative_inf_writer), _default_float(-INF))
 
 
 

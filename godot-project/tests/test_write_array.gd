@@ -419,7 +419,7 @@ func test_mixed_array_unknown_tag_all_prefix_kinds() -> void:
 
 func test_mixed_array_mid_error_keeps_unknown_tag_and_prior_elements() -> void:
 	var writer = memory_writer(128)
-	writer.write_array([1, "x", NAN])
+	writer.write_array([1, "x", NAN], BinaryWriter.LENGTH_U32, BinaryWriter.DEFAULT_INT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_error(writer, default_float_nan_error())
 	var expected := _bytes([
 		_prefix(3, BinaryWriter.LENGTH_U32), [ARRAY_UNKNOWN_TYPE],
@@ -1400,7 +1400,7 @@ func test_homogeneous_mid_error_partial_bytes() -> void:
 
 func test_homogeneous_float_mid_error_partial_bytes() -> void:
 	var writer = memory_writer(64)
-	writer.write_array([1.0, NAN])
+	writer.write_array([1.0, NAN], BinaryWriter.LENGTH_U32, BinaryWriter.DEFAULT_INT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_error(writer, default_float_nan_error())
 	var expected := _bytes([
 		_homogeneous_head(2, TAG_FLOAT),
@@ -1446,7 +1446,7 @@ func test_mid_error_is_sticky_on_optimized_path() -> void:
 
 func test_array_after_prior_error_is_ignored() -> void:
 	var writer = memory_writer(64)
-	writer.write_u8(256)
+	writer.write_u8(256, false)
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)
 	writer.write_array([1, 2])
 	assert_error(writer, BinaryWriter.OUT_OF_RANGE_U8)

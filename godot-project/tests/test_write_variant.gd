@@ -549,8 +549,8 @@ func test_string_unicode_uses_utf8_byte_length() -> void:
 # payload errors after the tag
 func test_nan_default_reports_after_tag() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(NAN)
-	assert_error(writer, default_float_nan_error())
+	writer.write_variant(NAN, BinaryWriter.LENGTH_U64, BinaryWriter.DEFAULT_INT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(writer, BinaryWriter.F32_NAN)
 	assert_eq(writer.get_bytes_written(), 0)
 	assert_eq(writer.get_bytes_pending(), 1)
 	assert_eq(writer.get_total_bytes(), 1)
@@ -560,8 +560,8 @@ func test_nan_default_reports_after_tag() -> void:
 
 func test_inf_default_reports_after_tag() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(INF)
-	assert_error(writer, default_float_inf_error())
+	writer.write_variant(INF, BinaryWriter.LENGTH_U64, BinaryWriter.DEFAULT_INT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(writer, BinaryWriter.F32_INF)
 	assert_eq(writer.get_bytes_pending(), 1)
 	writer.close()
 	assert_bytes_eq(writer.get_sink().get_data(), [0x03])
@@ -616,12 +616,12 @@ func test_string_prefix_overflow_after_tag() -> void:
 
 func test_partial_tag_is_flushed_on_close() -> void:
 	var writer = _variant_writer()
-	writer.write_variant(NAN)
-	assert_error(writer, default_float_nan_error())
+	writer.write_variant(NAN, BinaryWriter.LENGTH_U64, BinaryWriter.DEFAULT_INT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(writer, BinaryWriter.F32_NAN)
 	assert_eq(writer.get_bytes_pending(), 1)
 	# a later valid variant must not be written and must not clear the error
 	writer.write_variant(42)
-	assert_error(writer, default_float_nan_error())
+	assert_error(writer, BinaryWriter.F32_NAN)
 	assert_eq(writer.get_total_bytes(), 1)
 	writer.close()
 	assert_eq(writer.get_bytes_written(), 1)

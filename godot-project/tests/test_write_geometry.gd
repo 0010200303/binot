@@ -171,7 +171,7 @@ func _int_payload(method: String, width: int) -> Array:
 
 # defaults
 func test_default_formats_are_f32_and_i64() -> void:
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.F32 if default_float_is_f32() else BinaryWriter.F64)
 	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.I64)
 	assert_true(default_float_is_f32())
 	assert_eq(default_float_width(), 4)
@@ -369,30 +369,27 @@ func test_native_endian_matches_little() -> void:
 
 
 # component errors
-func test_float_component_errors_partial() -> void:
+func test_float_component_errors_write_nothing() -> void:
 	var nan_vector = memory_writer(128)
-	nan_vector.write_vector2(Vector2(1.0, NAN))
-	assert_error(nan_vector, default_float_nan_error())
-	var expected_nan := _bytes([_default_float(1.0)])
-	assert_eq(nan_vector.get_total_bytes(), expected_nan.size())
-	assert_bytes_eq(finalize(nan_vector), expected_nan)
+	nan_vector.write_vector2(Vector2(1.0, NAN), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(nan_vector, BinaryWriter.F32_NAN)
+	assert_eq(nan_vector.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(nan_vector), [])
 
 	var inf_vector = memory_writer(128)
-	inf_vector.write_vector3(Vector3(1.0, INF, 0.0))
-	assert_error(inf_vector, default_float_inf_error())
-	var expected_inf := _bytes([_default_float(1.0)])
-	assert_bytes_eq(finalize(inf_vector), expected_inf)
+	inf_vector.write_vector3(Vector3(1.0, INF, 0.0), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(inf_vector, BinaryWriter.F32_INF)
+	assert_bytes_eq(finalize(inf_vector), [])
 
 	var f64_vector = memory_writer(128)
 	f64_vector.write_vector4(Vector4(1.0, 2.0, NAN, 4.0), (BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_error(f64_vector, BinaryWriter.F64_NAN)
-	var expected_f64 := _bytes([_f64(1.0), _f64(2.0)])
-	assert_bytes_eq(finalize(f64_vector), expected_f64)
+	assert_bytes_eq(finalize(f64_vector), [])
 
 	var plane_writer = memory_writer(128)
 	plane_writer.write_plane(Plane(Vector3(1.0, 2.0, NAN), 4.5), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
 	assert_error(plane_writer, BinaryWriter.F32_NAN)
-	assert_bytes_eq(finalize(plane_writer), _bytes([_f32(1.0), _f32(2.0)]))
+	assert_bytes_eq(finalize(plane_writer), [])
 
 	var transform = memory_writer(128)
 	transform.write_transform2d(
@@ -402,7 +399,7 @@ func test_float_component_errors_partial() -> void:
 	assert_error(transform, BinaryWriter.F32_NAN)
 	assert_bytes_eq(
 		finalize(transform),
-		_bytes([_f32(1.0), _f32(2.0), _f32(3.0), _f32(4.0), _f32(5.0)])
+		_bytes([_f32(1.0), _f32(2.0), _f32(3.0), _f32(4.0)])
 	)
 
 	var projection = memory_writer(128)
@@ -417,28 +414,30 @@ func test_float_component_errors_partial() -> void:
 	)
 	assert_error(projection, BinaryWriter.F32_NAN)
 	var expected_projection := PackedByteArray()
-	for value in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]:
+	for value in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]:
 		expected_projection.append_array(PackedByteArray(_f32(value)))
+	assert_eq(projection.get_total_bytes(), 60 - 12)
 	assert_bytes_eq(finalize(projection), expected_projection)
-	assert_eq(projection.get_total_bytes(), 60)
 
-func test_int_component_errors_partial() -> void:
+func test_int_component_errors_write_nothing() -> void:
 	var vector = memory_writer(128)
-	vector.write_vector2i(Vector2i(1, 300), (BinaryWriter.LENGTH_U8) | BinaryWriter.INT_NO_TRUNCATE)
+	vector.write_vector2i(Vector2i(1, 300), (BinaryWriter.U8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(vector, BinaryWriter.OUT_OF_RANGE_U8)
-	assert_bytes_eq(finalize(vector), [0x01])
+	assert_eq(vector.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(vector), [])
 
 	var rect = memory_writer(128)
-	rect.write_rect2i(Rect2i(1, 2, 300, 4), ((BinaryWriter.I8 | BinaryWriter.INT_NO_TRUNCATE)) | BinaryWriter.INT_NO_TRUNCATE)
+	rect.write_rect2i(Rect2i(1, 2, 300, 4), (BinaryWriter.I8 | BinaryWriter.INT_NO_TRUNCATE))
 	assert_error(rect, BinaryWriter.OUT_OF_RANGE_I8)
-	assert_bytes_eq(finalize(rect), [0x01, 0x02])
+	assert_eq(rect.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(rect), [])
 
 func test_oversized_double_becomes_f32_inf() -> void:
+	# the default format allows the resulting f32 infinity
 	var writer = memory_writer(128)
 	writer.write_vector2(Vector2(1e39, 0.0))
-	assert_error(writer, default_float_inf_error())
-	assert_eq(writer.get_total_bytes(), 0)
-	assert_bytes_eq(finalize(writer), [])
+	assert_no_error(writer)
+	assert_bytes_eq(finalize(writer), _bytes([_f32(INF), _f32(0.0)]))
 
 	var explicit = memory_writer(128)
 	explicit.write_vector2(Vector2(1e39, 0.0), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
@@ -464,7 +463,7 @@ func test_inf_and_nan_variants() -> void:
 	var rejected = memory_writer(128)
 	rejected.write_vector2(Vector2(1.0, NAN), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN))
 	assert_error(rejected, BinaryWriter.F32_NAN)
-	assert_bytes_eq(finalize(rejected), _bytes([_f32(1.0)]))
+	assert_bytes_eq(finalize(rejected), [])
 
 
 
@@ -686,14 +685,13 @@ func test_geometry_pending_flush() -> void:
 
 func test_geometry_error_is_sticky() -> void:
 	var writer = memory_writer(1024)
-	writer.write_vector2(Vector2(1.0, NAN))
-	assert_error(writer, default_float_nan_error())
-	var expected := _bytes([_default_float(1.0)])
-	assert_eq(writer.get_total_bytes(), expected.size())
+	writer.write_vector2(Vector2(1.0, NAN), (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_error(writer, BinaryWriter.F32_NAN)
+	assert_eq(writer.get_total_bytes(), 0)
 
 	writer.write_vector3(Vector3(1.0, 2.0, 3.0))
 	writer.write_vector2i(Vector2i(1, 2))
 	writer.write_quaternion(Quaternion(1.0, 2.0, 3.0, 4.0))
-	assert_error(writer, default_float_nan_error())
-	assert_eq(writer.get_total_bytes(), expected.size())
-	assert_bytes_eq(finalize(writer), expected)
+	assert_error(writer, BinaryWriter.F32_NAN)
+	assert_eq(writer.get_total_bytes(), 0)
+	assert_bytes_eq(finalize(writer), [])

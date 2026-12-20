@@ -357,16 +357,17 @@ func test_float_default_uses_default_float_format() -> void:
 	assert_bytes_eq(_untagged_bytes(1.5), _default_float(1.5))
 	assert_eq(_untagged_bytes(1.5).size(), default_float_width())
 
-func test_float_default_special_values_report_errors() -> void:
+func test_float_default_special_values_are_allowed() -> void:
+	# the default format has no NAN/INF validation flags
 	var nan_writer = _variant_writer()
 	nan_writer.write_variant_untagged(NAN)
-	assert_error(nan_writer, default_float_nan_error())
-	assert_eq(nan_writer.get_total_bytes(), 0)
+	assert_no_error(nan_writer)
+	assert_bytes_eq(finalize(nan_writer), _default_float(NAN))
 
 	var inf_writer = _variant_writer()
 	inf_writer.write_variant_untagged(INF)
-	assert_error(inf_writer, default_float_inf_error())
-	assert_eq(inf_writer.get_total_bytes(), 0)
+	assert_no_error(inf_writer)
+	assert_bytes_eq(finalize(inf_writer), _default_float(INF))
 
 func test_float_formats_write_exact_payloads() -> void:
 	var cases := [
@@ -665,18 +666,16 @@ func test_color_big_endian_swaps_components() -> void:
 		_f32_values_be([1.0, 0.5, 0.25, 1.0])
 	)
 
-func test_color_special_components_use_plain_f32_checks() -> void:
+func test_color_special_components_are_allowed() -> void:
 	var inf_writer = _variant_writer()
 	inf_writer.write_variant_untagged(Color(INF, 0.0, 0.0, 1.0))
-	assert_error(inf_writer, BinaryWriter.F32_INF)
-	assert_eq(inf_writer.get_total_bytes(), 0)
+	assert_no_error(inf_writer)
+	assert_eq(inf_writer.get_total_bytes(), 16)
 
 	var nan_writer = _variant_writer()
 	nan_writer.write_variant_untagged(Color(1.0, NAN, 0.0, 1.0))
-	assert_error(nan_writer, BinaryWriter.F32_NAN)
-	assert_eq(nan_writer.get_total_bytes(), 4) # r written before g fails
-	nan_writer.close()
-	assert_bytes_eq(nan_writer.get_sink().get_data(), _f32(1.0))
+	assert_no_error(nan_writer)
+	assert_eq(nan_writer.get_total_bytes(), 16)
 
 
 

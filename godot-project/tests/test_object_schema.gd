@@ -280,7 +280,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var nan_object := OneValue.new()
 	nan_object.v = NAN
 	var nan_schema := ObjectSchema.new()
-	nan_schema.add_field("v", ObjectSchema.F32)
+	nan_schema.add_field("v", ObjectSchema.F32, {"float_format": (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)})
 	var nan_writer = memory_writer(64)
 	nan_writer.write(nan_object, nan_schema)
 	assert_eq(nan_writer.get_error(), BinaryWriter.F32_NAN)
@@ -312,7 +312,8 @@ func test_write_repeated_writes_object_count_times() -> void:
 	var object := OneValue.new()
 	object.v = 7
 	var writer = memory_writer(1024)
-	writer.write_repeated(object, schema, 3)
+	for i in 3:
+		writer.write(object, schema)
 	assert_bytes_eq(finalize(writer), [7, 7, 7])
 
 

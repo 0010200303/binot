@@ -459,7 +459,7 @@ func _all_mixed_expected(cases: Array, kind: int = BinaryWriter.LENGTH_U32) -> A
 
 # defaults and type table
 func test_default_formats() -> void:
-	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF))
+	assert_eq(BinaryWriter.DEFAULT_FLOAT_FORMAT, BinaryWriter.F32 if default_float_is_f32() else BinaryWriter.F64)
 	assert_eq(BinaryWriter.DEFAULT_INT_FORMAT, BinaryWriter.I64)
 	assert_true(default_float_is_f32())
 	assert_eq(default_float_width(), 4)
