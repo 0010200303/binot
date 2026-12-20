@@ -25,12 +25,12 @@ func _schema_value(schema: ObjectSchema, value, endian: int = 0) -> PackedByteAr
 	var object := OneValue.new()
 	object.v = value
 	var writer = memory_writer(1024, endian)
-	writer.write(object, schema)
+	writer.write_object(object, schema)
 	return finalize(writer)
 
 func _schema_object_bytes(schema: ObjectSchema, object, endian: int = 0) -> PackedByteArray:
 	var writer = memory_writer(1024, endian)
-	writer.write(object, schema)
+	writer.write_object(object, schema)
 	return finalize(writer)
 
 
@@ -81,7 +81,7 @@ func test_integer_truncate_and_int_format_options() -> void:
 	var object := OneValue.new()
 	object.v = 300
 	var writer = memory_writer(64)
-	writer.write(object, checked)
+	writer.write_object(object, checked)
 	var bytes := finalize(writer)
 	assert_eq(writer.get_error(), BinaryWriter.OUT_OF_RANGE_U8)
 	assert_bytes_eq(bytes, [])
@@ -227,29 +227,38 @@ func test_write_many_writes_each_object_in_order() -> void:
 	var schema := ObjectSchema.new()
 	schema.add_field("v", ObjectSchema.U8)
 	var writer = memory_writer(64)
-	writer.write_many([first, second], schema)
+	writer.write_objects([first, second], schema)
 	var bytes := finalize(writer)
 	assert_no_error(writer)
 	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(1); w.write_u8(2)))
 
-func test_write_many_skips_non_objects_and_errors_on_nulls() -> void:
+func test_write_many_errors_on_null_and_non_objects() -> void:
 	var value := OneValue.new()
 	value.v = 5
 	var schema := ObjectSchema.new()
 	schema.add_field("v", ObjectSchema.U8)
 
-	var writer = memory_writer(64)
-	writer.write_many([value, null, 42, value], schema)
-	assert_error(writer, BinaryWriter.OBJECT_IS_NULL)
-	assert_bytes_eq(finalize(writer), _direct(func(w): w.write_u8(5)))
+	var with_null = memory_writer(64)
+	with_null.write_objects([value, null, value], schema)
+	assert_error(with_null, BinaryWriter.OBJECT_IS_NULL)
+	assert_bytes_eq(finalize(with_null), _direct(func(w): w.write_u8(5)))
 
-	var skipping = memory_writer(64)
-	skipping.write_many([value, 42, value], schema)
-	assert_no_error(skipping)
-	assert_bytes_eq(
-		finalize(skipping),
-		_direct(func(w): w.write_u8(5); w.write_u8(5))
-	)
+	var with_non_object = memory_writer(64)
+	with_non_object.write_objects([value, 42, value], schema)
+	assert_error(with_non_object, BinaryWriter.OBJECT_IS_NULL)
+	assert_bytes_eq(finalize(with_non_object), _direct(func(w): w.write_u8(5)))
+
+func test_write_null_and_non_object_are_errors() -> void:
+	var schema := ObjectSchema.new()
+	schema.add_field("v", ObjectSchema.U8)
+
+	var null_writer = memory_writer(64)
+	null_writer.write_object(null, schema)
+	assert_error(null_writer, BinaryWriter.OBJECT_IS_NULL)
+
+	var non_object_writer = memory_writer(64)
+	non_object_writer.write_object(42, schema)
+	assert_error(non_object_writer, BinaryWriter.OBJECT_IS_NULL)
 
 func test_unknown_field_kind_is_an_error() -> void:
 	var object := NamedValues.new()
@@ -261,7 +270,7 @@ func test_unknown_field_kind_is_an_error() -> void:
 	schema.add_field("bad", ObjectSchema.UNKNOWN)
 	schema.add_field("after", ObjectSchema.U8)
 	var writer = memory_writer(64)
-	writer.write(object, schema)
+	writer.write_object(object, schema)
 	var bytes := finalize(writer)
 	assert_eq(writer.get_error(), BinaryWriter.SCHEMA_UNKNOWN_FIELD_KIND)
 	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(1)))
@@ -269,10 +278,10 @@ func test_unknown_field_kind_is_an_error() -> void:
 func test_null_schema_is_an_error() -> void:
 	var object := OneValue.new()
 	var writer = memory_writer(64)
-	writer.write(object, null)
+	writer.write_object(object, null)
 	assert_eq(writer.get_error(), BinaryWriter.SCHEMA_IS_NULL)
 	var many_writer = memory_writer(64)
-	many_writer.write_many([object], null)
+	many_writer.write_objects([object], null)
 	assert_eq(many_writer.get_error(), BinaryWriter.SCHEMA_IS_NULL)
 
 func test_writer_errors_propagate_and_stop() -> void:
@@ -281,7 +290,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var schema := ObjectSchema.new()
 	schema.add_field("small", ObjectSchema.I8, {"int_format": BinaryWriter.I8 | BinaryWriter.INT_NO_TRUNCATE})
 	var writer = memory_writer(64)
-	writer.write(object, schema)
+	writer.write_object(object, schema)
 	assert_eq(writer.get_error(), BinaryWriter.OUT_OF_RANGE_I8)
 	assert_bytes_eq(finalize(writer), [])
 
@@ -290,7 +299,7 @@ func test_writer_errors_propagate_and_stop() -> void:
 	var nan_schema := ObjectSchema.new()
 	nan_schema.add_field("v", ObjectSchema.F32, {"float_format": (BinaryWriter.F32 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF)})
 	var nan_writer = memory_writer(64)
-	nan_writer.write(nan_object, nan_schema)
+	nan_writer.write_object(nan_object, nan_schema)
 	assert_eq(nan_writer.get_error(), BinaryWriter.F32_NAN)
 	assert_bytes_eq(finalize(nan_writer), [])
 
@@ -321,7 +330,7 @@ func test_write_repeated_writes_object_count_times() -> void:
 	object.v = 7
 	var writer = memory_writer(1024)
 	for i in 3:
-		writer.write(object, schema)
+		writer.write_object(object, schema)
 	assert_bytes_eq(finalize(writer), [7, 7, 7])
 
 
@@ -331,5 +340,5 @@ func test_write_many_repeated_object_fast_path() -> void:
 	var object := OneValue.new()
 	object.v = 9
 	var writer = memory_writer(1024)
-	writer.write_many([object, object, object], schema)
+	writer.write_objects([object, object, object], schema)
 	assert_bytes_eq(finalize(writer), [9, 9, 9])

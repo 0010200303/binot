@@ -16,7 +16,7 @@ func _direct(callable: Callable) -> PackedByteArray:
 
 func _base_bytes(base: BinaryBase, buffer_size: int = 1024, endian: int = 0) -> PackedByteArray:
 	var writer = memory_writer(buffer_size, endian)
-	writer.write(base, ObjectSchema.new())
+	writer.write_object(base, ObjectSchema.new())
 	return finalize(writer)
 
 
@@ -26,7 +26,7 @@ func test_class_registered_and_empty_base_writes_nothing() -> void:
 	var base := BinaryBase.new()
 	assert_eq(base.get_field_count(), 0)
 	var writer = memory_writer(64)
-	writer.write(base, ObjectSchema.new())
+	writer.write_object(base, ObjectSchema.new())
 	writer.close()
 	assert_eq(writer.get_sink().get_data(), PackedByteArray())
 	assert_no_error(writer)
@@ -135,7 +135,7 @@ func test_unknown_kind_reports_schema_error() -> void:
 	base.set_field("bad", 2)
 	base.set_field("after", 3)
 	var writer = memory_writer(64)
-	writer.write(base, ObjectSchema.new())
+	writer.write_object(base, ObjectSchema.new())
 	var bytes := finalize(writer)
 	assert_eq(writer.get_error(), BinaryWriter.SCHEMA_UNKNOWN_FIELD_KIND)
 	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(1)))
@@ -147,7 +147,7 @@ func test_writer_errors_are_sticky() -> void:
 	base.set_field("small", 300)
 	base.set_field("after", 1)
 	var writer = memory_writer(64)
-	writer.write(base, ObjectSchema.new())
+	writer.write_object(base, ObjectSchema.new())
 	assert_eq(writer.get_error(), BinaryWriter.OUT_OF_RANGE_U8)
 	assert_bytes_eq(finalize(writer), [])
 
@@ -158,7 +158,7 @@ func test_big_endian_base_write() -> void:
 	base.set_field("a", 0x1234)
 	base.set_field("s", "ab")
 	var writer = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
-	writer.write(base, ObjectSchema.new())
+	writer.write_object(base, ObjectSchema.new())
 	var bytes := finalize(writer)
 	assert_no_error(writer)
 	var expected = BinaryWriter.create_to_memory(64, BinaryWriter.BIG)
@@ -187,7 +187,7 @@ func test_write_many_with_binary_base_objects() -> void:
 	second.add_field("x", ObjectSchema.U8)
 	second.set_field("x", 2)
 	var writer = memory_writer(64)
-	writer.write_many([first, second], ObjectSchema.new())
+	writer.write_objects([first, second], ObjectSchema.new())
 	var bytes := finalize(writer)
 	assert_no_error(writer)
 	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(1); w.write_u8(2)))
@@ -197,7 +197,7 @@ func test_null_schema_is_rejected_for_binary_base() -> void:
 	base.add_field("x", ObjectSchema.U8)
 	base.set_field("x", 1)
 	var writer = memory_writer(64)
-	writer.write(base, null)
+	writer.write_object(base, null)
 	assert_eq(writer.get_error(), BinaryWriter.SCHEMA_IS_NULL)
 	assert_bytes_eq(finalize(writer), [])
 

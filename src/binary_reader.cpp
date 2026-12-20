@@ -1192,7 +1192,7 @@ godot::Array BinaryReader::read_array(
   return out;
 }
 
-godot::Variant BinaryReader::read(
+godot::Variant BinaryReader::read_object(
   const godot::Ref<ObjectSchema>& schema,
   const godot::Ref<godot::Script>& script
 ) {
@@ -1235,7 +1235,7 @@ godot::Variant BinaryReader::read(
   return instance;
 }
 
-godot::Array BinaryReader::read_many(
+godot::Array BinaryReader::read_objects(
   const godot::Ref<ObjectSchema>& schema,
   const int64_t count,
   const godot::Ref<godot::Script>& script
@@ -1258,14 +1258,14 @@ godot::Array BinaryReader::read_many(
     return objects;
 
   for (int64_t i = 0; i < count && this->has_error() == false; ++i) {
-    const godot::Variant instance = this->read(schema, target_script);
+    const godot::Variant instance = this->read_object(schema, target_script);
     if (instance.get_type() == godot::Variant::Type::OBJECT)
       objects.append(instance);
   }
   return objects;
 }
 
-void BinaryReader::read_into(
+void BinaryReader::read_object_into(
   godot::Object* object,
   const godot::Ref<ObjectSchema>& schema
 ) {
@@ -1287,7 +1287,7 @@ void BinaryReader::read_into(
     schema->read(*this, object);
 }
 
-void BinaryReader::read_many_into(
+void BinaryReader::read_objects_into(
   const godot::Array& objects,
   const godot::Ref<ObjectSchema>& schema
 ) {
@@ -1678,21 +1678,21 @@ void BinaryReader::_bind_methods() {
   );
 
   ClassDB::bind_method(
-    D_METHOD("read", "schema", "script"),
-    &BinaryReader::read,
+    D_METHOD("read_object", "schema", "script"),
+    &BinaryReader::read_object,
     godot::Ref<godot::Script>()
   );
   ClassDB::bind_method(
-    D_METHOD("read_many", "schema", "count", "script"),
-    &BinaryReader::read_many,
+    D_METHOD("read_objects", "schema", "count", "script"),
+    &BinaryReader::read_objects,
     godot::Ref<godot::Script>()
   );
   ClassDB::bind_method(
-    D_METHOD("read_into", "object", "schema"),
-    &BinaryReader::read_into
+    D_METHOD("read_object_into", "object", "schema"),
+    &BinaryReader::read_object_into
   );
   ClassDB::bind_method(
-    D_METHOD("read_many_into", "objects", "schema"),
-    &BinaryReader::read_many_into
+    D_METHOD("read_objects_into", "objects", "schema"),
+    &BinaryReader::read_objects_into
   );
 }

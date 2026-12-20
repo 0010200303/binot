@@ -966,7 +966,7 @@ void BinaryWriter::write_array(
   }
 }
 
-void BinaryWriter::write(
+void BinaryWriter::write_object(
   const godot::Object* object,
   const godot::Ref<ObjectSchema>& schema
 ) {
@@ -975,6 +975,10 @@ void BinaryWriter::write(
 
   if (schema.is_null() == true) {
     this->set_error(Error::SchemaIsNull);
+    return;
+  }
+  if (object == nullptr) {
+    this->set_error(Error::ObjectIsNull);
     return;
   }
 
@@ -986,7 +990,24 @@ void BinaryWriter::write(
     schema->write(*this, object);
 }
 
-void BinaryWriter::write_many(
+void BinaryWriter::write_object_bound(
+  const godot::Variant& object,
+  const godot::Ref<ObjectSchema>& schema
+) {
+  if (object.get_type() != godot::Variant::Type::OBJECT) {
+    this->write_object(nullptr, schema);
+    return;
+  }
+
+  const godot::Object* pointer = static_cast<const godot::Object*>(object);
+  if (pointer == nullptr) {
+    this->write_object(nullptr, schema);
+    return;
+  }
+  this->write_object(pointer, schema);
+}
+
+void BinaryWriter::write_objects(
   const godot::Array& objects,
   const godot::Ref<ObjectSchema>& schema
 ) {
@@ -1004,8 +1025,10 @@ void BinaryWriter::write_many(
       this->set_error(Error::ObjectIsNull);
       return;
     }
-    if (value.get_type() != godot::Variant::Type::OBJECT)
-      continue;
+    if (value.get_type() != godot::Variant::Type::OBJECT) {
+      this->set_error(Error::ObjectIsNull);
+      return;
+    }
 
     const godot::Object* object = static_cast<godot::Object*>(value);
     if (object == nullptr) {
@@ -1445,12 +1468,12 @@ void BinaryWriter::_bind_methods() {
   );
 
   ClassDB::bind_method(
-    D_METHOD("write", "object", "schema"),
-    &BinaryWriter::write
+    D_METHOD("write_object", "object", "schema"),
+    &BinaryWriter::write_object_bound
   );
 
   ClassDB::bind_method(
-    D_METHOD("write_many", "objects", "schema"),
-    &BinaryWriter::write_many
+    D_METHOD("write_objects", "objects", "schema"),
+    &BinaryWriter::write_objects
   );
 }

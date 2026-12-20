@@ -467,12 +467,12 @@ namespace binot {
         const bool allow_homogeneous = true
       );
 
-      void write(
+      void write_object(
         const godot::Object* object,
         const godot::Ref<ObjectSchema>& schema
       );
 
-      void write_many(
+      void write_objects(
         const godot::Array& objects,
         const godot::Ref<ObjectSchema>& schema
       );
@@ -670,6 +670,11 @@ namespace binot {
         const int64_t int_format,
         const int64_t float_format,
         const bool allow_homogeneous
+      );
+
+      void write_object_bound(
+        const godot::Variant& object,
+        const godot::Ref<ObjectSchema>& schema
       );
   };
 }

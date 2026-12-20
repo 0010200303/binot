@@ -24,13 +24,13 @@ class BaseValues extends BinaryBase:
 
 func _write_object(object, schema) -> PackedByteArray:
 	var writer = memory_writer(1024)
-	writer.write(object, schema)
+	writer.write_object(object, schema)
 	assert_no_error(writer)
 	return finalize(writer)
 
 func _read_object(bytes: PackedByteArray, schema):
 	var reader = BinaryReader.create_to_memory(bytes)
-	var object = reader.read(schema)
+	var object = reader.read_object(schema)
 	return [reader, object]
 
 func _plain_schema() -> ObjectSchema:
@@ -97,12 +97,12 @@ func test_reader_binary_base_roundtrip() -> void:
 	source.set_field("vec", Vector3(1.5, -2.5, 3.5))
 	source.set_field("text", "hero")
 	var writer = memory_writer(1024)
-	writer.write(source, ObjectSchema.new())
+	writer.write_object(source, ObjectSchema.new())
 	assert_no_error(writer)
 	var bytes := finalize(writer)
 
 	var reader = BinaryReader.create_to_memory(bytes)
-	var target = reader.read(source.get_schema())
+	var target = reader.read_object(source.get_schema())
 	assert_true(target is BaseValues)
 	assert_no_error(reader)
 	assert_true(reader.is_eof())
@@ -119,12 +119,12 @@ func test_reader_read_many_objects() -> void:
 	var source_b := OneValue.new()
 	source_b.v = 9
 	var writer = memory_writer(64)
-	writer.write_many([source_a, source_b], schema)
+	writer.write_objects([source_a, source_b], schema)
 	assert_no_error(writer)
 	var bytes := finalize(writer)
 
 	var reader = BinaryReader.create_to_memory(bytes)
-	var targets = reader.read_many(schema, 2)
+	var targets = reader.read_objects(schema, 2)
 	assert_no_error(reader)
 	assert_true(reader.is_eof())
 	assert_eq(targets.size(), 2)
@@ -143,12 +143,12 @@ func test_reader_read_many_binary_base_objects() -> void:
 	second.set_field("vec", Vector3(4, 5, 6))
 	second.set_field("text", "b")
 	var writer = memory_writer(1024)
-	writer.write_many([first, second], ObjectSchema.new())
+	writer.write_objects([first, second], ObjectSchema.new())
 	assert_no_error(writer)
 	var bytes := finalize(writer)
 
 	var reader = BinaryReader.create_to_memory(bytes)
-	var targets = reader.read_many(first.get_schema(), 2)
+	var targets = reader.read_objects(first.get_schema(), 2)
 	assert_no_error(reader)
 	assert_eq(targets.size(), 2)
 	var target_first = targets[0]
@@ -164,27 +164,27 @@ func test_reader_read_many_binary_base_objects() -> void:
 
 func test_reader_schema_null_and_unknown_kind() -> void:
 	var reader = BinaryReader.create_to_memory(PackedByteArray())
-	assert_is_null(reader.read(null))
+	assert_is_null(reader.read_object(null))
 	assert_eq(reader.get_error(), BinaryReader.SCHEMA_IS_NULL)
 
 	var many_reader = BinaryReader.create_to_memory(PackedByteArray())
-	assert_eq(many_reader.read_many(null, 1), [])
+	assert_eq(many_reader.read_objects(null, 1), [])
 	assert_eq(many_reader.get_error(), BinaryReader.SCHEMA_IS_NULL)
 
 	var empty_schema := ObjectSchema.new()
 	var null_script_reader = BinaryReader.create_to_memory(PackedByteArray())
-	assert_is_null(null_script_reader.read(empty_schema))
+	assert_is_null(null_script_reader.read_object(empty_schema))
 	assert_eq(null_script_reader.get_error(), BinaryReader.SCRIPT_IS_NULL)
 
 	var null_object_reader = BinaryReader.create_to_memory(PackedByteArray())
-	null_object_reader.read_into(null, empty_schema)
+	null_object_reader.read_object_into(null, empty_schema)
 	assert_eq(null_object_reader.get_error(), BinaryReader.OBJECT_IS_NULL)
 
 	var schema := ObjectSchema.new()
 	schema.add_field("v", ObjectSchema.UNKNOWN)
 	schema.set_object_script(OneValue)
 	var unknown_reader = BinaryReader.create_to_memory(PackedByteArray())
-	var unknown_target = unknown_reader.read(schema)
+	var unknown_target = unknown_reader.read_object(schema)
 	assert_true(unknown_target is OneValue)
 	assert_eq(unknown_reader.get_error(), BinaryReader.SCHEMA_UNKNOWN_FIELD_KIND)
 
@@ -196,7 +196,7 @@ func test_reader_object_truncated_read_error() -> void:
 	value.v = 42
 	var bytes := _write_object(value, schema)
 	var reader = BinaryReader.create_to_memory(bytes.slice(0, 2))
-	var target = reader.read(schema)
+	var target = reader.read_object(schema)
 	assert_true(target is OneValue)
 	assert_eq(reader.get_error(), BinaryReader.UNEXPECTED_END)
 
@@ -206,10 +206,10 @@ func test_reader_object_explicit_script_override() -> void:
 	var writer = memory_writer(64)
 	var source := OneValue.new()
 	source.v = 7
-	writer.write(source, schema)
+	writer.write_object(source, schema)
 	assert_no_error(writer)
 	var reader = BinaryReader.create_to_memory(finalize(writer))
-	var target = reader.read(schema, OneValue)
+	var target = reader.read_object(schema, OneValue)
 	assert_no_error(reader)
 	assert_true(target is OneValue)
 	assert_eq(target.v, 7)
@@ -223,24 +223,24 @@ func test_reader_read_into_and_read_many_into() -> void:
 	var source_b := OneValue.new()
 	source_b.v = 9
 	var writer = memory_writer(64)
-	writer.write_many([source_a, source_b], schema)
+	writer.write_objects([source_a, source_b], schema)
 	assert_no_error(writer)
 	var bytes := finalize(writer)
 
 	var target_a := OneValue.new()
 	var target_b := OneValue.new()
 	var reader = BinaryReader.create_to_memory(bytes)
-	reader.read_many_into([target_a, target_b], schema)
+	reader.read_objects_into([target_a, target_b], schema)
 	assert_no_error(reader)
 	assert_eq(target_a.v, 5)
 	assert_eq(target_b.v, 9)
 
 	var single_writer = memory_writer(64)
-	single_writer.write(source_a, schema)
+	single_writer.write_object(source_a, schema)
 	assert_no_error(single_writer)
 	var target := OneValue.new()
 	var single_reader = BinaryReader.create_to_memory(finalize(single_writer))
-	single_reader.read_into(target, schema)
+	single_reader.read_object_into(target, schema)
 	assert_no_error(single_reader)
 	assert_eq(target.v, 5)
 
@@ -250,21 +250,50 @@ func test_reader_read_many_into_null_object_error() -> void:
 	var source_a := OneValue.new()
 	source_a.v = 5
 	var writer = memory_writer(64)
-	writer.write_many([source_a], schema)
+	writer.write_objects([source_a], schema)
 	assert_no_error(writer)
 	var bytes := finalize(writer)
 
 	var target := OneValue.new()
 	var reader = BinaryReader.create_to_memory(bytes)
-	reader.read_many_into([target, null], schema)
+	reader.read_objects_into([target, null], schema)
 	assert_eq(reader.get_error(), BinaryReader.OBJECT_IS_NULL)
 	assert_eq(target.v, 5)
 
 	var non_object_reader = BinaryReader.create_to_memory(bytes)
 	var other := OneValue.new()
-	non_object_reader.read_many_into([other, 42], schema)
+	non_object_reader.read_objects_into([other, 42], schema)
 	assert_eq(non_object_reader.get_error(), BinaryReader.OBJECT_IS_NULL)
 	assert_eq(other.v, 5)
+
+func test_reader_read_into_native_classes() -> void:
+	var schema := ObjectSchema.new()
+	schema.add_field("resource_local_to_scene", ObjectSchema.BOOL)
+	var source := Resource.new()
+	source.resource_local_to_scene = true
+	var writer = memory_writer(64)
+	writer.write_object(source, schema)
+	assert_no_error(writer)
+	var bytes := finalize(writer)
+
+	var target := Resource.new()
+	var reader = BinaryReader.create_to_memory(bytes)
+	reader.read_object_into(target, schema)
+	assert_no_error(reader)
+	assert_true(target.resource_local_to_scene)
+
+	var target_a := Resource.new()
+	var target_b := Resource.new()
+	var many_source := Resource.new()
+	many_source.resource_local_to_scene = true
+	var many_writer = memory_writer(64)
+	many_writer.write_objects([many_source, many_source], schema)
+	assert_no_error(many_writer)
+	var many_reader = BinaryReader.create_to_memory(finalize(many_writer))
+	many_reader.read_objects_into([target_a, target_b], schema)
+	assert_no_error(many_reader)
+	assert_true(target_a.resource_local_to_scene)
+	assert_true(target_b.resource_local_to_scene)
 
 func test_reader_object_error_constants() -> void:
 	assert_eq(BinaryReader.SCHEMA_IS_NULL, 22)

@@ -340,23 +340,23 @@ namespace binot {
         const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
-      godot::Variant read(
+      godot::Variant read_object(
         const godot::Ref<ObjectSchema>& schema,
         const godot::Ref<godot::Script>& script = godot::Ref<godot::Script>()
       );
 
-      godot::Array read_many(
+      godot::Array read_objects(
         const godot::Ref<ObjectSchema>& schema,
         const int64_t count,
         const godot::Ref<godot::Script>& script = godot::Ref<godot::Script>()
       );
 
-      void read_into(
+      void read_object_into(
         godot::Object* object,
         const godot::Ref<ObjectSchema>& schema
       );
 
-      void read_many_into(
+      void read_objects_into(
         const godot::Array& objects,
         const godot::Ref<ObjectSchema>& schema
       );

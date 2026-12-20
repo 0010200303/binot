@@ -27,7 +27,7 @@ func bench_binarywriter_binary_base_write() -> void:
 				data.refill_base_entity_pool(pool, batch_start)
 				start = Time.get_ticks_usec()
 				for entity in pool:
-					writer.write(entity, schema)
+					writer.write_object(entity, schema)
 				elapsed += Time.get_ticks_usec() - start
 			return elapsed / 1000000.0
 		), n)
@@ -49,7 +49,7 @@ func bench_binarywriter_binary_base_write_many() -> void:
 			for batch_start in range(0, count, Data.WRITE_MANY_BATCH):
 				data.refill_base_entity_pool(pool, batch_start)
 				start = Time.get_ticks_usec()
-				writer.write_many(pool, schema)
+				writer.write_objects(pool, schema)
 				elapsed += Time.get_ticks_usec() - start
 			return elapsed / 1000000.0
 		), n)
