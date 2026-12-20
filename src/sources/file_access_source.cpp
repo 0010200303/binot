@@ -45,7 +45,11 @@ int64_t FileAccessSource::tell() const {
 int64_t FileAccessSource::get_length() const {
   if (this->file.is_null() || this->file->is_open() == false)
     return -1;
-  return static_cast<int64_t>(this->file->get_length());
+  if (this->length_cached == false) {
+    this->cached_length = static_cast<int64_t>(this->file->get_length());
+    this->length_cached = true;
+  }
+  return this->cached_length;
 }
 
 void FileAccessSource::close() {
@@ -63,6 +67,8 @@ godot::Ref<godot::FileAccess> FileAccessSource::get_file() const {
 
 void FileAccessSource::set_file(const godot::Ref<godot::FileAccess>& _file) {
   this->file = _file;
+  this->cached_length = -1;
+  this->length_cached = false;
 }
 
 godot::Ref<FileAccessSource> FileAccessSource::create(

@@ -14,6 +14,8 @@ namespace binot {
 
     private:
       godot::Ref<godot::FileAccess> file;
+      mutable int64_t cached_length = -1;
+      mutable bool length_cached = false;
 
     protected:
       static void _bind_methods();
