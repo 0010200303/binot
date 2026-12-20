@@ -4,10 +4,12 @@
 #include <cmath>
 
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 #include "bridges/enum_bindings.hpp"
+#include "schema/binary_base.hpp"
 
 using namespace binot;
 
@@ -1149,6 +1151,133 @@ godot::Array BinaryReader::read_array(
   return out;
 }
 
+godot::Variant BinaryReader::read(
+  const godot::Ref<ObjectSchema>& schema,
+  const godot::Ref<godot::Script>& script
+) {
+  if (this->has_error() == true)
+    return godot::Variant();
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return godot::Variant();
+  }
+
+  const godot::Ref<godot::Script> target_script =
+    script.is_valid() ? script : schema->get_object_script();
+  if (target_script.is_null() == true) {
+    this->set_error(Error::ScriptIsNull);
+    return godot::Variant();
+  }
+  if (target_script->can_instantiate() == false) {
+    this->set_error(Error::ScriptInstantiationFailed);
+    return godot::Variant();
+  }
+
+  godot::Variant instance = target_script->call("new");
+  if (instance.get_type() != godot::Variant::Type::OBJECT) {
+    this->set_error(Error::ScriptInstantiationFailed);
+    return godot::Variant();
+  }
+
+  godot::Object* object = static_cast<godot::Object*>(instance);
+  if (object == nullptr) {
+    this->set_error(Error::ScriptInstantiationFailed);
+    return godot::Variant();
+  }
+
+  BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
+  if (binary_base != nullptr)
+    binary_base->read(*this);
+  else
+    schema->read(*this, object);
+
+  return instance;
+}
+
+godot::Array BinaryReader::read_many(
+  const godot::Ref<ObjectSchema>& schema,
+  const int64_t count,
+  const godot::Ref<godot::Script>& script
+) {
+  godot::Array objects;
+  if (this->has_error() == true)
+    return objects;
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return objects;
+  }
+
+  const godot::Ref<godot::Script> target_script =
+    script.is_valid() ? script : schema->get_object_script();
+  if (target_script.is_null() == true) {
+    this->set_error(Error::ScriptIsNull);
+    return objects;
+  }
+  if (count <= 0)
+    return objects;
+
+  for (int64_t i = 0; i < count && this->has_error() == false; ++i) {
+    const godot::Variant instance = this->read(schema, target_script);
+    if (instance.get_type() == godot::Variant::Type::OBJECT)
+      objects.append(instance);
+  }
+  return objects;
+}
+
+void BinaryReader::read_into(
+  godot::Object* object,
+  const godot::Ref<ObjectSchema>& schema
+) {
+  if (this->has_error() == true)
+    return;
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return;
+  }
+  if (object == nullptr) {
+    this->set_error(Error::ObjectIsNull);
+    return;
+  }
+
+  BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
+  if (binary_base != nullptr)
+    binary_base->read(*this);
+  else
+    schema->read(*this, object);
+}
+
+void BinaryReader::read_many_into(
+  const godot::Array& objects,
+  const godot::Ref<ObjectSchema>& schema
+) {
+  if (this->has_error() == true)
+    return;
+  if (schema.is_null() == true) {
+    this->set_error(Error::SchemaIsNull);
+    return;
+  }
+
+  for (int64_t i = 0; i < objects.size() && this->has_error() == false; ++i) {
+    const godot::Variant& value = objects[i];
+    if (value.get_type() != godot::Variant::Type::OBJECT) {
+      this->set_error(Error::ObjectIsNull);
+      return;
+    }
+
+    godot::Object* object = static_cast<godot::Object*>(value);
+    if (object == nullptr) {
+      this->set_error(Error::ObjectIsNull);
+      return;
+    }
+
+    BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
+    if (binary_base != nullptr)
+      binary_base->read(*this);
+    else
+      schema->read(*this, object);
+  }
+}
+
 void BinaryReader::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
@@ -1244,6 +1373,26 @@ void BinaryReader::_bind_methods() {
   ClassDB::bind_integer_constant(
     _class, "Error", "UNSUPPORTED_VARIANT_TYPE",
     static_cast<int64_t>(Error::UnsupportedVariantType)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCHEMA_IS_NULL",
+    static_cast<int64_t>(Error::SchemaIsNull)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCHEMA_UNKNOWN_FIELD_KIND",
+    static_cast<int64_t>(Error::SchemaUnknownFieldKind)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCRIPT_IS_NULL",
+    static_cast<int64_t>(Error::ScriptIsNull)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "SCRIPT_INSTANTIATION_FAILED",
+    static_cast<int64_t>(Error::ScriptInstantiationFailed)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OBJECT_IS_NULL",
+    static_cast<int64_t>(Error::ObjectIsNull)
   );
   ClassDB::bind_integer_constant(
     _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
@@ -1472,5 +1621,24 @@ void BinaryReader::_bind_methods() {
     D_METHOD("read_packed_color_array", "length_kind"),
     &BinaryReader::read_packed_color_array_bound,
     static_cast<int64_t>(DEFAULT_LENGTH_KIND)
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("read", "schema", "script"),
+    &BinaryReader::read,
+    godot::Ref<godot::Script>()
+  );
+  ClassDB::bind_method(
+    D_METHOD("read_many", "schema", "count", "script"),
+    &BinaryReader::read_many,
+    godot::Ref<godot::Script>()
+  );
+  ClassDB::bind_method(
+    D_METHOD("read_into", "object", "schema"),
+    &BinaryReader::read_into
+  );
+  ClassDB::bind_method(
+    D_METHOD("read_many_into", "objects", "schema"),
+    &BinaryReader::read_many_into
   );
 }

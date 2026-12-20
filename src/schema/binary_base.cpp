@@ -4,6 +4,7 @@
 #include <godot_cpp/core/memory.hpp>
 
 #include "binary_writer.hpp"
+#include "binary_reader.hpp"
 
 using namespace binot;
 
@@ -29,8 +30,10 @@ void BinaryBase::add_field(
     }
   }
 
-  if (this->schema.is_null())
+  if (this->schema.is_null()) {
     this->schema = godot::Ref<ObjectSchema>(memnew(ObjectSchema()));
+    this->schema->set_object_script(script);
+  }
 
   this->schema->add_field(name, kind, options);
   this->field_names.push_back(godot::StringName(name));
@@ -188,6 +191,12 @@ void BinaryBase::write(BinaryWriter& writer) const {
   this->schema->write_values(writer, this->values);
 }
 
+void BinaryBase::read(BinaryReader& reader) {
+  if (this->schema.is_null())
+    return;
+  this->schema->read_values(reader, this->values);
+}
+
 void BinaryBase::add_field_bound(
   const godot::String& name,
   const int64_t kind,
@@ -204,6 +213,8 @@ void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
     return;
 
   this->schema = new_schema;
+  if (this->schema->get_object_script().is_null())
+    this->schema->set_object_script(this->get_script());
   this->values.clear();
 
   const int64_t count = this->schema->get_field_count();

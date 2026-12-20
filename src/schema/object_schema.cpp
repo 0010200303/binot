@@ -3,6 +3,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include "binary_writer.hpp"
+#include "binary_reader.hpp"
 
 using namespace binot;
 
@@ -193,6 +194,140 @@ void ObjectSchema::write_value(
     default:
       writer.set_error(BinaryWriter::Error::SchemaUnknownFieldKind);
       break;
+  }
+}
+
+godot::Variant ObjectSchema::read_value(
+  BinaryReader& reader,
+  const Field& field
+) const {
+  switch (field.kind) {
+    case FieldKind::I8:
+    case FieldKind::U8:
+    case FieldKind::I16:
+    case FieldKind::U16:
+    case FieldKind::I32:
+    case FieldKind::U32:
+    case FieldKind::I64:
+    case FieldKind::U64:
+      return reader.read_int(field.int_format);
+
+    case FieldKind::F32:
+    case FieldKind::F64:
+      return reader.read_float(field.float_format);
+
+    case FieldKind::BOOL:
+      return reader.read_bool();
+
+    case FieldKind::STRING:
+      return reader.read_string_utf8(field.length_kind);
+
+    case FieldKind::VARIANT:
+      return reader.read_variant_tagged(
+        field.length_kind, field.int_format, field.float_format
+      );
+
+    case FieldKind::ARRAY:
+      return reader.read_array(
+        field.length_kind, field.int_format, field.float_format
+      );
+
+    case FieldKind::VECTOR2:
+      return reader.read_vector2(field.float_format);
+    case FieldKind::VECTOR2I:
+      return reader.read_vector2i(field.int_format);
+    case FieldKind::VECTOR3:
+      return reader.read_vector3(field.float_format);
+    case FieldKind::VECTOR3I:
+      return reader.read_vector3i(field.int_format);
+    case FieldKind::VECTOR4:
+      return reader.read_vector4(field.float_format);
+    case FieldKind::VECTOR4I:
+      return reader.read_vector4i(field.int_format);
+
+    case FieldKind::RECT2:
+      return reader.read_rect2(field.float_format);
+    case FieldKind::RECT2I:
+      return reader.read_rect2i(field.int_format);
+    case FieldKind::BASIS:
+      return reader.read_basis(field.float_format);
+    case FieldKind::TRANSFORM2D:
+      return reader.read_transform2d(field.float_format);
+    case FieldKind::TRANSFORM3D:
+      return reader.read_transform3d(field.float_format);
+    case FieldKind::PLANE:
+      return reader.read_plane(field.float_format);
+    case FieldKind::QUATERNION:
+      return reader.read_quaternion(field.float_format);
+    case FieldKind::AABB:
+      return reader.read_aabb(field.float_format);
+    case FieldKind::PROJECTION:
+      return reader.read_projection(field.float_format);
+    case FieldKind::COLOR:
+      return reader.read_color();
+
+    case FieldKind::PACKED_BYTE_ARRAY:
+      return reader.read_packed_byte_array(field.length_kind);
+    case FieldKind::PACKED_INT32_ARRAY:
+      return reader.read_packed_int32_array(field.length_kind);
+    case FieldKind::PACKED_INT64_ARRAY:
+      return reader.read_packed_int64_array(field.length_kind);
+    case FieldKind::PACKED_FLOAT32_ARRAY:
+      return reader.read_packed_float32_array(field.length_kind);
+    case FieldKind::PACKED_FLOAT64_ARRAY:
+      return reader.read_packed_float64_array(field.length_kind);
+    case FieldKind::PACKED_STRING_ARRAY:
+      return reader.read_packed_string_utf8_array(field.length_kind);
+    case FieldKind::PACKED_VECTOR2_ARRAY:
+      return reader.read_packed_vector2_array(
+        field.length_kind, field.float_format
+      );
+    case FieldKind::PACKED_VECTOR3_ARRAY:
+      return reader.read_packed_vector3_array(
+        field.length_kind, field.float_format
+      );
+    case FieldKind::PACKED_VECTOR4_ARRAY:
+      return reader.read_packed_vector4_array(
+        field.length_kind, field.float_format
+      );
+    case FieldKind::PACKED_COLOR_ARRAY:
+      return reader.read_packed_color_array(field.length_kind);
+
+    default:
+      reader.set_error(BinaryReader::Error::SchemaUnknownFieldKind);
+      return godot::Variant();
+  }
+}
+
+void ObjectSchema::read_values(
+  BinaryReader& reader,
+  godot::Array& values
+) const {
+  const int64_t field_count = static_cast<int64_t>(this->fields.size());
+  const int64_t count = field_count < values.size() ? field_count : values.size();
+
+  for (int64_t i = 0; i < count && reader.has_error() == false; ++i) {
+    const Field& field = this->fields[i];
+    values[i] = this->read_value(reader, field);
+  }
+}
+
+void ObjectSchema::read(
+  BinaryReader& reader,
+  godot::Object* object
+) const {
+  if (object == nullptr)
+    return;
+
+  for (const Field& field : this->fields) {
+    if (reader.has_error() == true)
+      return;
+
+    const godot::Variant value = this->read_value(reader, field);
+    if (reader.has_error() == true)
+      return;
+
+    object->set(field.name, value);
   }
 }
 
@@ -404,5 +539,13 @@ void ObjectSchema::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("get_field_count"),
     &ObjectSchema::get_field_count
+  );
+  ClassDB::bind_method(
+    D_METHOD("set_object_script", "script"),
+    &ObjectSchema::set_object_script
+  );
+  ClassDB::bind_method(
+    D_METHOD("get_object_script"),
+    &ObjectSchema::get_object_script
   );
 }

@@ -5,6 +5,7 @@
 
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/core/binder_common.hpp>
 
 #include <godot_cpp/variant/packed_byte_array.hpp>
@@ -42,6 +43,7 @@
 #include "int_format.hpp"
 #include "float_format.hpp"
 #include "types.hpp"
+#include "schema/object_schema.hpp"
 #include "sources/sources.hpp"
 
 namespace binot {
@@ -53,29 +55,34 @@ namespace binot {
       static constexpr uint8_t HOMOGENEOUS_MASK =  64; // 0b0100_0000
 
       enum Error : unsigned char {
-        None               = 0,
-        OutOfRangeI8       =  1,
-        OutOfRangeU8       =  2,
-        OutOfRangeI16      =  3,
-        OutOfRangeU16      =  4,
-        OutOfRangeI32      =  5,
-        OutOfRangeU32      =  6,
-        OutOfRange         =  7,
-        F32IsNaN           =  8,
-        F32IsInf           =  9,
-        F64IsNaN           = 10,
-        F64IsInf           = 11,
-        UnknownLengthKind  = 12,
-        UnknownIntFormat   = 13,
-        UnknownFloatFormat = 14,
-        UnexpectedEnd      = 15,
-        SourceInvalid      = 16,
-        SourceReadFailed   = 17,
-        InvalidBufferSize  = 18,
-        InvalidEndian      = 19,
-        OutOfMemory        = 20,
+        None                   =  0,
+        OutOfRangeI8           =  1,
+        OutOfRangeU8           =  2,
+        OutOfRangeI16          =  3,
+        OutOfRangeU16          =  4,
+        OutOfRangeI32          =  5,
+        OutOfRangeU32          =  6,
+        OutOfRange             =  7,
+        F32IsNaN               =  8,
+        F32IsInf               =  9,
+        F64IsNaN               = 10,
+        F64IsInf               = 11,
+        UnknownLengthKind      = 12,
+        UnknownIntFormat       = 13,
+        UnknownFloatFormat     = 14,
+        UnexpectedEnd          = 15,
+        SourceInvalid          = 16,
+        SourceReadFailed       = 17,
+        InvalidBufferSize      = 18,
+        InvalidEndian          = 19,
+        OutOfMemory            = 20,
         UnsupportedVariantType = 21,
-        Unknown            = std::numeric_limits<unsigned char>::max(),
+        SchemaIsNull           = 22,
+        SchemaUnknownFieldKind = 23,
+        ScriptIsNull           = 24,
+        ScriptInstantiationFailed = 25,
+        ObjectIsNull           = 26,
+        Unknown                = std::numeric_limits<unsigned char>::max(),
       };
 
     private:
@@ -112,11 +119,6 @@ namespace binot {
         const LengthKind length_kind,
         const size_t element_size
       );
-
-      inline void set_error(const Error _error) noexcept {
-        if (this->error == Error::None)
-          this->error = _error;
-      }
 
       template <typename T>
       inline T read_scalar() {
@@ -159,30 +161,27 @@ namespace binot {
         const godot::Ref<Source>& _source = godot::Ref<Source>()
       );
 
+      // factories
       static godot::Ref<BinaryReader> create(
         const size_t _buffer_size,
         const Endian _endian,
         const godot::Ref<Source>& _source
       );
-
       static godot::Ref<BinaryReader> create_to_memory(
         const godot::PackedByteArray& data,
         const size_t _buffer_size = 0,
         const Endian _endian = Endian::Little
       );
-
       static godot::Ref<BinaryReader> create_to_file(
         const godot::String& path,
         const size_t _buffer_size = 8 * 1024 * 1024,
         const Endian _endian = Endian::Little
       );
-
       static godot::Ref<BinaryReader> create(
         const godot::Ref<godot::FileAccess>& file,
         const size_t _buffer_size = 8 * 1024 * 1024,
         const Endian _endian = Endian::Little
       );
-
       static godot::Ref<BinaryReader> create_to_access(
         const godot::Ref<godot::FileAccess>& file,
         const size_t _buffer_size = 8 * 1024 * 1024,
@@ -210,6 +209,11 @@ namespace binot {
         const int64_t _buffer_size,
         const int64_t _endian
       );
+
+      inline void set_error(const Error _error) noexcept {
+        if (this->error == Error::None)
+          this->error = _error;
+      }
 
       inline godot::Ref<Source> get_source() const noexcept { return this->source; }
       void set_source(const godot::Ref<Source> source);
@@ -320,6 +324,27 @@ namespace binot {
         const LengthKind length_kind = DEFAULT_LENGTH_KIND,
         const unsigned char int_format = DEFAULT_INT_FORMAT,
         const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+      godot::Variant read(
+        const godot::Ref<ObjectSchema>& schema,
+        const godot::Ref<godot::Script>& script = godot::Ref<godot::Script>()
+      );
+
+      godot::Array read_many(
+        const godot::Ref<ObjectSchema>& schema,
+        const int64_t count,
+        const godot::Ref<godot::Script>& script = godot::Ref<godot::Script>()
+      );
+
+      void read_into(
+        godot::Object* object,
+        const godot::Ref<ObjectSchema>& schema
+      );
+
+      void read_many_into(
+        const godot::Array& objects,
+        const godot::Ref<ObjectSchema>& schema
       );
 
 

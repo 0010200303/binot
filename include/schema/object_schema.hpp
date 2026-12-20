@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -19,6 +20,7 @@
 
 namespace binot {
   class BinaryWriter;
+  class BinaryReader;
 
   class ObjectSchema : public godot::RefCounted {
     GDCLASS(ObjectSchema, RefCounted)
@@ -51,6 +53,7 @@ namespace binot {
 
     private:
       std::vector<Field> fields;
+      godot::Ref<godot::Script> object_script;
 
     protected:
       static void _bind_methods();
@@ -72,6 +75,13 @@ namespace binot {
 
       inline int64_t get_field_count() const {
         return static_cast<int64_t>(this->fields.size());
+      }
+
+      void set_object_script(const godot::Ref<godot::Script>& script) {
+        this->object_script = script;
+      }
+      inline godot::Ref<godot::Script> get_object_script() const {
+        return this->object_script;
       }
 
       inline FieldKind get_field_kind(const int64_t index) const {
@@ -100,6 +110,21 @@ namespace binot {
       void write(
         BinaryWriter& writer,
         const godot::Object* object
+      ) const;
+
+      godot::Variant read_value(
+        BinaryReader& reader,
+        const Field& field
+      ) const;
+
+      void read_values(
+        BinaryReader& reader,
+        godot::Array& values
+      ) const;
+
+      void read(
+        BinaryReader& reader,
+        godot::Object* object
       ) const;
   };
 }

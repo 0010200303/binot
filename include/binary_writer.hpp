@@ -225,24 +225,20 @@ namespace binot {
         const Endian _endian = Endian::Little,
         const godot::Ref<Sink> _sink = godot::Ref<Sink>()
       );
-
       static godot::Ref<BinaryWriter> create(
         const size_t _buffer_size,
         const Endian _endian,
         const godot::Ref<godot::FileAccess> file
       );
-
       static godot::Ref<BinaryWriter> create_to_access(
         const godot::Ref<godot::FileAccess> file,
         const size_t _buffer_size = 8 * 1024 * 1024,
         const Endian _endian = Endian::Little
       );
-
       static godot::Ref<BinaryWriter> create_to_memory(
         const size_t _buffer_size = 0,
         const Endian _endian = Endian::Little
       );
-
       static godot::Ref<BinaryWriter> create_to_file(
         const godot::String& path,
         const size_t _buffer_size = 8 * 1024 * 1024,
@@ -257,18 +253,15 @@ namespace binot {
         const int64_t _buffer_size,
         const int64_t _endian
       );
-
       static godot::Ref<BinaryWriter> create_with_sink_bound(
         const int64_t _buffer_size,
         const int64_t _endian,
         const godot::Ref<Sink> sink
       );
-
       static godot::Ref<BinaryWriter> create_to_memory_bound(
         const int64_t _buffer_size,
         const int64_t _endian
       );
-
       static godot::Ref<BinaryWriter> create_to_file_bound(
         const godot::String& path,
         const int64_t _buffer_size,

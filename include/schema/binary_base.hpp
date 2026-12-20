@@ -21,6 +21,7 @@
 
 namespace binot {
   class BinaryWriter;
+  class BinaryReader;
 
   class BinaryBase : public godot::RefCounted {
     GDCLASS(BinaryBase, RefCounted)
@@ -78,6 +79,7 @@ namespace binot {
       }
 
       void write(BinaryWriter& writer) const;
+      void read(BinaryReader& reader);
 
   };
 }
