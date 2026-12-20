@@ -806,21 +806,26 @@ func _read_fixed_fields(reader) -> void:
 	_read_score_fields(reader)
 
 
-func _read_entity_fields(reader) -> void:
-	reader.read_u64()
-	reader.read_u8()
-	reader.read_string_utf8(BinaryWriter.LENGTH_U8)
-	reader.read_vector3()
-	reader.read_quaternion()
-	reader.read_float()
-	reader.read_color()
-	reader.read_u8()
-	reader.read_u8()
-	for loot in 2:
-		reader.read_u32()
-		reader.read_string_utf8(BinaryWriter.LENGTH_U8)
-		reader.read_u8()
-		reader.read_u8()
+func _read_entity_fields(reader) -> Entity:
+	var record := Entity.new()
+	record.id = reader.read_u64()
+	record.kind = reader.read_u8()
+	record.name = reader.read_string_utf8(BinaryWriter.LENGTH_U8)
+	record.position = reader.read_vector3()
+	record.rotation = reader.read_quaternion()
+	record.health = reader.read_float()
+	record.color = reader.read_color()
+	record.flags = reader.read_u8()
+	record.loot_count = reader.read_u8()
+	record.loot0_id = reader.read_u32()
+	record.loot0_name = reader.read_string_utf8(BinaryWriter.LENGTH_U8)
+	record.loot0_count = reader.read_u8()
+	record.loot0_rarity = reader.read_u8()
+	record.loot1_id = reader.read_u32()
+	record.loot1_name = reader.read_string_utf8(BinaryWriter.LENGTH_U8)
+	record.loot1_count = reader.read_u8()
+	record.loot1_rarity = reader.read_u8()
+	return record
 
 
 func _stat_state(stats: StatBlock) -> Dictionary:
