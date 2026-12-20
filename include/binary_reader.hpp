@@ -8,9 +8,40 @@
 #include <godot_cpp/core/binder_common.hpp>
 
 #include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
+#include <godot_cpp/variant/vector3.hpp>
+#include <godot_cpp/variant/vector3i.hpp>
+#include <godot_cpp/variant/vector4.hpp>
+#include <godot_cpp/variant/vector4i.hpp>
+#include <godot_cpp/variant/rect2.hpp>
+#include <godot_cpp/variant/rect2i.hpp>
+#include <godot_cpp/variant/basis.hpp>
+#include <godot_cpp/variant/transform2d.hpp>
+#include <godot_cpp/variant/transform3d.hpp>
+#include <godot_cpp/variant/plane.hpp>
+#include <godot_cpp/variant/quaternion.hpp>
+#include <godot_cpp/variant/aabb.hpp>
+#include <godot_cpp/variant/projection.hpp>
+#include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_int64_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/packed_vector4_array.hpp>
+#include <godot_cpp/variant/packed_color_array.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/variant.hpp>
 
 #include "endian.hpp"
 #include "length_kind.hpp"
+#include "int_format.hpp"
+#include "float_format.hpp"
+#include "types.hpp"
 #include "sources/sources.hpp"
 
 namespace binot {
@@ -22,14 +53,29 @@ namespace binot {
       static constexpr uint8_t HOMOGENEOUS_MASK =  64; // 0b0100_0000
 
       enum Error : unsigned char {
-        None                = 0,
-        UnexpectedEnd       = 1,
-        SourceInvalid       = 2,
-        SourceReadFailed    = 3,
-        InvalidBufferSize   = 4,
-        InvalidEndian       = 5,
-        UnknownLengthKind   = 6,
-        Unknown             = std::numeric_limits<unsigned char>::max(),
+        None               = 0,
+        OutOfRangeI8       =  1,
+        OutOfRangeU8       =  2,
+        OutOfRangeI16      =  3,
+        OutOfRangeU16      =  4,
+        OutOfRangeI32      =  5,
+        OutOfRangeU32      =  6,
+        OutOfRange         =  7,
+        F32IsNaN           =  8,
+        F32IsInf           =  9,
+        F64IsNaN           = 10,
+        F64IsInf           = 11,
+        UnknownLengthKind  = 12,
+        UnknownIntFormat   = 13,
+        UnknownFloatFormat = 14,
+        UnexpectedEnd      = 15,
+        SourceInvalid      = 16,
+        SourceReadFailed   = 17,
+        InvalidBufferSize  = 18,
+        InvalidEndian      = 19,
+        OutOfMemory        = 20,
+        UnsupportedVariantType = 21,
+        Unknown            = std::numeric_limits<unsigned char>::max(),
       };
 
     private:
@@ -50,6 +96,22 @@ namespace binot {
 
       bool refill();
       bool read_raw(void* dst, const size_t size);
+
+      void read_float_components(
+        double* values,
+        const size_t count,
+        const unsigned char float_format
+      );
+      void read_int_components(
+        int64_t* values,
+        const size_t count,
+        const unsigned char int_format
+      );
+
+      int64_t read_packed_count(
+        const LengthKind length_kind,
+        const size_t element_size
+      );
 
       inline void set_error(const Error _error) noexcept {
         if (this->error == Error::None)
@@ -167,6 +229,9 @@ namespace binot {
       bool seek(const int64_t new_position);
       bool skip(const int64_t byte_count);
 
+      inline bool is_int_valid(const int64_t value, const unsigned char format);
+      inline bool is_float_valid(const double vallue, const unsigned char format);
+
       godot::PackedByteArray read_bytes(const int64_t byte_count);
 
       inline int64_t read_i8() { return static_cast<int64_t>(this->read_scalar<int8_t>()); }
@@ -179,13 +244,123 @@ namespace binot {
       inline uint64_t read_u64() { return static_cast<uint64_t>(this->read_scalar<uint64_t>()); }
       inline bool read_bool() { return this->read_u8() != 0; }
 
-      inline float read_f32();
-      inline double read_f64();
+      float read_f32();
+      double read_f64();
 
-      inline int64_t read_length_prefix(const LengthKind length_kind);
+      int64_t read_int(const unsigned char int_format = DEFAULT_INT_FORMAT);
+      double read_float(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+
+      int64_t read_length_prefix(const LengthKind length_kind);
 
       godot::String read_string_utf8(const LengthKind length_kind = DEFAULT_LENGTH_KIND);
+
+      godot::Vector2 read_vector2(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Vector2i read_vector2i(const unsigned char int_format = DEFAULT_INT_FORMAT);
+      godot::Vector3 read_vector3(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Vector3i read_vector3i(const unsigned char int_format = DEFAULT_INT_FORMAT);
+      godot::Vector4 read_vector4(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Vector4i read_vector4i(const unsigned char int_format = DEFAULT_INT_FORMAT);
+      godot::Rect2 read_rect2(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Rect2i read_rect2i(const unsigned char int_format = DEFAULT_INT_FORMAT);
+      godot::Basis read_basis(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Transform2D read_transform2d(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Transform3D read_transform3d(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Plane read_plane(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Quaternion read_quaternion(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::AABB read_aabb(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Projection read_projection(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
+      godot::Color read_color();
+
+      godot::PackedByteArray read_packed_byte_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND);
+      godot::PackedInt32Array read_packed_int32_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+      godot::PackedInt64Array read_packed_int64_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+      godot::PackedFloat32Array read_packed_float32_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+      godot::PackedFloat64Array read_packed_float64_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+      godot::PackedStringArray read_packed_string_utf8_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+      godot::PackedVector2Array read_packed_vector2_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+      godot::PackedVector3Array read_packed_vector3_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+      godot::PackedVector4Array read_packed_vector4_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+      godot::PackedColorArray read_packed_color_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND
+      );
+
+      godot::Variant read_variant_untagged(
+        const Type type,
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+      godot::Variant read_variant_tagged(
+        const LengthKind length_kind,
+        const unsigned char int_format,
+        const unsigned char float_format
+      );
+
+      godot::Array read_array(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
+      );
+
+
+
+      // bridges
       godot::String read_string_utf8_bound(const int64_t length_kind);
+
+      godot::PackedByteArray read_packed_byte_array_bound(const int64_t length_kind);
+      godot::PackedInt32Array read_packed_int32_array_bound(const int64_t length_kind);
+      godot::PackedInt64Array read_packed_int64_array_bound(const int64_t length_kind);
+      godot::PackedFloat32Array read_packed_float32_array_bound(const int64_t length_kind);
+      godot::PackedFloat64Array read_packed_float64_array_bound(const int64_t length_kind);
+      godot::PackedStringArray read_packed_string_utf8_array_bound(const int64_t length_kind);
+      godot::PackedVector2Array read_packed_vector2_array_bound(
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+      godot::PackedVector3Array read_packed_vector3_array_bound(
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+      godot::PackedVector4Array read_packed_vector4_array_bound(
+        const int64_t length_kind,
+        const int64_t float_format
+      );
+      godot::PackedColorArray read_packed_color_array_bound(
+        const int64_t length_kind
+      );
+
+      godot::Variant read_variant_untagged_bound(
+        const int64_t type,
+        const int64_t length_kind,
+        const int64_t int_format,
+        const int64_t float_format
+      );
+
+      godot::Array read_array_bound(
+        const int64_t length_kind,
+        const int64_t int_format,
+        const int64_t float_format
+      );
   };
 }
 

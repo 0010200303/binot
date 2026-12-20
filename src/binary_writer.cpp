@@ -254,7 +254,7 @@ void BinaryWriter::write_float(
   if (this->is_float_valid(value, format) == false)
     return;
 
-  if ((static_cast<unsigned char>(format) & F64) != 0)
+  if ((format & F64) != 0)
     this->raw(value);
   else
     this->raw(static_cast<float>(value));
@@ -311,6 +311,11 @@ namespace {
 } // namespace
 
 inline bool BinaryWriter::is_float_valid(const double value, const unsigned char format) {
+  if (format > (F64 | FLOAT_ERR_NAN | FLOAT_ERR_INF)) {
+    this->set_error(Error::UnknownFloatFormat);
+    return false;
+  }
+
   if ((format & FLOAT_ERR_NAN) && std::isnan(value)) {
     if (format & F64)
       this->set_error(Error::F64IsNaN);
@@ -329,6 +334,11 @@ inline bool BinaryWriter::is_float_valid(const double value, const unsigned char
 }
 
 inline bool BinaryWriter::is_int_valid(const int64_t value, const unsigned char format) {
+  if (format > (U64 | INT_NO_TRUNCATE)) {
+    this->set_error(Error::UnknownIntFormat);
+    return false;
+  }
+
   if ((format & INT_NO_TRUNCATE) == 0)
     return true;
 
@@ -686,6 +696,14 @@ void BinaryWriter::write_packed_vector2_array(
   const LengthKind length_kind,
   const unsigned char float_format
 ) {
+  if (this->is_float_valid(0.0, float_format) == false)
+    return;
+  for (int64_t i = 0; i < arr.size(); ++i) {
+    if (this->is_float_valid(arr[i].x, float_format) == false ||
+        this->is_float_valid(arr[i].y, float_format) == false)
+      return;
+  }
+
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
@@ -697,6 +715,15 @@ void BinaryWriter::write_packed_vector3_array(
   const LengthKind length_kind,
   const unsigned char float_format
 ) {
+  if (this->is_float_valid(0.0, float_format) == false)
+    return;
+  for (int64_t i = 0; i < arr.size(); ++i) {
+    if (this->is_float_valid(arr[i].x, float_format) == false ||
+        this->is_float_valid(arr[i].y, float_format) == false ||
+        this->is_float_valid(arr[i].z, float_format) == false)
+      return;
+  }
+
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
@@ -708,6 +735,16 @@ void BinaryWriter::write_packed_vector4_array(
   const LengthKind length_kind,
   const unsigned char float_format
 ) {
+  if (this->is_float_valid(0.0, float_format) == false)
+    return;
+  for (int64_t i = 0; i < arr.size(); ++i) {
+    if (this->is_float_valid(arr[i].x, float_format) == false ||
+        this->is_float_valid(arr[i].y, float_format) == false ||
+        this->is_float_valid(arr[i].z, float_format) == false ||
+        this->is_float_valid(arr[i].w, float_format) == false)
+      return;
+  }
+
   const size_t count = static_cast<size_t>(arr.size());
   this->write_length_prefix(count, length_kind);
 
