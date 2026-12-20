@@ -17,10 +17,15 @@ class PlainValues:
 	var packed_vecs: PackedVector3Array
 
 class BaseValues extends BinaryBase:
-	func _init() -> void:
-		add_field("a", ObjectSchema.U8)
-		add_field("vec", ObjectSchema.VECTOR3)
-		add_field("text", ObjectSchema.STRING)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("a", ObjectSchema.U8)
+			_schema.add_field("vec", ObjectSchema.VECTOR3)
+			_schema.add_field("text", ObjectSchema.STRING)
+		return _schema
 
 func _write_object(object, schema) -> PackedByteArray:
 	var writer = memory_writer(1024)

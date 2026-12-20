@@ -29,10 +29,15 @@ namespace binot {
     private:
       static std::unordered_map<uint64_t, godot::Ref<ObjectSchema>> shared_schema_cache;
 
-      godot::Ref<ObjectSchema> schema;
-      godot::Array values;
-      std::vector<godot::StringName> field_names;
-      bool schema_from_cache = false;
+      void ensure_schema() const;
+
+      void set_schema_internal(
+        const godot::Ref<ObjectSchema>& new_schema,
+        const bool notify
+      ) const;
+
+      mutable godot::Ref<ObjectSchema> schema;
+      mutable godot::Array values;
 
     protected:
       static void _bind_methods();
@@ -52,20 +57,8 @@ namespace binot {
     public:
       BinaryBase() = default;
 
-      void add_field(
-        const godot::String& name,
-        const ObjectSchema::FieldKind kind,
-        const godot::Dictionary& options = godot::Dictionary()
-      );
-
-      void add_field_bound(
-        const godot::String& name,
-        const int64_t kind,
-        const godot::Dictionary& options = godot::Dictionary()
-      );
-
       void set_schema(const godot::Ref<ObjectSchema>& new_schema);
-      godot::Ref<ObjectSchema> get_schema() const { return this->schema; }
+      godot::Ref<ObjectSchema> get_schema() const;
 
       void set_field(
         const godot::StringName& name,
@@ -74,9 +67,7 @@ namespace binot {
 
       godot::Variant get_field(const godot::StringName& name) const;
 
-      int64_t get_field_count() const {
-        return static_cast<int64_t>(this->field_names.size());
-      }
+      int64_t get_field_count() const;
 
       void write(BinaryWriter& writer) const;
       void read(BinaryReader& reader);

@@ -142,148 +142,214 @@ class Entity:
 
 # BinaryBase versionsx
 class BinaryStatBlock extends BinaryBase:
-	func _init() -> void:
-		add_field("health", ObjectSchema.F32)
-		add_field("mana", ObjectSchema.F32)
-		add_field("stamina", ObjectSchema.F32)
-		add_field("strength", ObjectSchema.U8)
-		add_field("agility", ObjectSchema.U8)
-		add_field("intelligence", ObjectSchema.U8)
-		add_field("crit_chance", ObjectSchema.F32)
-		add_field(
-			"resistances",
-			ObjectSchema.PACKED_FLOAT32_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8 }
-		)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("health", ObjectSchema.F32)
+			_schema.add_field("mana", ObjectSchema.F32)
+			_schema.add_field("stamina", ObjectSchema.F32)
+			_schema.add_field("strength", ObjectSchema.U8)
+			_schema.add_field("agility", ObjectSchema.U8)
+			_schema.add_field("intelligence", ObjectSchema.U8)
+			_schema.add_field("crit_chance", ObjectSchema.F32)
+			_schema.add_field(
+				"resistances",
+				ObjectSchema.PACKED_FLOAT32_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U8 }
+			)
+		return _schema
+
 
 class BinaryItem extends BinaryBase:
-	func _init() -> void:
-		add_field("id", ObjectSchema.U16)
-		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("count", ObjectSchema.U8)
-		add_field("rarity", ObjectSchema.U8)
-		# nested StatBlock snapshot
-		add_field("stats", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field(
-			"mods",
-			ObjectSchema.PACKED_FLOAT32_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8 }
-		)
-		add_field(
-			"icon",
-			ObjectSchema.PACKED_BYTE_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U16 }
-		)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("id", ObjectSchema.U16)
+			_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("count", ObjectSchema.U8)
+			_schema.add_field("rarity", ObjectSchema.U8)
+			# nested StatBlock snapshot
+			_schema.add_field("stats", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field(
+				"mods",
+				ObjectSchema.PACKED_FLOAT32_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U8 }
+			)
+			_schema.add_field(
+				"icon",
+				ObjectSchema.PACKED_BYTE_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U16 }
+			)
+		return _schema
+
 
 class BinaryObjective extends BinaryBase:
-	func _init() -> void:
-		add_field("text", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("progress", ObjectSchema.U8)
-		add_field("target", ObjectSchema.U16)
-		add_field("complete", ObjectSchema.BOOL)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("text", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("progress", ObjectSchema.U8)
+			_schema.add_field("target", ObjectSchema.U16)
+			_schema.add_field("complete", ObjectSchema.BOOL)
+		return _schema
+
 
 class BinaryQuest extends BinaryBase:
-	func _init() -> void:
-		add_field("id", ObjectSchema.U16)
-		add_field("title", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("state", ObjectSchema.U8)
-		add_field("objectives", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("id", ObjectSchema.U16)
+			_schema.add_field("title", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("state", ObjectSchema.U8)
+			_schema.add_field("objectives", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+		return _schema
+
 
 class BinaryPlayer extends BinaryBase:
-	func _init() -> void:
-		add_field("id", ObjectSchema.U64)
-		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("position", ObjectSchema.VECTOR3)
-		add_field("rotation", ObjectSchema.QUATERNION)
-		add_field("velocity", ObjectSchema.VECTOR3)
-		# nested StatBlock snapshot
-		add_field("stats", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("inventory", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("quests", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field(
-			"skills",
-			ObjectSchema.PACKED_STRING_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8 }
-		)
-		add_field(
-			"attribute_points",
-			ObjectSchema.PACKED_INT32_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8 }
-		)
-		add_field(
-			"discovered",
-			ObjectSchema.PACKED_VECTOR3_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U16 }
-		)
-		add_field("flags", ObjectSchema.U8)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("id", ObjectSchema.U64)
+			_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("position", ObjectSchema.VECTOR3)
+			_schema.add_field("rotation", ObjectSchema.QUATERNION)
+			_schema.add_field("velocity", ObjectSchema.VECTOR3)
+			# nested StatBlock snapshot
+			_schema.add_field("stats", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("inventory", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("quests", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field(
+				"skills",
+				ObjectSchema.PACKED_STRING_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U8 }
+			)
+			_schema.add_field(
+				"attribute_points",
+				ObjectSchema.PACKED_INT32_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U8 }
+			)
+			_schema.add_field(
+				"discovered",
+				ObjectSchema.PACKED_VECTOR3_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U16 }
+			)
+			_schema.add_field("flags", ObjectSchema.U8)
+		return _schema
+
 
 class BinaryProp extends BinaryBase:
-	func _init() -> void:
-		add_field("mesh", ObjectSchema.U32)
-		add_field("position", ObjectSchema.VECTOR3)
-		add_field("rotation", ObjectSchema.QUATERNION)
-		add_field("scale", ObjectSchema.VECTOR3)
-		add_field("color", ObjectSchema.COLOR)
-		add_field("material", ObjectSchema.U32)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("mesh", ObjectSchema.U32)
+			_schema.add_field("position", ObjectSchema.VECTOR3)
+			_schema.add_field("rotation", ObjectSchema.QUATERNION)
+			_schema.add_field("scale", ObjectSchema.VECTOR3)
+			_schema.add_field("color", ObjectSchema.COLOR)
+			_schema.add_field("material", ObjectSchema.U32)
+		return _schema
+
 
 class BinaryChunk extends BinaryBase:
-	func _init() -> void:
-		add_field("coords", ObjectSchema.VECTOR2I)
-		add_field(
-			"tiles",
-			ObjectSchema.PACKED_BYTE_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U16 }
-		)
-		add_field("props", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U16 })
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("coords", ObjectSchema.VECTOR2I)
+			_schema.add_field(
+				"tiles",
+				ObjectSchema.PACKED_BYTE_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U16 }
+			)
+			_schema.add_field("props", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U16 })
+		return _schema
+
 
 class BinaryRegion extends BinaryBase:
-	func _init() -> void:
-		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("bounds", ObjectSchema.RECT2I)
-		add_field("biome", ObjectSchema.U8)
-		add_field("chunks", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U16 })
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("bounds", ObjectSchema.RECT2I)
+			_schema.add_field("biome", ObjectSchema.U8)
+			_schema.add_field("chunks", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U16 })
+		return _schema
+
 
 class BinaryWorld extends BinaryBase:
-	func _init() -> void:
-		add_field("regions", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("time_of_day", ObjectSchema.F32)
-		add_field("weather", ObjectSchema.U8)
-		add_field(
-			"regions_discovered",
-			ObjectSchema.PACKED_STRING_ARRAY,
-			{ "length_kind": BinaryWriter.LENGTH_U8 }
-		)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("regions", ObjectSchema.ARRAY, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("time_of_day", ObjectSchema.F32)
+			_schema.add_field("weather", ObjectSchema.U8)
+			_schema.add_field(
+				"regions_discovered",
+				ObjectSchema.PACKED_STRING_ARRAY,
+				{ "length_kind": BinaryWriter.LENGTH_U8 }
+			)
+		return _schema
+
 
 class BinaryGameSave extends BinaryBase:
-	func _init() -> void:
-		add_field("version", ObjectSchema.U32)
-		add_field("timestamp", ObjectSchema.I64)
-		add_field("playtime", ObjectSchema.F64)
-		# nested Player/World snapshots
-		add_field("player", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("world", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("entity_count", ObjectSchema.U32)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("version", ObjectSchema.U32)
+			_schema.add_field("timestamp", ObjectSchema.I64)
+			_schema.add_field("playtime", ObjectSchema.F64)
+			# nested Player/World snapshots
+			_schema.add_field("player", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("world", ObjectSchema.VARIANT, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("entity_count", ObjectSchema.U32)
+		return _schema
+
 
 class BinaryEntity extends BinaryBase:
-	func _init() -> void:
-		add_field("id", ObjectSchema.U64)
-		add_field("kind", ObjectSchema.U8)
-		add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("position", ObjectSchema.VECTOR3)
-		add_field("rotation", ObjectSchema.QUATERNION)
-		add_field("health", ObjectSchema.F32)
-		add_field("color", ObjectSchema.COLOR)
-		add_field("flags", ObjectSchema.U8)
-		# loot flattened into two fixed slots
-		add_field("loot_count", ObjectSchema.U8)
-		add_field("loot0_id", ObjectSchema.U32)
-		add_field("loot0_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("loot0_count", ObjectSchema.U8)
-		add_field("loot0_rarity", ObjectSchema.U8)
-		add_field("loot1_id", ObjectSchema.U32)
-		add_field("loot1_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
-		add_field("loot1_count", ObjectSchema.U8)
-		add_field("loot1_rarity", ObjectSchema.U8)
+	static var _schema: ObjectSchema
+
+	static func _binot_schema() -> ObjectSchema:
+		if _schema == null:
+			_schema = ObjectSchema.new()
+			_schema.add_field("id", ObjectSchema.U64)
+			_schema.add_field("kind", ObjectSchema.U8)
+			_schema.add_field("name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("position", ObjectSchema.VECTOR3)
+			_schema.add_field("rotation", ObjectSchema.QUATERNION)
+			_schema.add_field("health", ObjectSchema.F32)
+			_schema.add_field("color", ObjectSchema.COLOR)
+			_schema.add_field("flags", ObjectSchema.U8)
+			# loot flattened into two fixed slots
+			_schema.add_field("loot_count", ObjectSchema.U8)
+			_schema.add_field("loot0_id", ObjectSchema.U32)
+			_schema.add_field("loot0_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("loot0_count", ObjectSchema.U8)
+			_schema.add_field("loot0_rarity", ObjectSchema.U8)
+			_schema.add_field("loot1_id", ObjectSchema.U32)
+			_schema.add_field("loot1_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
+			_schema.add_field("loot1_count", ObjectSchema.U8)
+			_schema.add_field("loot1_rarity", ObjectSchema.U8)
+		return _schema
+
 
 
 # --- benchmark entity helpers ---

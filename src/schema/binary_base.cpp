@@ -10,38 +10,37 @@ using namespace binot;
 
 std::unordered_map<uint64_t, godot::Ref<ObjectSchema>> BinaryBase::shared_schema_cache;
 
-void BinaryBase::add_field(
-  const godot::String& name,
-  const ObjectSchema::FieldKind kind,
-  const godot::Dictionary& options
-) {
-  const godot::Ref<godot::Script> script = this->get_script();
-  const uint64_t script_id = script.is_valid() ? static_cast<uint64_t>(script->get_instance_id()) : 0;
-
-  // schema already exists in cache so skip this call
-  if (this->schema_from_cache == true)
+void BinaryBase::ensure_schema() const {
+  if (this->schema.is_valid())
     return;
 
-  if (script_id != 0 && this->schema.is_null()) {
-    auto found = shared_schema_cache.find(script_id);
-    if (found != shared_schema_cache.end()) {
-      this->set_schema(found->second);
-      return;
-    }
+  const godot::Ref<godot::Script> script = this->get_script();
+  if (script.is_null())
+    return;
+
+  const uint64_t script_id = static_cast<uint64_t>(script->get_instance_id());
+  auto found = shared_schema_cache.find(script_id);
+  if (found != shared_schema_cache.end()) {
+    this->set_schema_internal(found->second, false);
+    return;
   }
 
-  if (this->schema.is_null()) {
-    this->schema = godot::Ref<ObjectSchema>(memnew(ObjectSchema()));
-    this->schema->set_object_script(script);
-  }
+  if (script->has_method("_binot_schema") == false)
+    return;
 
-  this->schema->add_field(name, kind, options);
-  this->field_names.push_back(godot::StringName(name));
-  this->values.push_back(godot::Variant());
-  this->notify_property_list_changed();
+  const godot::Variant result = script->call("_binot_schema");
+  if (result.get_type() != godot::Variant::Type::OBJECT)
+    return;
 
-  if (script_id != 0)
-    shared_schema_cache[script_id] = this->schema;
+  godot::Ref<ObjectSchema> new_schema(result);
+  if (new_schema.is_null())
+    return;
+
+  if (new_schema->get_object_script().is_null())
+    new_schema->set_object_script(script);
+
+  shared_schema_cache[script_id] = new_schema;
+  this->set_schema_internal(new_schema, false);
 }
 
 static godot::Variant::Type field_variant_type(
@@ -127,8 +126,13 @@ bool BinaryBase::_set(
   const godot::StringName& name,
   const godot::Variant& value
 ) {
-  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
-    if (this->field_names[i] == name) {
+  this->ensure_schema();
+  if (this->schema.is_null())
+    return false;
+
+  const int64_t count = this->schema->get_field_count();
+  for (int64_t i = 0; i < count; ++i) {
+    if (this->schema->get_field_name(i) == name) {
       this->values[i] = value;
       return true;
     }
@@ -140,8 +144,13 @@ bool BinaryBase::_get(
   const godot::StringName& name,
   godot::Variant& value
 ) const {
-  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
-    if (this->field_names[i] == name) {
+  this->ensure_schema();
+  if (this->schema.is_null())
+    return false;
+
+  const int64_t count = this->schema->get_field_count();
+  for (int64_t i = 0; i < count; ++i) {
+    if (this->schema->get_field_name(i) == name) {
       value = this->values[i];
       return true;
     }
@@ -152,12 +161,14 @@ bool BinaryBase::_get(
 void BinaryBase::_get_property_list(
   godot::List<godot::PropertyInfo>* properties
 ) const {
+  this->ensure_schema();
   if (this->schema.is_null())
     return;
-  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
+  const int64_t count = this->schema->get_field_count();
+  for (int64_t i = 0; i < count; ++i) {
     properties->push_back(godot::PropertyInfo(
       field_variant_type(this->schema->get_field_kind(i)),
-      this->field_names[i],
+      this->schema->get_field_name(i),
       godot::PROPERTY_HINT_NONE,
       "",
       godot::PROPERTY_USAGE_DEFAULT
@@ -169,8 +180,13 @@ void BinaryBase::set_field(
   const godot::StringName& name,
   const godot::Variant& value
 ) {
-  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
-    if (this->field_names[i] == name) {
+  this->ensure_schema();
+  if (this->schema.is_null())
+    return;
+
+  const int64_t count = this->schema->get_field_count();
+  for (int64_t i = 0; i < count; ++i) {
+    if (this->schema->get_field_name(i) == name) {
       this->values[i] = value;
       return;
     }
@@ -178,34 +194,48 @@ void BinaryBase::set_field(
 }
 
 godot::Variant BinaryBase::get_field(const godot::StringName& name) const {
-  for (int64_t i = 0; i < static_cast<int64_t>(this->field_names.size()); ++i) {
-    if (this->field_names[i] == name)
+  this->ensure_schema();
+  if (this->schema.is_null())
+    return godot::Variant();
+
+  const int64_t count = this->schema->get_field_count();
+  for (int64_t i = 0; i < count; ++i) {
+    if (this->schema->get_field_name(i) == name)
       return this->values[i];
   }
   return godot::Variant();
 }
 
+int64_t BinaryBase::get_field_count() const {
+  this->ensure_schema();
+  if (this->schema.is_null())
+    return 0;
+  return this->schema->get_field_count();
+}
+
+godot::Ref<ObjectSchema> BinaryBase::get_schema() const {
+  this->ensure_schema();
+  return this->schema;
+}
+
 void BinaryBase::write(BinaryWriter& writer) const {
+  this->ensure_schema();
   if (this->schema.is_null())
     return;
   this->schema->write_values(writer, this->values);
 }
 
 void BinaryBase::read(BinaryReader& reader) {
+  this->ensure_schema();
   if (this->schema.is_null())
     return;
   this->schema->read_values(reader, this->values);
 }
 
-void BinaryBase::add_field_bound(
-  const godot::String& name,
-  const int64_t kind,
-  const godot::Dictionary& options
-) {
-  this->add_field(name, static_cast<ObjectSchema::FieldKind>(kind), options);
-}
-
-void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
+void BinaryBase::set_schema_internal(
+  const godot::Ref<ObjectSchema>& new_schema,
+  const bool notify
+) const {
   if (this->schema == new_schema)
     return;
 
@@ -216,26 +246,20 @@ void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
   if (this->schema->get_object_script().is_null())
     this->schema->set_object_script(this->get_script());
   this->values.clear();
+  this->values.resize(this->schema->get_field_count());
 
-  const int64_t count = this->schema->get_field_count();
-  this->field_names.resize(count);
-  this->values.resize(count);
+  if (notify == true)
+    const_cast<BinaryBase*>(this)->notify_property_list_changed();
+}
 
-  for (int64_t i = 0; i < count; ++i)
-    this->field_names[i] = this->schema->get_field_name(i);
-
-  this->schema_from_cache = true;
-  this->notify_property_list_changed();
+void BinaryBase::set_schema(const godot::Ref<ObjectSchema>& new_schema) {
+  this->set_schema_internal(new_schema, true);
 }
 
 void BinaryBase::_bind_methods() {
   using godot::ClassDB;
   using godot::D_METHOD;
 
-  ClassDB::bind_method(
-    D_METHOD("add_field", "name", "kind", "options"),
-    &BinaryBase::add_field_bound, DEFVAL(godot::Dictionary())
-  );
   ClassDB::bind_method(
     D_METHOD("set_schema", "schema"), &BinaryBase::set_schema
   );
