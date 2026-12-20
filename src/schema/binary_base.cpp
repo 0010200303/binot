@@ -245,8 +245,10 @@ void BinaryBase::set_schema_internal(
   this->schema = new_schema;
   if (this->schema->get_object_script().is_null())
     this->schema->set_object_script(this->get_script());
-  this->values.clear();
-  this->values.resize(this->schema->get_field_count());
+  this->values.assign(
+    static_cast<size_t>(this->schema->get_field_count()),
+    godot::Variant()
+  );
 
   if (notify == true)
     const_cast<BinaryBase*>(this)->notify_property_list_changed();

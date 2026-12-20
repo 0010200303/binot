@@ -9,7 +9,6 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/script.hpp>
-#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -37,7 +36,7 @@ namespace binot {
       ) const;
 
       mutable godot::Ref<ObjectSchema> schema;
-      mutable godot::Array values;
+      mutable std::vector<godot::Variant> values;
 
     protected:
       static void _bind_methods();

@@ -1,5 +1,6 @@
 #include "schema/object_schema.hpp"
 
+#include <algorithm>
 #include <godot_cpp/core/class_db.hpp>
 
 #include "binary_writer.hpp"
@@ -301,14 +302,11 @@ godot::Variant ObjectSchema::read_value(
 
 void ObjectSchema::read_values(
   BinaryReader& reader,
-  godot::Array& values
+  std::vector<godot::Variant>& values
 ) const {
-  const int64_t field_count = static_cast<int64_t>(this->fields.size());
-  const int64_t count = field_count < values.size() ? field_count : values.size();
-
-  for (int64_t i = 0; i < count && reader.has_error() == false; ++i) {
-    const Field& field = this->fields[i];
-    values[i] = this->read_value(reader, field);
+  const size_t count = std::min(this->fields.size(), values.size());
+  for (size_t i = 0; i < count && reader.has_error() == false; ++i) {
+    values[i] = this->read_value(reader, this->fields[i]);
   }
 }
 
@@ -331,15 +329,13 @@ void ObjectSchema::read(
   }
 }
 
-void ObjectSchema::write_values(BinaryWriter& writer, const godot::Array& arr) const {
-  const int64_t field_count = static_cast<int64_t>(this->fields.size());
-  const int64_t count = field_count < arr.size() ? field_count : arr.size();
-
-  for (int64_t i = 0; i < count && writer.has_error() == false; ++i) {
-    const godot::Variant& value = arr[i];
-    const Field& field = this->fields[i];
-
-    this->write_value(writer, value, field);
+void ObjectSchema::write_values(
+  BinaryWriter& writer,
+  const std::vector<godot::Variant>& values
+) const {
+  const size_t count = std::min(this->fields.size(), values.size());
+  for (size_t i = 0; i < count && writer.has_error() == false; ++i) {
+    this->write_value(writer, values[i], this->fields[i]);
   }
 }
 

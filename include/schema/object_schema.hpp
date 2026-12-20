@@ -5,7 +5,6 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/script.hpp>
-#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -104,7 +103,7 @@ namespace binot {
 
       void write_values(
         BinaryWriter& writer,
-        const godot::Array& arr
+        const std::vector<godot::Variant>& values
       ) const;
 
       void write(
@@ -119,7 +118,7 @@ namespace binot {
 
       void read_values(
         BinaryReader& reader,
-        godot::Array& values
+        std::vector<godot::Variant>& values
       ) const;
 
       void read(
