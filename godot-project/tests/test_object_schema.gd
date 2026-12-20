@@ -232,16 +232,24 @@ func test_write_many_writes_each_object_in_order() -> void:
 	assert_no_error(writer)
 	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(1); w.write_u8(2)))
 
-func test_write_many_skips_non_objects_and_nulls() -> void:
+func test_write_many_skips_non_objects_and_errors_on_nulls() -> void:
 	var value := OneValue.new()
 	value.v = 5
 	var schema := ObjectSchema.new()
 	schema.add_field("v", ObjectSchema.U8)
+
 	var writer = memory_writer(64)
 	writer.write_many([value, null, 42, value], schema)
-	var bytes := finalize(writer)
-	assert_no_error(writer)
-	assert_bytes_eq(bytes, _direct(func(w): w.write_u8(5); w.write_u8(5)))
+	assert_error(writer, BinaryWriter.OBJECT_IS_NULL)
+	assert_bytes_eq(finalize(writer), _direct(func(w): w.write_u8(5)))
+
+	var skipping = memory_writer(64)
+	skipping.write_many([value, 42, value], schema)
+	assert_no_error(skipping)
+	assert_bytes_eq(
+		finalize(skipping),
+		_direct(func(w): w.write_u8(5); w.write_u8(5))
+	)
 
 func test_unknown_field_kind_is_an_error() -> void:
 	var object := NamedValues.new()

@@ -80,6 +80,7 @@ namespace binot {
         UnsupportedVariantType = 19,
         SchemaIsNull           = 20,
         SchemaUnknownFieldKind = 21,
+        ObjectIsNull           = 22,
         Unknown = std::numeric_limits<unsigned char>::max(),
       };
 

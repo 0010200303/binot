@@ -223,7 +223,7 @@ godot::Variant ObjectSchema::read_value(
       return reader.read_string_utf8(field.length_kind);
 
     case FieldKind::VARIANT:
-      return reader.read_variant_tagged(
+      return reader.read_variant(
         field.length_kind, field.int_format, field.float_format
       );
 

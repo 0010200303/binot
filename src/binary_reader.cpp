@@ -1054,21 +1054,62 @@ godot::String BinaryReader::read_string_utf8(const LengthKind length_kind) {
   return godot::String::utf8(reinterpret_cast<const char*>(bytes.ptr()), bytes.size());
 }
 
-godot::Variant BinaryReader::read_variant_tagged(
+godot::String BinaryReader::read_string_utf8_null() {
+  if (this->has_error() == true)
+    return godot::String();
+
+  std::vector<uint8_t> bytes;
+  while (true) {
+    const int64_t byte = this->read_u8();
+    if (this->has_error() == true)
+      return godot::String();
+
+    if (byte == 0)
+      break;
+    bytes.push_back(static_cast<uint8_t>(byte));
+  }
+
+  if (bytes.empty())
+    return godot::String();
+  return godot::String::utf8(
+    reinterpret_cast<const char*>(bytes.data()),
+    static_cast<int64_t>(bytes.size())
+  );
+}
+
+godot::Variant BinaryReader::read_variant(
   const LengthKind length_kind,
   const unsigned char int_format,
   const unsigned char float_format
 ) {
+  if (this->has_error() == true)
+    return godot::Variant();
+  if (is_valid_length_kind(length_kind) == false) {
+    this->set_error(Error::UnknownLengthKind);
+    return godot::Variant();
+  }
+  if (int_format > (U64 | INT_NO_TRUNCATE)) {
+    this->set_error(Error::UnknownIntFormat);
+    return godot::Variant();
+  }
+  if (float_format > (F64 | FLOAT_ERR_NAN | FLOAT_ERR_INF)) {
+    this->set_error(Error::UnknownFloatFormat);
+    return godot::Variant();
+  }
+
   const int64_t tag = this->read_u8();
   if (this->has_error() == true)
     return godot::Variant();
 
-  if (tag < static_cast<int64_t>(Type::NIL) || tag > static_cast<int64_t>(Type::PACKED_VECTOR4_ARRAY)) {
+  if (tag < static_cast<int64_t>(Type::NIL) ||
+      tag > static_cast<int64_t>(Type::PACKED_VECTOR4_ARRAY)) {
     this->set_error(Error::UnsupportedVariantType);
     return godot::Variant();
   }
 
-  return this->read_variant_untagged(static_cast<Type>(tag), length_kind, int_format, float_format);
+  return this->read_variant_untagged(
+    static_cast<Type>(tag), length_kind, int_format, float_format
+  );
 }
 
 godot::Array BinaryReader::read_array(
@@ -1138,7 +1179,7 @@ godot::Array BinaryReader::read_array(
   }
 
   for (int64_t i = 0; i < count; ++i) {
-    const godot::Variant value = this->read_variant_tagged(
+    const godot::Variant value = this->read_variant(
       length_kind, int_format, float_format
     );
     if (this->has_error() == true) {
@@ -1443,6 +1484,7 @@ void BinaryReader::_bind_methods() {
   );
   ClassDB::bind_method(D_METHOD("has_error"), &BinaryReader::has_error);
   ClassDB::bind_method(D_METHOD("get_error"), &BinaryReader::get_error_bound);
+  ClassDB::bind_method(D_METHOD("get_endian"), &BinaryReader::get_endian_bound);
   ClassDB::bind_method(D_METHOD("get_position"), &BinaryReader::get_position);
   ClassDB::bind_method(
     D_METHOD("get_remaining"), &BinaryReader::get_remaining
@@ -1549,6 +1591,18 @@ void BinaryReader::_bind_methods() {
     D_METHOD("read_string_utf8", "length_kind"),
     &BinaryReader::read_string_utf8_bound,
     static_cast<int64_t>(DEFAULT_LENGTH_KIND)
+  );
+  ClassDB::bind_method(
+    D_METHOD("read_string_utf8_null"),
+    &BinaryReader::read_string_utf8_null
+  );
+
+  ClassDB::bind_method(
+    D_METHOD("read_variant", "length_kind", "int_format", "float_format"),
+    &BinaryReader::read_variant_bound,
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
+    static_cast<int64_t>(DEFAULT_INT_FORMAT),
+    static_cast<int64_t>(DEFAULT_FLOAT_FORMAT)
   );
 
   ClassDB::bind_method(

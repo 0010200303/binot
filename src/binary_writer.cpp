@@ -1000,12 +1000,18 @@ void BinaryWriter::write_many(
 
   for (int64_t i = 0; i < objects.size() && this->has_error() == false; ++i) {
     const godot::Variant& value = objects[i];
+    if (value.get_type() == godot::Variant::Type::NIL) {
+      this->set_error(Error::ObjectIsNull);
+      return;
+    }
     if (value.get_type() != godot::Variant::Type::OBJECT)
       continue;
 
     const godot::Object* object = static_cast<godot::Object*>(value);
-    if (object == nullptr)
-      continue;
+    if (object == nullptr) {
+      this->set_error(Error::ObjectIsNull);
+      return;
+    }
 
     const BinaryBase* binary_base = godot::Object::cast_to<BinaryBase>(object);
     if (binary_base != nullptr)
@@ -1108,6 +1114,10 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_integer_constant(
     _class, "Error", "SCHEMA_UNKNOWN_FIELD_KIND",
     static_cast<int64_t>(Error::SchemaUnknownFieldKind)
+  );
+  ClassDB::bind_integer_constant(
+    _class, "Error", "OBJECT_IS_NULL",
+    static_cast<int64_t>(Error::ObjectIsNull)
   );
   ClassDB::bind_integer_constant(
     _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)

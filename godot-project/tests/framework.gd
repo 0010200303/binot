@@ -181,5 +181,6 @@ func _error_name(code: int) -> String:
 		BinaryWriter.UNSUPPORTED_VARIANT_TYPE: return "UNSUPPORTED_VARIANT_TYPE"
 		BinaryWriter.SCHEMA_IS_NULL: return "SCHEMA_IS_NULL"
 		BinaryWriter.SCHEMA_UNKNOWN_FIELD_KIND: return "SCHEMA_UNKNOWN_FIELD_KIND"
+		BinaryWriter.OBJECT_IS_NULL: return "OBJECT_IS_NULL"
 		BinaryWriter.UNKNOWN: return "UNKNOWN"
 	return str(code)

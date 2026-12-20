@@ -38,6 +38,7 @@ func test_error_constant_values() -> void:
 	assert_eq(BinaryWriter.UNSUPPORTED_VARIANT_TYPE, 19)
 	assert_eq(BinaryWriter.SCHEMA_IS_NULL, 20)
 	assert_eq(BinaryWriter.SCHEMA_UNKNOWN_FIELD_KIND, 21)
+	assert_eq(BinaryWriter.OBJECT_IS_NULL, 22)
 	assert_eq(BinaryWriter.UNKNOWN, 255)
 
 func test_error_constant_values_are_unique() -> void:
@@ -64,6 +65,7 @@ func test_error_constant_values_are_unique() -> void:
 		BinaryWriter.UNSUPPORTED_VARIANT_TYPE,
 		BinaryWriter.SCHEMA_IS_NULL,
 		BinaryWriter.SCHEMA_UNKNOWN_FIELD_KIND,
+		BinaryWriter.OBJECT_IS_NULL,
 	]
 	var seen := {}
 	for value in values:

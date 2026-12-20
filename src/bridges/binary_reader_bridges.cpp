@@ -7,6 +7,10 @@ int64_t BinaryReader::get_error_bound() const noexcept {
   return static_cast<int64_t>(this->get_error());
 }
 
+int64_t BinaryReader::get_endian_bound() const noexcept {
+  return static_cast<int64_t>(this->get_endian());
+}
+
 godot::Ref<BinaryReader> BinaryReader::create_with_source_bound(
   const int64_t _buffer_size,
   const int64_t _endian,
@@ -216,6 +220,30 @@ godot::PackedColorArray BinaryReader::read_packed_color_array_bound(
 
 static bool reader_valid_int_format(const int64_t format) {
   return format >= 0 && format <= (U64 | INT_NO_TRUNCATE);
+}
+
+godot::Variant BinaryReader::read_variant_bound(
+  const int64_t length_kind,
+  const int64_t int_format,
+  const int64_t float_format
+) {
+  if (reader_valid_length_kind(length_kind) == false) {
+    this->set_error(Error::UnknownLengthKind);
+    return godot::Variant();
+  }
+  if (reader_valid_int_format(int_format) == false) {
+    this->set_error(Error::UnknownIntFormat);
+    return godot::Variant();
+  }
+  if (reader_valid_float_format(float_format) == false) {
+    this->set_error(Error::UnknownFloatFormat);
+    return godot::Variant();
+  }
+  return this->read_variant(
+    static_cast<LengthKind>(length_kind),
+    static_cast<unsigned char>(int_format),
+    static_cast<unsigned char>(float_format)
+  );
 }
 
 godot::Variant BinaryReader::read_variant_untagged_bound(

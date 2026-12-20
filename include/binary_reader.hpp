@@ -151,6 +151,18 @@ namespace binot {
                 static_cast<uint64_t>(std::numeric_limits<size_t>::max());
       }
 
+      static bool is_valid_length_kind(const LengthKind length_kind) noexcept {
+        switch (length_kind) {
+          case LengthKind::LENGTH_U8:
+          case LengthKind::LENGTH_U16:
+          case LengthKind::LENGTH_U32:
+          case LengthKind::LENGTH_U64:
+            return true;
+          default:
+            return false;
+        }
+      }
+
     protected:
       static void _bind_methods();
 
@@ -225,6 +237,7 @@ namespace binot {
       inline bool has_error() const noexcept { return this->error != Error::None; }
       inline Error get_error() const noexcept { return this->error; }
       int64_t get_error_bound() const noexcept;
+      int64_t get_endian_bound() const noexcept;
       inline int64_t get_position() const noexcept { return this->position; }
 
       inline int64_t get_remaining() const;
@@ -257,6 +270,7 @@ namespace binot {
       int64_t read_length_prefix(const LengthKind length_kind);
 
       godot::String read_string_utf8(const LengthKind length_kind = DEFAULT_LENGTH_KIND);
+      godot::String read_string_utf8_null();
 
       godot::Vector2 read_vector2(const unsigned char float_format = DEFAULT_FLOAT_FORMAT);
       godot::Vector2i read_vector2i(const unsigned char int_format = DEFAULT_INT_FORMAT);
@@ -314,10 +328,10 @@ namespace binot {
         const unsigned char int_format = DEFAULT_INT_FORMAT,
         const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
-      godot::Variant read_variant_tagged(
-        const LengthKind length_kind,
-        const unsigned char int_format,
-        const unsigned char float_format
+      godot::Variant read_variant(
+        const LengthKind length_kind = DEFAULT_LENGTH_KIND,
+        const unsigned char int_format = DEFAULT_INT_FORMAT,
+        const unsigned char float_format = DEFAULT_FLOAT_FORMAT
       );
 
       godot::Array read_array(
@@ -376,6 +390,12 @@ namespace binot {
 
       godot::Variant read_variant_untagged_bound(
         const int64_t type,
+        const int64_t length_kind,
+        const int64_t int_format,
+        const int64_t float_format
+      );
+
+      godot::Variant read_variant_bound(
         const int64_t length_kind,
         const int64_t int_format,
         const int64_t float_format

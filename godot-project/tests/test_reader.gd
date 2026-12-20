@@ -734,3 +734,74 @@ func test_reader_variant_untagged_errors() -> void:
 	var truncated = _reader([2])
 	assert_eq(truncated.read_variant_untagged(TYPE_STRING, BinaryWriter.LENGTH_U8), "")
 	_assert_reader_error(truncated, BinaryReader.UNEXPECTED_END)
+
+func test_reader_variant_tagged_roundtrip() -> void:
+	var cases := [
+		null, true, 42, 1.5, "hé",
+		Vector3(1.5, -2.5, 3.5), Color(0.25, 0.5, 0.75, 1.0),
+		[1, "x"], PackedInt32Array([1, -2, 3]),
+	]
+	for value in cases:
+		var writer = BinaryWriter.create_to_memory(0)
+		writer.write_variant(
+			value, BinaryWriter.LENGTH_U16, BinaryWriter.U8,
+			BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF
+		)
+		assert_no_error(writer)
+		writer.close()
+		var reader = BinaryReader.create_to_memory(writer.get_sink().get_data())
+		var result = reader.read_variant(
+			BinaryWriter.LENGTH_U16, BinaryWriter.U8,
+			BinaryWriter.F64 | BinaryWriter.FLOAT_ERR_NAN | BinaryWriter.FLOAT_ERR_INF
+		)
+		assert_no_error(reader)
+		assert_true(reader.is_eof())
+		assert_eq(result, value)
+
+func test_reader_variant_tagged_format_errors() -> void:
+	var bad_length = _reader([0])
+	assert_eq(bad_length.read_variant(0), null)
+	_assert_reader_error(bad_length, BinaryReader.UNKNOWN_LENGTH_KIND)
+	assert_eq(bad_length.get_position(), 0)
+
+	var bad_int = _reader([0])
+	assert_eq(bad_int.read_variant(BinaryWriter.LENGTH_U64, 16), null)
+	_assert_reader_error(bad_int, BinaryReader.UNKNOWN_INT_FORMAT)
+	assert_eq(bad_int.get_position(), 0)
+
+	var bad_float = _reader([0])
+	assert_eq(bad_float.read_variant(BinaryWriter.LENGTH_U64, BinaryWriter.DEFAULT_INT_FORMAT, 8), null)
+	_assert_reader_error(bad_float, BinaryReader.UNKNOWN_FLOAT_FORMAT)
+	assert_eq(bad_float.get_position(), 0)
+
+	var bad_tag = _reader([39])
+	assert_eq(bad_tag.read_variant(), null)
+	_assert_reader_error(bad_tag, BinaryReader.UNSUPPORTED_VARIANT_TYPE)
+
+func test_reader_read_string_utf8_null() -> void:
+	var writer = BinaryWriter.create_to_memory(0)
+	writer.write_string_utf8_null("hé")
+	writer.close()
+	var reader = BinaryReader.create_to_memory(writer.get_sink().get_data())
+	assert_eq(reader.read_string_utf8_null(), "hé")
+	assert_no_error(reader)
+	assert_true(reader.is_eof())
+
+	var empty_writer = BinaryWriter.create_to_memory(0)
+	empty_writer.write_string_utf8_null("")
+	empty_writer.close()
+	var empty_reader = BinaryReader.create_to_memory(empty_writer.get_sink().get_data())
+	assert_eq(empty_reader.read_string_utf8_null(), "")
+	assert_no_error(empty_reader)
+
+	var truncated = _reader([0x61])
+	assert_eq(truncated.read_string_utf8_null(), "")
+	_assert_reader_error(truncated, BinaryReader.UNEXPECTED_END)
+
+func test_reader_get_endian() -> void:
+	var writer = BinaryWriter.create_to_memory(0, BinaryWriter.BIG)
+	writer.write_u16(0x1234)
+	writer.close()
+	var reader = BinaryReader.create_to_memory(writer.get_sink().get_data(), 0, BinaryWriter.BIG)
+	assert_eq(reader.get_endian(), BinaryWriter.BIG)
+	assert_eq(reader.read_u16(), 0x1234)
