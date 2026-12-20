@@ -245,7 +245,7 @@ func test_write_many_errors_on_null_and_non_objects() -> void:
 
 	var with_non_object = memory_writer(64)
 	with_non_object.write_objects([value, 42, value], schema)
-	assert_error(with_non_object, BinaryWriter.OBJECT_IS_NULL)
+	assert_error(with_non_object, BinaryWriter.INVALID_OBJECT)
 	assert_bytes_eq(finalize(with_non_object), _direct(func(w): w.write_u8(5)))
 
 func test_write_null_and_non_object_are_errors() -> void:
@@ -258,7 +258,7 @@ func test_write_null_and_non_object_are_errors() -> void:
 
 	var non_object_writer = memory_writer(64)
 	non_object_writer.write_object(42, schema)
-	assert_error(non_object_writer, BinaryWriter.OBJECT_IS_NULL)
+	assert_error(non_object_writer, BinaryWriter.INVALID_OBJECT)
 
 func test_unknown_field_kind_is_an_error() -> void:
 	var object := NamedValues.new()

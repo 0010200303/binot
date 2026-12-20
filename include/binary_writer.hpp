@@ -41,6 +41,7 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/array.hpp>
 
+#include "error.hpp"
 #include "endian.hpp"
 #include "types.hpp"
 #include "length_kind.hpp"
@@ -57,32 +58,7 @@ namespace binot {
       static constexpr uint8_t TYPED_MASK       = 128; // 0b1000_0000
       static constexpr uint8_t HOMOGENEOUS_MASK =  64; // 0b0100_0000
 
-      enum Error : unsigned char {
-        None                   =  0,
-        OutOfRangeI8           =  1,
-        OutOfRangeU8           =  2,
-        OutOfRangeI16          =  3,
-        OutOfRangeU16          =  4,
-        OutOfRangeI32          =  5,
-        OutOfRangeU32          =  6,
-        OutOfRange             =  7,
-        F32IsNaN               =  8,
-        F32IsInf               =  9,
-        F64IsNaN               = 10,
-        F64IsInf               = 11,
-        UnknownLengthKind      = 12,
-        UnknownIntFormat       = 13,
-        UnknownFloatFormat     = 14,
-        SinkInvalid            = 15,
-        SinkWriteFailed        = 16,
-        InvalidEndian          = 17,
-        InvalidBufferSize      = 18,
-        UnsupportedVariantType = 19,
-        SchemaIsNull           = 20,
-        SchemaUnknownFieldKind = 21,
-        ObjectIsNull           = 22,
-        Unknown = std::numeric_limits<unsigned char>::max(),
-      };
+      using Error = binot::Error;
 
     private:
       static bool is_supported_variant_type(const Type type) {
@@ -681,6 +657,5 @@ namespace binot {
 
 VARIANT_ENUM_CAST(binot::Endian);
 VARIANT_ENUM_CAST(binot::LengthKind);
-VARIANT_ENUM_CAST(binot::BinaryWriter::Error);
 
 #endif // BINOT_BINARY_WRITER_HPP

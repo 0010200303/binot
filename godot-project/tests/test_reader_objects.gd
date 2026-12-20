@@ -263,7 +263,7 @@ func test_reader_read_many_into_null_object_error() -> void:
 	var non_object_reader = BinaryReader.create_to_memory(bytes)
 	var other := OneValue.new()
 	non_object_reader.read_objects_into([other, 42], schema)
-	assert_eq(non_object_reader.get_error(), BinaryReader.OBJECT_IS_NULL)
+	assert_eq(non_object_reader.get_error(), BinaryReader.INVALID_OBJECT)
 	assert_eq(other.v, 5)
 
 func test_reader_read_into_native_classes() -> void:
@@ -296,8 +296,9 @@ func test_reader_read_into_native_classes() -> void:
 	assert_true(target_b.resource_local_to_scene)
 
 func test_reader_object_error_constants() -> void:
-	assert_eq(BinaryReader.SCHEMA_IS_NULL, 22)
-	assert_eq(BinaryReader.SCHEMA_UNKNOWN_FIELD_KIND, 23)
-	assert_eq(BinaryReader.SCRIPT_IS_NULL, 24)
-	assert_eq(BinaryReader.SCRIPT_INSTANTIATION_FAILED, 25)
-	assert_eq(BinaryReader.OBJECT_IS_NULL, 26)
+	assert_eq(BinaryReader.SCHEMA_IS_NULL, 20)
+	assert_eq(BinaryReader.SCHEMA_UNKNOWN_FIELD_KIND, 21)
+	assert_eq(BinaryReader.SCRIPT_IS_NULL, 28)
+	assert_eq(BinaryReader.SCRIPT_INSTANTIATION_FAILED, 29)
+	assert_eq(BinaryReader.OBJECT_IS_NULL, 22)
+	assert_eq(BinaryReader.INVALID_OBJECT, 23)

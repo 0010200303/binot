@@ -13,6 +13,8 @@ namespace binot {
   void bind_int_format_enum(const godot::StringName& _class);
 
   void bind_float_format_enum(const godot::StringName& _class);
+
+  void bind_error_enum(const godot::StringName& _class);
 }
 
 #endif // BINOT_ENUM_BINDINGS_HPP

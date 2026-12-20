@@ -1300,8 +1300,12 @@ void BinaryReader::read_objects_into(
 
   for (int64_t i = 0; i < objects.size() && this->has_error() == false; ++i) {
     const godot::Variant& value = objects[i];
-    if (value.get_type() != godot::Variant::Type::OBJECT) {
+    if (value.get_type() == godot::Variant::Type::NIL) {
       this->set_error(Error::ObjectIsNull);
+      return;
+    }
+    if (value.get_type() != godot::Variant::Type::OBJECT) {
+      this->set_error(Error::InvalidObject);
       return;
     }
 
@@ -1327,117 +1331,8 @@ void BinaryReader::_bind_methods() {
 
   binot::bind_endian_enum(_class);
   binot::bind_length_kind_enum(_class);
+  binot::bind_error_enum(_class);
 
-  ClassDB::bind_integer_constant(
-    _class, "Error", "NONE", static_cast<int64_t>(Error::None)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNEXPECTED_END",
-    static_cast<int64_t>(Error::UnexpectedEnd)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SOURCE_INVALID",
-    static_cast<int64_t>(Error::SourceInvalid)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SOURCE_READ_FAILED",
-    static_cast<int64_t>(Error::SourceReadFailed)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "INVALID_BUFFER_SIZE",
-    static_cast<int64_t>(Error::InvalidBufferSize)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "INVALID_ENDIAN",
-    static_cast<int64_t>(Error::InvalidEndian)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_LENGTH_KIND",
-    static_cast<int64_t>(Error::UnknownLengthKind)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_INT_FORMAT",
-    static_cast<int64_t>(Error::UnknownIntFormat)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_FLOAT_FORMAT",
-    static_cast<int64_t>(Error::UnknownFloatFormat)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F32_NAN",
-    static_cast<int64_t>(Error::F32IsNaN)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F32_INF",
-    static_cast<int64_t>(Error::F32IsInf)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F64_NAN",
-    static_cast<int64_t>(Error::F64IsNaN)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F64_INF",
-    static_cast<int64_t>(Error::F64IsInf)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I8",
-    static_cast<int64_t>(Error::OutOfRangeI8)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U8",
-    static_cast<int64_t>(Error::OutOfRangeU8)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I16",
-    static_cast<int64_t>(Error::OutOfRangeI16)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U16",
-    static_cast<int64_t>(Error::OutOfRangeU16)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I32",
-    static_cast<int64_t>(Error::OutOfRangeI32)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U32",
-    static_cast<int64_t>(Error::OutOfRangeU32)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE",
-    static_cast<int64_t>(Error::OutOfRange)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_MEMORY",
-    static_cast<int64_t>(Error::OutOfMemory)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNSUPPORTED_VARIANT_TYPE",
-    static_cast<int64_t>(Error::UnsupportedVariantType)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCHEMA_IS_NULL",
-    static_cast<int64_t>(Error::SchemaIsNull)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCHEMA_UNKNOWN_FIELD_KIND",
-    static_cast<int64_t>(Error::SchemaUnknownFieldKind)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCRIPT_IS_NULL",
-    static_cast<int64_t>(Error::ScriptIsNull)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCRIPT_INSTANTIATION_FAILED",
-    static_cast<int64_t>(Error::ScriptInstantiationFailed)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OBJECT_IS_NULL",
-    static_cast<int64_t>(Error::ObjectIsNull)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
-  );
 
   ClassDB::bind_static_method(
     _class,

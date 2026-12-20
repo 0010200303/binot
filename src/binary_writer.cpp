@@ -994,8 +994,19 @@ void BinaryWriter::write_object_bound(
   const godot::Variant& object,
   const godot::Ref<ObjectSchema>& schema
 ) {
-  if (object.get_type() != godot::Variant::Type::OBJECT) {
+  if (this->has_error() == true)
+    return;
+
+  if (object.get_type() == godot::Variant::Type::NIL) {
     this->write_object(nullptr, schema);
+    return;
+  }
+  if (object.get_type() != godot::Variant::Type::OBJECT) {
+    if (schema.is_null() == true) {
+      this->set_error(Error::SchemaIsNull);
+      return;
+    }
+    this->set_error(Error::InvalidObject);
     return;
   }
 
@@ -1026,7 +1037,7 @@ void BinaryWriter::write_objects(
       return;
     }
     if (value.get_type() != godot::Variant::Type::OBJECT) {
-      this->set_error(Error::ObjectIsNull);
+      this->set_error(Error::InvalidObject);
       return;
     }
 
@@ -1055,96 +1066,8 @@ void BinaryWriter::_bind_methods() {
   binot::bind_length_kind_enum(_class);
   binot::bind_int_format_enum(_class);
   binot::bind_float_format_enum(_class);
+  binot::bind_error_enum(_class);
 
-  ClassDB::bind_integer_constant(
-    _class, "Error", "NONE", static_cast<int64_t>(Error::None)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I8",
-    static_cast<int64_t>(Error::OutOfRangeI8)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U8",
-    static_cast<int64_t>(Error::OutOfRangeU8)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I16",
-    static_cast<int64_t>(Error::OutOfRangeI16)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U16",
-    static_cast<int64_t>(Error::OutOfRangeU16)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_I32",
-    static_cast<int64_t>(Error::OutOfRangeI32)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE_U32",
-    static_cast<int64_t>(Error::OutOfRangeU32)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OUT_OF_RANGE", static_cast<int64_t>(Error::OutOfRange)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F32_NAN", static_cast<int64_t>(Error::F32IsNaN)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F32_INF", static_cast<int64_t>(Error::F32IsInf)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F64_NAN", static_cast<int64_t>(Error::F64IsNaN)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "F64_INF", static_cast<int64_t>(Error::F64IsInf)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_LENGTH_KIND",
-    static_cast<int64_t>(Error::UnknownLengthKind)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_INT_FORMAT",
-    static_cast<int64_t>(Error::UnknownIntFormat)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN_FLOAT_FORMAT",
-    static_cast<int64_t>(Error::UnknownFloatFormat)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SINK_WRITE_FAILED",
-    static_cast<int64_t>(Error::SinkWriteFailed)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SINK_INVALID",
-    static_cast<int64_t>(Error::SinkInvalid)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "INVALID_ENDIAN",
-    static_cast<int64_t>(Error::InvalidEndian)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "INVALID_BUFFER_SIZE",
-    static_cast<int64_t>(Error::InvalidBufferSize)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNSUPPORTED_VARIANT_TYPE",
-    static_cast<int64_t>(Error::UnsupportedVariantType)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCHEMA_IS_NULL",
-    static_cast<int64_t>(Error::SchemaIsNull)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "SCHEMA_UNKNOWN_FIELD_KIND",
-    static_cast<int64_t>(Error::SchemaUnknownFieldKind)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "OBJECT_IS_NULL",
-    static_cast<int64_t>(Error::ObjectIsNull)
-  );
-  ClassDB::bind_integer_constant(
-    _class, "Error", "UNKNOWN", static_cast<int64_t>(Error::Unknown)
-  );
 
   // factories
   ClassDB::bind_static_method(
