@@ -34,6 +34,10 @@ namespace binot {
     godot::ClassDB::bind_integer_constant(
       _class, "LengthKind", "LENGTH_U64", static_cast<int64_t>(LengthKind::LENGTH_U64)
     );
+    godot::ClassDB::bind_integer_constant(
+      _class, "LengthKind", "DEFAULT_LENGTH_KIND",
+      static_cast<int64_t>(DEFAULT_LENGTH_KIND)
+    );
   }
 
   void bind_int_format_enum(const godot::StringName& _class) {

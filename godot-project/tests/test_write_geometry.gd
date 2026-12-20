@@ -610,8 +610,8 @@ func test_projection_is_max_math_type_and_color_is_supported() -> void:
 	var array_bytes := finalize(array)
 	assert_eq(variant_bytes[0], TYPE_PROJECTION)
 	assert_bytes_eq(variant_bytes.slice(1), direct_bytes)
-	assert_eq(array_bytes[4], TYPE_PROJECTION | HOMOGENEOUS_MASK)
-	assert_bytes_eq(array_bytes.slice(5), direct_bytes)
+	assert_eq(array_bytes[8], TYPE_PROJECTION | HOMOGENEOUS_MASK)
+	assert_bytes_eq(array_bytes.slice(9), direct_bytes)
 
 	# color is supported now: tag 20 then four raw f32 components
 	var color := Color(0.25, 0.5, 0.75, 1.0)
@@ -630,8 +630,8 @@ func test_projection_is_max_math_type_and_color_is_supported() -> void:
 	color_array.write_array([color])
 	assert_no_error(color_array)
 	var color_array_bytes := finalize(color_array)
-	assert_eq(color_array_bytes[4], TYPE_COLOR | HOMOGENEOUS_MASK)
-	assert_bytes_eq(color_array_bytes.slice(5), color_bytes.slice(1))
+	assert_eq(color_array_bytes[8], TYPE_COLOR | HOMOGENEOUS_MASK)
+	assert_bytes_eq(color_array_bytes.slice(9), color_bytes.slice(1))
 
 	# true unsupported types still fail before writing anything
 	assert_eq(TYPE_STRING_NAME, TYPE_COLOR + 1)

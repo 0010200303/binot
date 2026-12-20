@@ -810,3 +810,28 @@ func test_reader_get_endian() -> void:
 	var reader = BinaryReader.create_to_memory(writer.get_sink().get_data(), 0, BinaryWriter.BIG)
 	assert_eq(reader.get_endian(), BinaryWriter.BIG)
 	assert_eq(reader.read_u16(), 0x1234)
+
+func test_reader_default_string_and_array_length_kinds() -> void:
+	var writer = BinaryWriter.create_to_memory(0)
+	writer.write_string_utf8("hi")
+	writer.write_array([1, 2, 3])
+	writer.close()
+	var reader = BinaryReader.create_to_memory(writer.get_sink().get_data())
+	assert_eq(reader.read_string_utf8(), "hi")
+	assert_eq(reader.read_array(), [1, 2, 3])
+	assert_no_error(reader)
+	assert_true(reader.is_eof())
+
+func test_reader_default_buffer_reads_short_file() -> void:
+	var path := "user://binot_reader_short_file.bin"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(PackedByteArray([0x78, 0x56, 0x34, 0x12]))
+	file.close()
+
+	var reader = BinaryReader.create_to_file(path)
+	assert_no_error(reader)
+	assert_eq(reader.read_u32(), 0x12345678)
+	assert_no_error(reader)
+	assert_true(reader.is_eof())
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

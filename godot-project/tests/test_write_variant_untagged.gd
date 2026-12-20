@@ -1008,7 +1008,7 @@ func test_packed_array_prefix_overflow_errors() -> void:
 
 # array payloads
 func test_array_default_prefix_nuance() -> void:
-	# untagged writers default to a u64 length prefix while write_array defaults to u32
+	# both untagged writers and write_array default to a u64 length prefix
 	var value := [1, 2]
 	var direct = _variant_writer()
 	direct.write_array(value)
@@ -1018,12 +1018,12 @@ func test_array_default_prefix_nuance() -> void:
 	assert_no_error(untagged)
 	var direct_bytes := finalize(direct)
 	var untagged_bytes := finalize(untagged)
-	assert_eq(untagged_bytes.size(), direct_bytes.size() + 4, "u64 vs u32 prefix")
+	assert_eq(untagged_bytes.size(), direct_bytes.size(), "both default to u64")
 
-	var matched = _variant_writer()
-	matched.write_variant_untagged(value, BinaryWriter.LENGTH_U32)
-	assert_no_error(matched)
-	assert_eq(finalize(matched), direct_bytes)
+	var narrow = _variant_writer()
+	narrow.write_variant_untagged(value, BinaryWriter.LENGTH_U32)
+	assert_no_error(narrow)
+	assert_eq(finalize(narrow).size(), direct_bytes.size() - 4, "u32 prefix is shorter")
 
 func test_array_empty_untagged_bytes() -> void:
 	assert_bytes_eq(
@@ -1570,19 +1570,18 @@ func test_nested_length_kind_and_endian_propagation() -> void:
 	assert_bytes_eq(_untagged_bytes(value), default_expected)
 
 func test_nested_default_prefix_nuance() -> void:
-	# untagged arrays default to u64 count prefixes
+	# untagged arrays and write_array both default to u64 count prefixes
 	var untagged := _untagged_bytes([1])
 	assert_eq(untagged.size(), 17)
 	assert_bytes_eq(untagged.slice(0, 8), _i64(1))
 
-	# write_array defaults to u32 count prefixes
 	var array_writer = _variant_writer(64)
 	array_writer.write_array([1])
 	assert_no_error(array_writer)
 	array_writer.close()
 	var array_bytes: PackedByteArray = array_writer.get_sink().get_data()
-	assert_eq(array_bytes.size(), 13)
-	assert_bytes_eq(array_bytes.slice(0, 4), [0x01, 0x00, 0x00, 0x00])
+	assert_eq(array_bytes.size(), 17)
+	assert_bytes_eq(array_bytes.slice(0, 8), _i64(1))
 
 	# nested inner arrays keep the u64 prefix too
 	var nested := _untagged_bytes([[1]])

@@ -1,7 +1,7 @@
 extends "res://tests/framework.gd"
 
 # prefixes hold utf-8 byte length, not character count
-# default length kind is u32
+# default length kind is u64
 
 
 
@@ -63,15 +63,15 @@ func test_string_u64_prefix_and_ascii() -> void:
 		0x68, 0x65, 0x6c, 0x6c, 0x6f, # "hello"
 	])
 
-func test_string_default_length_kind_is_u32() -> void:
+func test_string_default_length_kind_is_u64() -> void:
 	var writer = memory_writer(1024)
-	writer.write_string_utf8("hi") # length_kind omitted -> u32 default
+	writer.write_string_utf8("hi") # length_kind omitted -> u64 default
 	writer.write_string_utf8("")
 	assert_no_error(writer)
-	assert_eq(writer.get_total_bytes(), 10)
+	assert_eq(writer.get_total_bytes(), 18)
 	assert_bytes_eq(finalize(writer), [
-		0x02, 0x00, 0x00, 0x00, 0x68, 0x69, # u32 length 2, "hi"
-		0x00, 0x00, 0x00, 0x00, # u32 length 0
+		0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x69, # u64 length 2, "hi"
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, # u64 length 0
 	])
 
 
@@ -241,10 +241,10 @@ func test_string_default_zero_buffer_writes_directly() -> void:
 	writer.write_string_utf8("x")
 	assert_no_error(writer)
 	assert_eq(writer.get_buffer_size(), 0)
-	assert_eq(writer.get_bytes_written(), 5)
+	assert_eq(writer.get_bytes_written(), 9)
 	assert_eq(writer.get_bytes_pending(), 0)
-	assert_eq(writer.get_total_bytes(), 5)
-	assert_bytes_eq(finalize(writer), [0x01, 0x00, 0x00, 0x00, 0x78])
+	assert_eq(writer.get_total_bytes(), 9)
+	assert_bytes_eq(finalize(writer), [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x78])
 
 func test_strings_concatenated() -> void:
 	var writer = memory_writer(1024)

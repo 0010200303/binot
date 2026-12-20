@@ -688,19 +688,19 @@ func test_unsupported_types_all_paths() -> void:
 		assert_error(nested_writer, BinaryWriter.UNSUPPORTED_VARIANT_TYPE)
 		assert_bytes_eq(
 			_finish(nested_writer),
-			_prefix(1, BinaryWriter.LENGTH_U32) + [TYPE_ARRAY | HMASK]
+			_prefix(1, BinaryWriter.DEFAULT_LENGTH_KIND) + [TYPE_ARRAY | HMASK]
 		)
 
 	# empty typed arrays of unsupported builtins still write a masked tag
 	var empty_nodes: Array[Node] = []
 	assert_bytes_eq(
-		_array_bytes(empty_nodes),
-		_prefix(0, BinaryWriter.LENGTH_U32) + [TYPE_OBJECT | TMASK]
+		_array_bytes(empty_nodes, BinaryWriter.DEFAULT_LENGTH_KIND),
+		_prefix(0, BinaryWriter.DEFAULT_LENGTH_KIND) + [TYPE_OBJECT | TMASK]
 	)
 	var empty_names: Array[StringName] = []
 	assert_bytes_eq(
-		_array_bytes(empty_names),
-		_prefix(0, BinaryWriter.LENGTH_U32) + [TYPE_STRING_NAME | TMASK]
+		_array_bytes(empty_names, BinaryWriter.DEFAULT_LENGTH_KIND),
+		_prefix(0, BinaryWriter.DEFAULT_LENGTH_KIND) + [TYPE_STRING_NAME | TMASK]
 	)
 	timer.free()
 

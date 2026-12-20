@@ -1075,7 +1075,7 @@ func test_empty_typed_unsupported_array_variant_bytes() -> void:
 	assert_bytes_eq(finalize(writer), expected)
 
 func test_variant_array_default_prefix_nuance() -> void:
-	# variant writers default to a u64 length prefix while write_array defaults to u32
+	# both variant arrays and write_array default to a u64 length prefix
 	var value := [1, 2]
 	var tagged = _variant_writer()
 	tagged.write_variant(value)
@@ -1086,14 +1086,13 @@ func test_variant_array_default_prefix_nuance() -> void:
 	var tagged_bytes := finalize(tagged)
 	var direct_bytes := finalize(direct)
 	assert_eq(tagged_bytes[4], 0, "variant array count is u64 by default")
-	assert_eq(tagged_bytes.size(), direct_bytes.size() + 4 + 1, "u64 vs u32 prefix")
+	assert_eq(tagged_bytes.size(), direct_bytes.size() + 1, "tag only")
 
-	var matched = _variant_writer()
-	matched.write_variant(value, BinaryWriter.LENGTH_U32)
-	assert_no_error(matched)
-	var matched_expected: Array = [0x1C]
-	matched_expected.append_array(Array(direct_bytes))
-	assert_bytes_eq(finalize(matched), matched_expected)
+	var narrow = _variant_writer()
+	narrow.write_variant(value, BinaryWriter.LENGTH_U32)
+	assert_no_error(narrow)
+	var narrow_bytes := finalize(narrow)
+	assert_eq(narrow_bytes.size(), direct_bytes.size() + 1 - 4, "u32 prefix is shorter")
 
 func test_array_empty_variant_bytes() -> void:
 	var value: Array = []

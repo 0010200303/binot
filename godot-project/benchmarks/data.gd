@@ -339,7 +339,7 @@ func _fill_base_entity(entity: BinaryEntity, index: int) -> void:
 	entity.loot1_rarity = 1
 
 
-func _entity_schema() -> ObjectSchema:
+func _entity_schema(object_script = null) -> ObjectSchema:
 	var schema := ObjectSchema.new()
 	schema.add_field("id", ObjectSchema.U64)
 	schema.add_field("kind", ObjectSchema.U8)
@@ -359,6 +359,8 @@ func _entity_schema() -> ObjectSchema:
 	schema.add_field("loot1_name", ObjectSchema.STRING, { "length_kind": BinaryWriter.LENGTH_U8 })
 	schema.add_field("loot1_count", ObjectSchema.U8)
 	schema.add_field("loot1_rarity", ObjectSchema.U8)
+	if object_script != null:
+		schema.set_object_script(object_script)
 	return schema
 
 
@@ -657,6 +659,102 @@ func _write_save(writer, save: GameSave) -> void:
 	_write_fixed(writer, save)
 	for i in save.entity_count:
 		_write_entity(writer, i)
+
+
+func _read_stat_block_fields(reader) -> void:
+	reader.read_float()
+	reader.read_float()
+	reader.read_float()
+	reader.read_u8()
+	reader.read_u8()
+	reader.read_u8()
+	reader.read_float()
+	reader.read_packed_float32_array()
+
+
+func _read_item_fields(reader) -> void:
+	reader.read_u16()
+	reader.read_string_utf8()
+	reader.read_u8()
+	reader.read_u8()
+	_read_stat_block_fields(reader)
+	reader.read_packed_float32_array()
+	reader.read_packed_byte_array()
+
+
+func _read_player_fields(reader) -> void:
+	reader.read_u64()
+	reader.read_string_utf8()
+	reader.read_vector3()
+	reader.read_quaternion()
+	reader.read_vector3()
+	_read_stat_block_fields(reader)
+	reader.read_u16()
+	var inventory_count: int = reader.read_u8()
+	for i in inventory_count:
+		_read_item_fields(reader)
+	var quest_count: int = reader.read_u8()
+	for q in quest_count:
+		reader.read_u16()
+		reader.read_string_utf8()
+		reader.read_u8()
+		var objective_count: int = reader.read_u8()
+		for o in objective_count:
+			reader.read_string_utf8()
+			reader.read_u8()
+			reader.read_u16()
+			reader.read_u8()
+	reader.read_packed_string_utf8_array()
+	reader.read_packed_int32_array()
+	reader.read_packed_vector3_array()
+
+
+func _read_score_fields(reader) -> void:
+	var region_count: int = reader.read_u8()
+	for r in region_count:
+		reader.read_string_utf8()
+		reader.read_rect2i()
+		reader.read_u8()
+		var chunk_count: int = reader.read_u16()
+		for c in chunk_count:
+			reader.read_vector2i()
+			reader.read_packed_byte_array()
+			var prop_count: int = reader.read_u16()
+			for p in prop_count:
+				reader.read_u32()
+				reader.read_vector3()
+				reader.read_quaternion()
+				reader.read_vector3()
+				reader.read_color()
+				reader.read_u32()
+	reader.read_float()
+	reader.read_u8()
+	reader.read_packed_string_utf8_array()
+
+
+func _read_fixed_fields(reader) -> void:
+	reader.read_u32()
+	reader.read_u64()
+	reader.read_float()
+	_read_player_fields(reader)
+	_read_score_fields(reader)
+
+
+func _read_entity_fields(reader) -> void:
+	reader.read_u64()
+	reader.read_u8()
+	reader.read_string_utf8(BinaryWriter.LENGTH_U8)
+	reader.read_vector3()
+	reader.read_quaternion()
+	reader.read_float()
+	reader.read_color()
+	reader.read_u8()
+	reader.read_u8()
+	for loot in 2:
+		reader.read_u32()
+		reader.read_string_utf8(BinaryWriter.LENGTH_U8)
+		reader.read_u8()
+		reader.read_u8()
 
 
 func _stat_state(stats: StatBlock) -> Dictionary:

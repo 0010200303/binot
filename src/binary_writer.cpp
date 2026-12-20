@@ -1128,7 +1128,7 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("write_string_utf8", "value", "length_kind"),
     &BinaryWriter::write_string_utf8_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U32)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
   ClassDB::bind_method(
     D_METHOD("write_string_utf8_null", "value"),
@@ -1289,64 +1289,64 @@ void BinaryWriter::_bind_methods() {
   ClassDB::bind_method(
     D_METHOD("write_packed_byte_array", "value", "length_kind"),
     &BinaryWriter::write_packed_byte_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_int32_array", "value", "length_kind"),
     &BinaryWriter::write_packed_int32_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_int64_array", "value", "length_kind"),
     &BinaryWriter::write_packed_int64_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_float32_array", "value", "length_kind"),
     &BinaryWriter::write_packed_float32_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_float64_array", "value", "length_kind"),
     &BinaryWriter::write_packed_float64_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_string_utf8_array", "value", "length_kind"),
     &BinaryWriter::write_packed_string_utf8_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector2_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector2_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_FLOAT_FORMAT
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector3_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector3_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_FLOAT_FORMAT
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_vector4_array", "value", "length_kind", "float_format"),
     &BinaryWriter::write_packed_vector4_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_FLOAT_FORMAT
   );
 
   ClassDB::bind_method(
     D_METHOD("write_packed_color_array", "value", "length_kind"),
     &BinaryWriter::write_packed_color_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64)
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND)
   );
 
   ClassDB::bind_method(
@@ -1360,7 +1360,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_INT_FORMAT,
     DEFAULT_FLOAT_FORMAT,
     true
@@ -1372,7 +1372,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_variant_untagged_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U64),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_INT_FORMAT,
     DEFAULT_FLOAT_FORMAT,
     true
@@ -1384,7 +1384,7 @@ void BinaryWriter::_bind_methods() {
       "int_format", "float_format", "allow_homogeneous"
     ),
     &BinaryWriter::write_array_bound,
-    static_cast<int64_t>(LengthKind::LENGTH_U32),
+    static_cast<int64_t>(DEFAULT_LENGTH_KIND),
     DEFAULT_INT_FORMAT,
     DEFAULT_FLOAT_FORMAT,
     true

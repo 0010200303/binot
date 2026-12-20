@@ -22,7 +22,8 @@ int64_t FileAccessSource::read(uint8_t* dst, const int64_t max_bytes) {
   const uint64_t read_count = this->file->get_buffer(
     dst, static_cast<uint64_t>(max_bytes)
   );
-  if (this->file->get_error() != godot::OK)
+  const godot::Error error = this->file->get_error();
+  if (error != godot::OK && error != godot::ERR_FILE_EOF)
     return -1;
   return static_cast<int64_t>(read_count);
 }

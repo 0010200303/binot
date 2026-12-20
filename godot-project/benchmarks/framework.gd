@@ -156,6 +156,45 @@ func file_bw_timed(
 	return _result(bytes, seconds)
 
 
+func prepare_bw_file(
+	label: String,
+	size_mib: int,
+	write: Callable,
+	buffer_size: int = 8 * MIB
+) -> String:
+	var path := temp_path(label, size_mib)
+	remove(path)
+	
+	var writer = BinaryWriter.create_to_file(path, buffer_size)
+	if writer == null:
+		return ""
+	
+	write.call(writer)
+	writer.close()
+	return path
+
+
+func file_br_timed(
+	path: String,
+	run: Callable,
+	buffer_size: int = 8 * MIB
+) -> Dictionary:
+	if path == "":
+		return { }
+	
+	var reader = BinaryReader.create_to_file(path, buffer_size)
+	if reader == null:
+		return { }
+	
+	var start := Time.get_ticks_usec()
+	run.call(reader)
+	var seconds := (Time.get_ticks_usec() - start) / 1000000.0
+	var bytes: int = reader.get_position()
+	reader.close()
+	
+	return _result(bytes, seconds)
+
+
 func file_godot(label: String, size_mib: int, write: Callable) -> Dictionary:
 	var path := temp_path(label, size_mib)
 	remove(path)

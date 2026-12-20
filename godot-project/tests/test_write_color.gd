@@ -214,13 +214,13 @@ func test_color_in_typed_array_matches_direct_payload() -> void:
 	writer.write_array(colors)
 	assert_no_error(writer)
 	var data := finalize(writer)
-	assert_eq(data[4], TAG_COLOR | ARRAY_TYPED_MASK)
+	assert_eq(data[8], TAG_COLOR | ARRAY_TYPED_MASK)
 	# typed array writes each color payload directly after the masked tag
 	var expected_payload := _bytes([])
 	for color in colors:
 		expected_payload.append_array(PackedByteArray(_color_bytes(color)))
-	assert_bytes_eq(data.slice(5), expected_payload)
-	assert_eq(data.size(), 5 + 32)
+	assert_bytes_eq(data.slice(9), expected_payload)
+	assert_eq(data.size(), 9 + 32)
 
 func test_color_in_mixed_array_carries_unknown_tag() -> void:
 	var color := Color(0.25, 0.5, 0.75, 1.0)
